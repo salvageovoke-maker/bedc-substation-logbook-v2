@@ -431,7 +431,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v13/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v14/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -473,14 +473,22 @@ function loadStorageFunctions(initial = {}, { failSetFor = null } = {}) {
     'storageLabel', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive',
+    'blankConsumption', 'loadConsumption', 'durationSeconds', 'durationText', 'monthlyReportEnergy', 'monthlyReportValues', 'buildBackup',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
     "const ARCHIVE_KEY='bedc_substation_report_archive_v1';",
+    "const CONSUMPTION_KEY='bedc_injection_consumption_records_v1';",
+    'const BACKUP_VERSION=1;',
+    'let consumptionData;',
+    'const data={start:1,events:[]}; const loadData={}; const faultRecords=[]; const equipmentRecords=[];',
+    "const alertSettings={}; const substationName='Example Substation'; const feederNames={};",
+    'const feederAllowances={}; const topology={};',
     'const storageBlocked=new Map();',
     'let storageSaveError=null;',
     ...names.map((name) => extractFunction(indexHtml, name)),
     'globalThis.__storageState=()=>({blocked:[...storageBlocked.keys()],saveError:storageSaveError});',
+    'globalThis.__setConsumption=(value)=>{consumptionData=value;};',
   ].join('\n');
   vm.runInContext(code, sandbox, { filename: 'extracted-storage-functions.js' });
   return { sandbox, store, main, state: () => { const st = sandbox.__storageState(); return { blocked: [...st.blocked], saveError: st.saveError }; } };
@@ -568,4 +576,74 @@ test('clearing blocks after a restore allows saving again', () => {
   assert.equal(sandbox.writeStored(OPS_KEY, { start: 1, events: [] }), true);
   assert.equal(JSON.parse(store.get(OPS_KEY)).start, 1);
   assert.equal(store.get(`${OPS_KEY}__recovery`), '{broken', 'recovery copy retained');
+});
+
+
+const CONSUMPTION_KEY = 'bedc_injection_consumption_records_v1';
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const blankShape = {
+  durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
+  previous: ['', '', '', '', ''],
+  present: ['', '', '', '', ''],
+};
+
+test('missing consumption data starts blank with no sample values', () => {
+  const { sandbox } = loadStorageFunctions();
+  assert.deepEqual(plain(sandbox.loadConsumption()), blankShape);
+  assert.doesNotMatch(indexHtml, /SAMPLE_CONSUMPTION|cloneSample/);
+  assert.doesNotMatch(indexHtml, /previous:\[96,54,42\]/);
+});
+
+test('clearing consumption uses a fresh blank record', () => {
+  const { sandbox } = loadStorageFunctions();
+  const first = sandbox.blankConsumption();
+  first.durations[0][0] = '1:00';
+  first.previous[0] = 10;
+  assert.deepEqual(plain(sandbox.blankConsumption()), blankShape);
+  assert.match(indexHtml, /clearConsumptionBtn'\)\.onclick=[^\n]*consumptionData=blankConsumption\(\)/);
+});
+
+test('existing stored consumption values are preserved exactly', () => {
+  const existing = {
+    durations: Array.from({ length: 31 }, () => ['11:00:00', '0:00:00', '0:00:00']),
+    previous: [96, 54, 42],
+    present: [130, 68, 63],
+  };
+  const raw = JSON.stringify(existing);
+  const { sandbox, store } = loadStorageFunctions({ [CONSUMPTION_KEY]: raw });
+  const loaded = plain(sandbox.loadConsumption());
+  assert.deepEqual(loaded.durations[0], ['11:00:00', '0:00:00', '0:00:00', '', '']);
+  assert.deepEqual(loaded.previous, [96, 54, 42, '', '']);
+  assert.deepEqual(loaded.present, [130, 68, 63, '', '']);
+  assert.equal(store.get(CONSUMPTION_KEY), raw, 'loading must not rewrite stored values');
+});
+
+test('damaged consumption starts blank while recovery protection remains', () => {
+  for (const raw of ['{broken json', '{"unexpected":true}']) {
+    const { sandbox, store, state } = loadStorageFunctions({ [CONSUMPTION_KEY]: raw });
+    assert.deepEqual(plain(sandbox.loadConsumption()), blankShape);
+    assert.equal(store.get(`${CONSUMPTION_KEY}__recovery`), raw);
+    assert.deepEqual(state().blocked, [CONSUMPTION_KEY]);
+    assert.equal(sandbox.writeStored(CONSUMPTION_KEY, sandbox.blankConsumption()), false);
+    assert.equal(store.get(CONSUMPTION_KEY), raw);
+  }
+});
+
+test('blank consumption produces blank monthly values and a valid blank backup section', () => {
+  const { sandbox } = loadStorageFunctions();
+  const blank = sandbox.blankConsumption();
+  sandbox.__setConsumption(blank);
+  const monthly = plain(sandbox.monthlyReportValues(0));
+  assert.deepEqual(monthly, {
+    total: '0:00:00', average: '', previous: '', present: '', consumption: '',
+  });
+  assert.equal(sandbox.monthlyReportEnergy(monthly.previous), 'Nil');
+  assert.equal(sandbox.monthlyReportEnergy(monthly.consumption), 'Nil');
+
+  const backup = plain(sandbox.buildBackup());
+  assert.deepEqual(backup.records.consumption, blankShape);
+
+  const restored = structuredClone(sampleBackup);
+  restored.records.consumption = plain(blank);
+  assert.equal(loadAppFunctions().validateBackup(restored), true);
 });
