@@ -2447,10 +2447,13 @@ function buildDailyReport(dateKey=selectedLoadDate){
  return `*${substationShortName()} Daily Availability Report on*\n*${formatDateKey(dateKey,'slash')}*\n\n${sections.join('\n\n')}\n\n*${feederName('33')}*\nAvailability = ${abrakaOn===0?'Nil':fmtDuration(abrakaOn)}\n${incomerEnergyLines}${overrideLines}`;
 }
 function renderDailyReport(dateKey=selectedLoadDate){
+ // A button tap passes an event object to onclick handlers. Never treat a
+ // non-string argument as a date; fall back to the selected Load date.
+ const reportDate=typeof dateKey==='string'?dateKey:selectedLoadDate;
  try{
-  const report=buildDailyReport(dateKey);
+  const report=buildDailyReport(reportDate);
   $('dailyReportContent').textContent=report;
-  $('dailyReportContent').dataset.reportDate=dateKey;
+  $('dailyReportContent').dataset.reportDate=reportDate;
   $('dailyReportBox').classList.add('show');
  }catch(error){alert(error.message);}
 }
@@ -2489,7 +2492,7 @@ async function copyDailyReport(){
  }
 }
 $('exportLogCsvBtn').onclick=exportOperationsLogCsv;
-$('dailyReportBtn').onclick=renderDailyReport;
+$('dailyReportBtn').onclick=()=>renderDailyReport(selectedLoadDate);
 $('copyDailyReportBtn').onclick=copyDailyReport;
 
 // Manual operational-day rollover. Completed days are archived one by one,
