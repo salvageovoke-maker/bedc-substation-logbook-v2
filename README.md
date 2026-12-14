@@ -27,3 +27,34 @@ The application continues to use the browser's local storage as implemented in t
 - GitHub Pages must serve the app over HTTPS for PWA installation and service-worker features.
 - Do not open `index.html` directly as a local file. Test through the GitHub Pages URL or a local HTTP server.
 - Keep the repository path and the app files together at the published root. The relative URLs in this package also support a GitHub Pages project site.
+
+## Android builds and signing
+
+The GitHub Actions workflow has two build types:
+
+- **Debug:** built on pushes to `main` and when manually selected. It is for testing only and is **not update-safe**. Do not install a debug APK over an existing app as an update. Uninstalling the existing app first can delete its local records.
+- **Release:** built only when manually selected in **Actions → Build Android → Run workflow**. It produces a signed release APK and a signed Android App Bundle (AAB) for a possible Play Store release.
+
+### Version numbers
+
+`android-version.json` is the single source for Android version numbers:
+
+- `versionName` is the user-visible version, in `MAJOR.MINOR.PATCH` form.
+- `versionCode` is a positive integer. Increase it by at least 1 for every release that users may install over an earlier release. Never reuse or reduce it.
+
+The workflow injects both values into the generated Android project. The generated `android/` project is not committed.
+
+### Permanent signing key
+
+Android updates must be signed with the same key as the installed app. Create one permanent release keystore, keep an offline backup of the keystore and its passwords, and never commit the keystore or passwords to this repository. Losing the key can prevent future updates from installing over the existing app. For Play Store distribution, also follow Google Play App Signing requirements when the app is first uploaded.
+
+Add these repository secrets in **Settings → Secrets and variables → Actions**:
+
+- `ANDROID_KEYSTORE_BASE64`: the release keystore file encoded as base64
+- `ANDROID_KEYSTORE_PASSWORD`: the keystore password
+- `ANDROID_KEY_ALIAS`: the key alias inside the keystore
+- `ANDROID_KEY_PASSWORD`: the password for that key
+
+The workflow decodes the keystore only into the GitHub runner temporary directory, reads passwords from environment variables, and deletes the decoded keystore after the build. If a release build is requested and any secret is missing, the workflow fails before building instead of producing an unsigned or debug substitute.
+
+Before installing any test APK over an existing app, export a backup from the app and check that the backup file was saved.

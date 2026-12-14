@@ -1,0 +1,21 @@
+# Dependencies and generated web/Android projects
+node_modules/
+www/
+android/
+.gradle/
+build/
+app/build/
+
+# Signing material and local secrets: never commit these
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
+local.properties
+.env
+.env.*
+
+# Local tooling and operating-system files
+.DS_Store
+*.log
