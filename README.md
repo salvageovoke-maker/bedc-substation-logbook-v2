@@ -28,7 +28,11 @@ Operational days run from local midnight to local midnight. Feeder and 33kV ON s
 
 Hourly readings are stored by operational date. The 00:00 row is midnight at the end of the selected date. Future time slots cannot be entered and future-dated readings are not counted as current. Legacy undated readings are assigned to the stored operational date when that date is reliable. If no reliable date exists, they are preserved separately as undated until the user assigns them to a selected date without overwriting existing values.
 
-New backups use backup version 2 for dated readings. Version 1 backups remain restorable and their flat hourly readings migrate after restore.
+New plain backups use backup version 3, with the app version, record counts and a checksum that are checked before restore. Version 1 and version 2 backups remain restorable; version 1 flat hourly readings migrate after restore. Password encryption is optional and uses AES-GCM with a PBKDF2-derived key. A plain backup remains available when no password is entered. An encrypted backup cannot be restored without its password.
+
+## Archive and storage protection
+
+Archived daily and monthly reports are immutable snapshots. They keep the substation and feeder names used when saved, even if those names change later. The Backup page shows local storage use, the browser storage estimate and persistent-storage status where available, and reminds the user when no backup download has been recorded or the last recorded download is at least seven days old.
 
 ## Switching and supply allowances
 

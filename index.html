@@ -68,6 +68,8 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .backup-file-label{display:inline-block;background:#29485d;color:#fff;padding:10px 14px;border-radius:9px;font-weight:750;font-size:13px;cursor:pointer;margin:2px 0 10px}
 #restoreBackupFile{display:block;max-width:100%;font-size:13px;margin:0 0 9px}
 .backup-warning{border-left:4px solid #d79b2e;background:#fff7e6;padding:12px 14px;border-radius:7px;color:#70551d;font-size:13px}
+.backup-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}.backup-options label{font-size:12px;font-weight:700;color:#40596b}.backup-options input{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px;border:1px solid #bdccd6;border-radius:8px;font-size:14px}
+.backup-protection{font-size:13px;line-height:1.6;color:#40596b}.backup-protection .reminder{font-weight:800;color:#8a5a00}.backup-protection .ok{font-weight:800;color:#26704c}
 @media(max-width:850px){.grid{grid-template-columns:1fr 1fr}.report-grid{grid-template-columns:1fr}}
 @media(max-width:560px){main{padding:0 11px 30px}.grid{grid-template-columns:1fr}.card{padding:15px}.section{padding:14px}.log-item{grid-template-columns:1fr auto;gap:5px}.log-time{grid-column:1/-1}.log-message{grid-column:1}.log-actions{grid-column:2;grid-row:2}.timer-card{gap:13px}}
 
@@ -558,7 +560,7 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
     <div class="trend-warning">Analysis uses only the current hourly Load Record. The app does not yet store dated daily load history, so comparisons across previous days or months are not included.</div>
   </section>
   <section id="archivePage" class="page-panel section" hidden>
-    <div class="archive-intro"><h2>Historical Report Archive</h2><p>Keep dated snapshots of your daily and monthly reports. Open, copy or download an earlier report whenever you need it.</p></div>
+    <div class="archive-intro"><h2>Historical Report Archive</h2><p>Keep dated snapshots of your daily and monthly reports. Archived reports keep the substation and feeder names used when they were saved, even if names change later. Open, copy or download an earlier report whenever you need it.</p></div>
     <div class="load-toolbar"><div><h2>Saved Reports</h2><div class="muted">Reports are stored on this device in this browser.</div></div><button class="btn-light" id="refreshArchiveBtn">Refresh</button></div>
     <div class="archive-toolbar">
       <div class="archive-filters">
@@ -720,13 +722,23 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
       <div><h2>Backup and Restore</h2><div class="muted">Protect your logbook records and move them to another device.</div></div>
     </div>
     <div class="backup-card">
+      <h3>Storage protection</h3>
+      <div class="backup-protection" id="backupProtectionStatus" aria-live="polite">Checking storage on this device…</div>
+      <button class="btn-light" id="requestPersistentStorageBtn" type="button" style="margin-top:10px">Request persistent storage</button>
+    </div>
+    <div class="backup-card">
       <h3>Export a full backup</h3>
-      <p>Download one JSON file containing your feeder operations log, session start time, hourly load readings, and Consumption sheet entries.</p>
+      <p>Download one JSON file containing all logbook records and settings. New plain backups include record counts and a checksum so damage can be detected before restore. Password encryption is optional: leave the password blank for a plain backup, or enter and confirm a password to encrypt the file. Keep an encrypted backup password somewhere safe; it cannot be recovered.</p>
+      <div class="backup-options">
+        <label for="backupPassword">Backup password (optional)<input id="backupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Leave blank for plain backup"></label>
+        <label for="backupPasswordConfirm">Confirm backup password<input id="backupPasswordConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="Repeat password if encrypting"></label>
+      </div>
       <button class="btn-primary" id="exportBackupBtn">Download backup</button>
     </div>
     <div class="backup-card">
       <h3>Restore from a backup</h3>
       <p>Select a backup JSON file created by this app. The file will be checked before any records are changed. Restoring replaces all current logbook records.</p>
+      <div class="backup-options"><label for="restoreBackupPassword">Restore password (encrypted backups only)<input id="restoreBackupPassword" type="password" autocomplete="current-password" placeholder="Leave blank for plain backups"></label></div>
       <label class="backup-file-label" for="restoreBackupFile">Choose backup file</label>
       <input id="restoreBackupFile" type="file" accept=".json,application/json">
       <div class="muted" id="backupFileStatus" aria-live="polite">No backup file selected.</div>
@@ -1042,9 +1054,6 @@ function applyFeederNames(){
  for(const [id,inputId] of Object.entries(fields)){const input=document.getElementById(inputId);if(input&&input.value!==feederName(id))input.value=feederName(id);}
  const status=$('feederNamesStatus');if(status)status.textContent='Current active feeders: '+FEEDERS.map(f=>f.name).join(' | ');
 }
-function renameArchivedReportFeeders(oldNames,newNames){
- const rows=readReportArchive().map(item=>{let title=String(item.title||''),body=String(item.body||'');for(const id of ['33','11a','11b','11c','11d']){const old=feederBaseFromName(oldNames[id]),replacement=feederBaseFromName(newNames[id]);if(old&&replacement&&old!==replacement){const pattern=new RegExp(old.replace(/[.*+?^${}()|[\\]\\]/g,'\\$&'),'gi');title=title.replace(pattern,replacement);body=body.replace(pattern,replacement);}}return {...item,title,body};});writeReportArchive(rows);
-}
 function fieldForOutgoing(id,phase){return LEGACY_LOAD_MAP[id]?.[phase]||'';}
 function loadFieldsForActiveTopology(){return ['incomer',...(topology.incomerCount===2?['incomer2']:[]),...activeOutgoing().flatMap(f=>Object.values(LEGACY_LOAD_MAP[f.id]))];}
 function syncFeederSelects(){
@@ -1078,13 +1087,12 @@ function saveTopologySettings(){
  const removed=oldActive.filter(id=>!newActive.includes(id));
  if(removed.some(id=>currentState().states[id])){alert('Switch OFF all outgoing feeders that will be removed from the configuration before saving. Their historical records will be preserved.');return;}
  try{
-  const oldNames={...feederNames};
   if([TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].some(k=>storageBlocked.has(k)))throw new Error('Damaged saved feeder configuration data is protected from being overwritten. Restore a known-good backup or discard the damaged data using the warning at the top of the page.');
   if(![TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].every(k=>checkStoredCurrent(k)))throw new Error('Feeder configuration changed in another tab or view. Reload the latest records using the warning at the top of the page before saving here.');
   const allowanceEffectiveAt=Date.now(),nextAllowanceHistory=JSON.parse(JSON.stringify(feederAllowanceHistory));let allowanceOrder=Math.max(0,...nextAllowanceHistory.map(x=>Number(x.order)||0));for(const d of SLOT_DEFS){if(newActive.includes(d.id)&&Number(nextAllowances[d.id])!==currentAllowance(d.id))nextAllowanceHistory.push({id:uid(),feeder:d.id,allowance:Number(nextAllowances[d.id]),effectiveAt:allowanceEffectiveAt,order:++allowanceOrder});}const nextAllowanceDataset=feederAllowanceDataset(nextAllowances,nextAllowanceHistory);
   if(!writeStored(TOPOLOGY_KEY,next)||!writeStored(FEEDER_NAMES_KEY,nextNames)||!writeStored(FEEDER_ALLOWANCES_KEY,nextAllowanceDataset))throw new Error('Feeder configuration could not be saved. Export a backup and free up device storage.');
   topology=next;feederNames=nextNames;feederAllowances=nextAllowances;feederAllowanceHistory=nextAllowanceDataset.history;refreshFeederModel();
-  renameArchivedReportFeeders(oldNames,nextNames);applyFeederNames();syncFeederSelects();
+  applyFeederNames();syncFeederSelects();
   normalizeTimeline();save();render();renderLoadRows();renderLoadTrends();renderConsumption();renderTopologySettings();
   if($('dailyReportContent').textContent.trim())renderDailyReport();if($('monthlyReportContent').textContent.trim())renderMonthlyReport();
   if(typeof renderFaultRegister==='function')renderFaultRegister();if(typeof renderOperationalAlerts==='function')renderOperationalAlerts();
@@ -1100,12 +1108,6 @@ const SUBSTATION_SETTINGS_KEY='bedc_substation_identity_v1';
 function loadSubstationName(){const stored=readStoredJson(SUBSTATION_SETTINGS_KEY);if(stored.missing||!stored.ok)return 'Orogun Injection Substation';const v=stored.value;if(isPlainObject(v)&&typeof v.name==='string'&&v.name.trim())return v.name.trim();rejectStoredShape(SUBSTATION_SETTINGS_KEY,stored.raw);return 'Orogun Injection Substation';}
 let substationName=loadSubstationName();
 function substationShortName(){let base=substationName.trim().replace(/\s+(?:injection\s+)?substation$/i,'').trim();return (base||substationName.trim())+' ISS';}
-function renameArchivedReportSubstation(oldFull,newFull){
- const shortOf=value=>{const base=value.trim().replace(/\s+(?:injection\s+)?substation$/i,'').trim();return (base||value.trim())+' ISS';};
- const oldShort=shortOf(oldFull),newShort=shortOf(newFull);
- const rows=readReportArchive().map(item=>({...item,title:String(item.title||'').replaceAll(oldFull,newFull),body:String(item.body||'').replaceAll(oldFull,newFull).replaceAll(oldShort,newShort).replaceAll(oldShort.toUpperCase(),newShort.toUpperCase())}));
- writeReportArchive(rows);
-}
 function applySubstationName(){
  const full=$('dashboardSubstationName');if(full)full.textContent=substationName;
  const pdf=$('pdfSubstationName');if(pdf)pdf.value=substationName;
@@ -2362,7 +2364,7 @@ async function startNewOperationalDay(){
  }
 }
 $('startNewDayBtn').addEventListener('click',startNewOperationalDay);
-function showPage(which){const pages=['dashboard','log','load','trends','archive','faults','equipment','alerts','consumption','backup','settings'];for(const name of pages){const active=name===which;$(name+'Page').hidden=!active;$(name+'Tab').classList.toggle('active',active);$(name+'Tab').setAttribute('aria-selected',String(active));}const pdfDetails=$('pdfReportDetails');if(pdfDetails)pdfDetails.hidden=!(which==='load'||which==='consumption');if(which==='trends'&&typeof renderLoadTrends==='function')renderLoadTrends();if(which==='archive'&&typeof renderArchive==='function')renderArchive();if(which==='faults'&&typeof renderFaultRegister==='function')renderFaultRegister();if(which==='equipment'&&typeof renderEquipmentRegister==='function')renderEquipmentRegister();if(which==='alerts'&&typeof renderOperationalAlerts==='function')renderOperationalAlerts();}
+function showPage(which){const pages=['dashboard','log','load','trends','archive','faults','equipment','alerts','consumption','backup','settings'];for(const name of pages){const active=name===which;$(name+'Page').hidden=!active;$(name+'Tab').classList.toggle('active',active);$(name+'Tab').setAttribute('aria-selected',String(active));}const pdfDetails=$('pdfReportDetails');if(pdfDetails)pdfDetails.hidden=!(which==='load'||which==='consumption');if(which==='trends'&&typeof renderLoadTrends==='function')renderLoadTrends();if(which==='archive'&&typeof renderArchive==='function')renderArchive();if(which==='faults'&&typeof renderFaultRegister==='function')renderFaultRegister();if(which==='equipment'&&typeof renderEquipmentRegister==='function')renderEquipmentRegister();if(which==='alerts'&&typeof renderOperationalAlerts==='function')renderOperationalAlerts();if(which==='backup'&&typeof renderBackupProtection==='function')renderBackupProtection();}
 $('dashboardTab').onclick=()=>showPage('dashboard');
 $('settingsTab').onclick=()=>showPage('settings');
 $('dashboardOpenLog').onclick=()=>showPage('log');
@@ -2374,7 +2376,7 @@ $('equipmentTab').onclick=()=>showPage('equipment');
 $('alertsTab').onclick=()=>showPage('alerts');
 $('dashboardDailyReport').onclick=()=>{showPage('load');renderDailyReport();};
 $('logTab').onclick=()=>showPage('log');$('loadTab').onclick=()=>showPage('load');$('consumptionTab').onclick=()=>showPage('consumption');$('backupTab').onclick=()=>showPage('backup');
-$('saveSubstationNameBtn').onclick=()=>{const value=$('settingSubstationName').value.trim();if(!value){$('substationNameStatus').textContent='Enter a substation name before saving.';return;}if(value.length>100){$('substationNameStatus').textContent='The substation name must not exceed 100 characters.';return;}try{const previousName=substationName;if(!writeStored(SUBSTATION_SETTINGS_KEY,{name:value}))throw new Error('save failed');if(previousName!==value)renameArchivedReportSubstation(previousName,value);substationName=value;applySubstationName();$('substationNameStatus').textContent='Substation name saved successfully.';if($('dailyReportContent').textContent.trim())renderDailyReport();if($('monthlyReportContent').textContent.trim())renderMonthlyReport();}catch(e){$('substationNameStatus').textContent='Could not save the substation name. Check available browser storage.';}};
+$('saveSubstationNameBtn').onclick=()=>{const value=$('settingSubstationName').value.trim();if(!value){$('substationNameStatus').textContent='Enter a substation name before saving.';return;}if(value.length>100){$('substationNameStatus').textContent='The substation name must not exceed 100 characters.';return;}try{if(!writeStored(SUBSTATION_SETTINGS_KEY,{name:value}))throw new Error('save failed');substationName=value;applySubstationName();$('substationNameStatus').textContent='Substation name saved successfully.';if($('dailyReportContent').textContent.trim())renderDailyReport();if($('monthlyReportContent').textContent.trim())renderMonthlyReport();}catch(e){$('substationNameStatus').textContent='Could not save the substation name. Check available browser storage.';}};
 $('clearLoadBtn').onclick=()=>{if(!confirm('Clear hourly feeder load readings for '+formatDateKey(selectedLoadDate)+'? Other dates and undated legacy readings will be preserved. This cannot be undone.'))return;delete loadData.days[selectedLoadDate];saveReadings();renderLoadRows();renderLoadTrends();renderDashboard();if($('dailyReportBox').classList.contains('show'))renderDailyReport();};
 $('loadDateInput').addEventListener('change',event=>{const value=event.target.value;if(!isValidDateKey(value)||value>localDateKey()){alert('Select today or an earlier date.');event.target.value=selectedLoadDate;return;}setSelectedLoadDate(value);});
 $('assignUndatedReadingsBtn').addEventListener('click',()=>{const counts=countLoadReadings(loadData);if(!counts.undated)return;if(!confirm('Assign '+counts.undated+' undated legacy reading'+(counts.undated===1?'':'s')+' to '+formatDateKey(selectedLoadDate)+'? Existing readings for that date will not be overwritten; conflicting undated values will remain preserved separately.'))return;const result=assignUndatedReadings(loadData,selectedLoadDate);loadData=result.data;saveReadings();renderLoadRows();renderDashboard();if($('dailyReportBox').classList.contains('show'))renderDailyReport();alert(result.moved+' undated reading'+(result.moved===1?'':'s')+' assigned to '+formatDateKey(selectedLoadDate)+'.'+(result.remaining?' '+result.remaining+' conflicting reading'+(result.remaining===1?' remains':'s remain')+' preserved as undated.':''));});
@@ -2537,26 +2539,200 @@ $('consumptionMonthInput').addEventListener('change',event=>{
 
 // Full-device backup and validated restore.
 let backupRestoreReloadPending=false;
-const BACKUP_VERSION=2;
+const BACKUP_VERSION=3;
+const APP_VERSION='1.0.0';
+const BACKUP_META_KEY='bedc_substation_backup_meta_v1';
+const BACKUP_REMINDER_DAYS=7;
 function backupTimestamp(){const d=new Date();const pad=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;}
+function canonicalBackupText(value){
+ if(value===null||typeof value!=='object')return JSON.stringify(value);
+ if(Array.isArray(value))return '['+value.map(canonicalBackupText).join(',')+']';
+ return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonicalBackupText(value[key])).join(',')+'}';
+}
+function backupChecksumText(text){
+ // cyrb53: a compact integrity checksum for accidental damage or truncation.
+ // It is not a signature; encrypted backups also have AES-GCM authentication.
+ let h1=0xdeadbeef,h2=0x41c6ce57;
+ for(let i=0;i<text.length;i++){
+  const ch=text.charCodeAt(i);
+  h1=Math.imul(h1^ch,2654435761);
+  h2=Math.imul(h2^ch,1597334677);
+ }
+ h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+ h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+ return 'cyrb53:'+(h2>>>0).toString(16).padStart(8,'0')+(h1>>>0).toString(16).padStart(8,'0');
+}
+function backupRecordCounts(records){
+ const r=records&&typeof records==='object'?records:{};
+ const load=r.load&&typeof r.load==='object'?countLoadReadings(r.load,r.operations?operationalDateForData(r.operations):null):{days:0,readings:0,undated:0};
+ const sheets=r.consumption&&typeof r.consumption==='object'?[r.consumption,...Object.values(r.consumption.months||{})]:[];
+ const filledConsumption=sheets.reduce((sum,sheet)=>sum+(Array.isArray(sheet?.durations)?sheet.durations.flat().filter(v=>String(v).trim()!=='').length:0)+(Array.isArray(sheet?.previous)?sheet.previous.filter(v=>String(v).trim()!=='').length:0)+(Array.isArray(sheet?.present)?sheet.present.filter(v=>String(v).trim()!=='').length:0),0);
+ return {
+  operationsEvents:Array.isArray(r.operations?.events)?r.operations.events.length:0,
+  loadDays:load.days,loadReadings:load.readings,undatedLoadReadings:load.undated,
+  consumptionMonths:sheets.length,consumptionFilledValues:filledConsumption,
+  archiveReports:Array.isArray(r.archive)?r.archive.length:0,
+  outageRecords:Array.isArray(r.outages)?r.outages.length:0,
+  equipmentRecords:Array.isArray(r.equipment)?r.equipment.length:0,
+  feederNames:r.feederNames&&typeof r.feederNames==='object'?Object.keys(r.feederNames).length:0,
+  allowanceHistoryEntries:Array.isArray(r.feederAllowances?.history)?r.feederAllowances.history.length:0
+ };
+}
+function backupChecksumPayload(backup){
+ return {format:backup.format,version:backup.version,createdAt:backup.createdAt,appVersion:backup.appVersion,counts:backup.counts,records:backup.records};
+}
 function buildBackup(){
- return {format:'BEDC_SUBSTATION_LOGBOOK_BACKUP',version:BACKUP_VERSION,createdAt:new Date().toISOString(),appVersion:'11',records:{operations:JSON.parse(JSON.stringify(data)),load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology))}};
+ const records={operations:JSON.parse(JSON.stringify(data)),load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology))};
+ const backup={format:'BEDC_SUBSTATION_LOGBOOK_BACKUP',version:BACKUP_VERSION,createdAt:new Date().toISOString(),appVersion:APP_VERSION,counts:backupRecordCounts(records),records};
+ backup.checksum=backupChecksumText(canonicalBackupText(backupChecksumPayload(backup)));
+ return backup;
 }
 function backupDownloadMessage(filename,kind='Backup'){
  return kind+' download started: '+filename+'. Check your Downloads folder or file manager to confirm the file was saved.';
 }
-function downloadBackup(suffix=''){
- const backup=buildBackup();
+function recordBackupExport(kind='plain'){
+ try{localStorage.setItem(BACKUP_META_KEY,JSON.stringify({lastBackupAt:new Date().toISOString(),kind}));}catch(e){}
+ if(typeof renderBackupProtection==='function')renderBackupProtection();
+}
+function lastBackupExportAt(){
+ try{
+  const raw=localStorage.getItem(BACKUP_META_KEY);
+  if(!raw)return null;
+  const parsed=JSON.parse(raw);
+  const time=Date.parse(parsed?.lastBackupAt||'');
+  return Number.isFinite(time)?time:null;
+ }catch(e){return null;}
+}
+function backupReminderText(lastBackupAt,nowMs=Date.now()){
+ if(!Number.isFinite(lastBackupAt))return 'No backup download has been recorded on this device. Download a backup and store it outside this browser.';
+ const ageDays=Math.floor((nowMs-lastBackupAt)/86400000);
+ if(ageDays>=BACKUP_REMINDER_DAYS)return 'Backup reminder: the last recorded backup download was '+ageDays+' day(s) ago. Download a fresh backup.';
+ return 'Last recorded backup download: '+new Date(lastBackupAt).toLocaleString()+'.';
+}
+function formatStorageBytes(bytes){
+ if(!Number.isFinite(bytes)||bytes<0)return 'unknown';
+ if(bytes<1024)return Math.round(bytes)+' B';
+ if(bytes<1024*1024)return (bytes/1024).toFixed(1)+' KB';
+ if(bytes<1024*1024*1024)return (bytes/1024/1024).toFixed(1)+' MB';
+ return (bytes/1024/1024/1024).toFixed(2)+' GB';
+}
+function localStorageUsageBytes(){
+ let total=0;
+ try{
+  for(let i=0;i<localStorage.length;i++){
+   const key=localStorage.key(i);
+   if(key===null)continue;
+   total+=restoreByteLength(key)+restoreByteLength(localStorage.getItem(key));
+  }
+ }catch(e){}
+ return total;
+}
+function storageProtectionSummary(options){
+ const {localBytes=0,estimate=null,persisted=null,lastBackupAt=null,nowMs=Date.now()}=options||{};
+ const lines=['Logbook data in this browser: about '+formatStorageBytes(localBytes)+'.'];
+ if(estimate&&Number.isFinite(estimate.usage)&&Number.isFinite(estimate.quota)&&estimate.quota>0){
+  const percent=Math.min(100,Math.round(estimate.usage/estimate.quota*100));
+  lines.push('Browser storage estimate: '+formatStorageBytes(estimate.usage)+' used of '+formatStorageBytes(estimate.quota)+' ('+percent+'%).');
+  if(percent>=80)lines.push('Storage is nearly full. Download a backup now and free up device storage.');
+ }else lines.push('Browser storage quota could not be estimated on this device.');
+ if(persisted===true)lines.push('Persistent storage is granted, so the browser should not clear this data automatically.');
+ else if(persisted===false)lines.push('Persistent storage is not granted. The browser may clear local data under storage pressure, so keep an external backup.');
+ else lines.push('Persistent storage status is not available in this browser.');
+ lines.push(backupReminderText(lastBackupAt,nowMs));
+ return lines;
+}
+async function renderBackupProtection(){
+ const host=typeof document!=='undefined'?document.getElementById('backupProtectionStatus'):null;
+ if(!host)return;
+ let estimate=null,persisted=null;
+ try{if(navigator.storage&&typeof navigator.storage.estimate==='function')estimate=await navigator.storage.estimate();}catch(e){}
+ try{if(navigator.storage&&typeof navigator.storage.persisted==='function')persisted=await navigator.storage.persisted();}catch(e){}
+ const lines=storageProtectionSummary({localBytes:localStorageUsageBytes(),estimate,persisted,lastBackupAt:lastBackupExportAt()});
+ host.innerHTML=lines.map(line=>{
+  const cls=line.startsWith('Backup reminder')||line.startsWith('No backup')||line.startsWith('Storage is nearly')?'reminder':(line.startsWith('Last recorded')||line.startsWith('Persistent storage is granted')?'ok':'');
+  return '<div class="'+cls+'">'+archiveEscape(line)+'</div>';
+ }).join('');
+}
+async function requestPersistentStorage(){
+ const status=document.getElementById('backupStatus');
+ try{
+  if(!navigator.storage||typeof navigator.storage.persist!=='function')throw new Error('Persistent storage requests are not supported in this browser.');
+  const granted=await navigator.storage.persist();
+  status.textContent=granted?'Persistent storage granted. Keep an external backup as well.':'Persistent storage was not granted. Keep an external backup and avoid clearing browser data.';
+ }catch(e){status.textContent='Persistent storage request failed: '+e.message;}
+ renderBackupProtection();
+}
+function downloadBackupFile(payload,suffix='',kind='plain'){
  const filename=`BEDC_Substation_Logbook_Backup_${backupTimestamp()}${suffix}.json`;
- const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
  const url=URL.createObjectURL(blob);const a=document.createElement('a');
  a.href=url;a.download=filename;
  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
- return {backup,filename};
+ recordBackupExport(kind);
+ return {backup:payload,filename};
+}
+function downloadBackup(suffix=''){
+ return downloadBackupFile(buildBackup(),suffix,'plain');
+}
+function bytesToBase64(bytes){
+ let binary='';
+ for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+ return btoa(binary);
+}
+function base64ToBytes(text){
+ if(typeof text!=='string'||!/^[A-Za-z0-9+/]+={0,2}$/.test(text)||text.length%4!==0)throw new Error('The encrypted backup data is damaged.');
+ const binary=atob(text);
+ const bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return bytes;
+}
+function backupCrypto(){
+ const cryptoObject=typeof globalThis!=='undefined'?globalThis.crypto:null;
+ if(!cryptoObject||!cryptoObject.subtle||typeof cryptoObject.getRandomValues!=='function')throw new Error('Password encryption is not available in this browser. Use a plain backup or a current browser over HTTPS.');
+ return cryptoObject;
+}
+async function deriveBackupKey(password,salt,iterations){
+ const cryptoObject=backupCrypto();
+ const material=await cryptoObject.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+ return cryptoObject.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function encryptBackup(backup,password){
+ if(typeof password!=='string'||password.length<8)throw new Error('Use a backup password of at least 8 characters, or leave it blank for a plain backup.');
+ const cryptoObject=backupCrypto();
+ const salt=cryptoObject.getRandomValues(new Uint8Array(16));
+ const iv=cryptoObject.getRandomValues(new Uint8Array(12));
+ const iterations=210000;
+ const key=await deriveBackupKey(password,salt,iterations);
+ const ciphertext=new Uint8Array(await cryptoObject.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(backup))));
+ return {format:'BEDC_SUBSTATION_LOGBOOK_BACKUP',version:BACKUP_VERSION,createdAt:backup.createdAt,appVersion:backup.appVersion,encrypted:true,encryption:{algorithm:'AES-GCM',kdf:'PBKDF2',hash:'SHA-256',iterations,salt:bytesToBase64(salt),iv:bytesToBase64(iv)},ciphertext:bytesToBase64(ciphertext)};
+}
+function isEncryptedBackup(value){
+ return !!value&&typeof value==='object'&&!Array.isArray(value)&&value.format==='BEDC_SUBSTATION_LOGBOOK_BACKUP'&&value.encrypted===true;
+}
+async function decryptBackup(envelope,password){
+ if(!isEncryptedBackup(envelope)||envelope.version!==BACKUP_VERSION)throw new Error('This is not a supported encrypted BEDC Substation Logbook backup file.');
+ const enc=envelope.encryption;
+ if(!enc||enc.algorithm!=='AES-GCM'||enc.kdf!=='PBKDF2'||enc.hash!=='SHA-256'||!Number.isInteger(enc.iterations)||enc.iterations<100000||enc.iterations>2000000)throw new Error('The encrypted backup settings are invalid.');
+ if(typeof password!=='string'||!password)throw new Error('Enter the backup password to restore this encrypted backup.');
+ const salt=base64ToBytes(enc.salt),iv=base64ToBytes(enc.iv),ciphertext=base64ToBytes(envelope.ciphertext);
+ if(salt.length<16||iv.length!==12||!ciphertext.length)throw new Error('The encrypted backup data is damaged.');
+ try{
+  const key=await deriveBackupKey(password,salt,enc.iterations);
+  const plain=await backupCrypto().subtle.decrypt({name:'AES-GCM',iv},key,ciphertext);
+  return JSON.parse(new TextDecoder().decode(plain));
+ }catch(e){
+  throw new Error('The backup password is incorrect or the encrypted backup file is damaged. No records were changed.');
+ }
 }
 function validateBackup(b){
- if(!b||typeof b!=='object'||Array.isArray(b)||b.format!=='BEDC_SUBSTATION_LOGBOOK_BACKUP'||![1,BACKUP_VERSION].includes(b.version)||!b.records||typeof b.records!=='object'||Array.isArray(b.records))throw new Error('This is not a supported BEDC Substation Logbook backup file.');
+ if(!b||typeof b!=='object'||Array.isArray(b)||b.format!=='BEDC_SUBSTATION_LOGBOOK_BACKUP'||![1,2,BACKUP_VERSION].includes(b.version)||!b.records||typeof b.records!=='object'||Array.isArray(b.records))throw new Error('This is not a supported BEDC Substation Logbook backup file.');
  const op=b.records.operations,ld=b.records.load,cd=b.records.consumption,ar=b.records.archive===undefined?[]:b.records.archive,fo=b.records.outages===undefined?[]:b.records.outages,eq=b.records.equipment===undefined?[]:b.records.equipment,as=b.records.alertSettings===undefined?{lowAllowanceMinutes:60,phaseImbalancePercent:20}:b.records.alertSettings;
+ if(b.version===3){
+  if(typeof b.createdAt!=='string'||!Number.isFinite(Date.parse(b.createdAt))||typeof b.appVersion!=='string'||!b.appVersion||!b.counts||typeof b.counts!=='object'||Array.isArray(b.counts)||typeof b.checksum!=='string')throw new Error('The version 3 backup information is missing or invalid.');
+  const expectedCounts=backupRecordCounts(b.records);
+  if(canonicalBackupText(b.counts)!==canonicalBackupText(expectedCounts))throw new Error('The backup record counts do not match its contents. The file may be damaged or incomplete.');
+  if(b.checksum!==backupChecksumText(canonicalBackupText(backupChecksumPayload(b))))throw new Error('The backup checksum does not match its contents. The file may be damaged or incomplete.');
+ }
  const isRecord=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
  const validText=(v,max,required=false)=>typeof v==='string'&&v.length<=max&&(!required||!!v.trim());
  const optionalText=(v,max)=>v===undefined||validText(v,max);
@@ -2587,7 +2763,8 @@ function validateBackup(b){
   const topology=b.records.topology;
   if(!isRecord(topology)||![1,2].includes(Number(topology.incomerCount))||!Array.isArray(topology.incomers)||topology.incomers.length<1||topology.incomers.length>2||topology.incomers.some(x=>!isRecord(x)||!optionalText(x.id,32)||(x.name!==undefined&&!validText(x.name,100,true))||(x.outgoingCount!==undefined&&![1,2].includes(Number(x.outgoingCount)))))throw new Error('The feeder configuration setting is invalid.');
  }
- if(!Array.isArray(ar)||ar.some(x=>!isRecord(x)||!validId(x.id)||!['daily','monthly'].includes(x.type)||!validText(x.title,500)||!validText(x.body,1000000)||!validText(x.createdAt,64,true)))throw new Error('The report archive section is invalid.');
+ const validArchiveSnapshot=x=>x.snapshot===undefined||(isRecord(x.snapshot)&&optionalText(x.snapshot.substationName,100)&&(x.snapshot.feederNames===undefined||(isRecord(x.snapshot.feederNames)&&Object.entries(x.snapshot.feederNames).every(([id,name])=>['33','11a','11b','11c','11d'].includes(id)&&validText(name,100,true))))&&optionalText(x.snapshot.appVersion,32));
+ if(!Array.isArray(ar)||ar.some(x=>!isRecord(x)||!validId(x.id)||!['daily','monthly'].includes(x.type)||!validText(x.title,500)||!validText(x.body,1000000)||!validText(x.createdAt,64,true)||!validArchiveSnapshot(x)))throw new Error('The report archive section is invalid.');
  if(hasDuplicateIds(ar))throw new Error('The report archive section contains duplicate record IDs.');
  if(!Array.isArray(fo)||fo.some(x=>!isRecord(x)||!validId(x.id)||!['33','11a','11b','11c','11d'].includes(x.feeder)||!validText(x.cause,500)||!Number.isFinite(x.startAt)||x.startAt<0||!(x.restoredAt===null||(Number.isFinite(x.restoredAt)&&x.restoredAt>=x.startAt))||!validText(x.description,5000)||!validText(x.action,5000)||!optionalText(x.reference,200)||!optionalText(x.operator,100)||!optionalText(x.createdAt,64)||!optionalText(x.updatedAt,64)))throw new Error('The outage/fault register section is invalid.');
  if(hasDuplicateIds(fo))throw new Error('The outage/fault register section contains duplicate record IDs.');
@@ -2690,7 +2867,7 @@ async function restoreStorageEstimate(){
  return null;
 }
 function restorePreviewText(parsed,plan,preflight){
- const lines=['Backup date: '+(parsed.createdAt?new Date(parsed.createdAt).toLocaleString():'not recorded'),'','Restore preview. Every section below will be changed:'];
+ const lines=['Backup date: '+(parsed.createdAt?new Date(parsed.createdAt).toLocaleString():'not recorded'),'Backup version: '+parsed.version+(parsed.version===3?' (record counts and checksum verified)':' (older backup; no checksum)'),'','Restore preview. Every section below will be changed:'];
  for(const item of plan){
   lines.push('- '+item.label+': '+(item.present?'present in backup, '+item.countText:'MISSING from backup')+' — '+item.action+'.');
  }
@@ -2764,14 +2941,38 @@ function performRestore(parsed,options){
  clearStorageBlocks();
  return {status:'restored',plan,snapshot,affected:[],locked:true,message:'Restore completed successfully. The selected backup has replaced the current records. Reloading the logbook…'};
 }
-$('exportBackupBtn').onclick=()=>{try{const result=downloadBackup();$('backupStatus').textContent=backupDownloadMessage(result.filename);}catch(e){$('backupStatus').textContent='Backup failed: '+e.message;}};
+$('exportBackupBtn').onclick=async()=>{
+ try{
+  const password=$('backupPassword').value,confirmPassword=$('backupPasswordConfirm').value;
+  let result;
+  if(password||confirmPassword){
+   if(password.length<8)throw new Error('Use a backup password of at least 8 characters, or leave both password fields blank for a plain backup.');
+   if(password!==confirmPassword)throw new Error('The backup passwords do not match.');
+   const encrypted=await encryptBackup(buildBackup(),password);
+   result=downloadBackupFile(encrypted,'_ENCRYPTED','encrypted');
+   $('backupPassword').value='';$('backupPasswordConfirm').value='';
+   $('backupStatus').textContent=backupDownloadMessage(result.filename,'Encrypted backup')+' Keep the password safe; it cannot be recovered.';
+  }else{
+   result=downloadBackup();
+   $('backupStatus').textContent=backupDownloadMessage(result.filename);
+  }
+  renderBackupProtection();
+ }catch(e){$('backupStatus').textContent='Backup failed: '+e.message;}
+};
+$('requestPersistentStorageBtn').onclick=requestPersistentStorage;
 $('restoreBackupFile').addEventListener('change',async event=>{
  const file=event.target.files&&event.target.files[0];
  if(!file){$('backupFileStatus').textContent='No backup file selected.';return;}
  $('backupFileStatus').textContent='Selected: '+file.name;
  try{
   if(file.size>10*1024*1024)throw new Error('The selected file is larger than the 10 MB limit.');
-  const parsed=JSON.parse(await file.text());
+  let parsed=JSON.parse(await file.text());
+  if(isEncryptedBackup(parsed)){
+   const password=$('restoreBackupPassword').value;
+   if(!password)throw new Error('This backup is encrypted. Enter its password in the restore password field, then choose the file again. No records were changed.');
+   parsed=await decryptBackup(parsed,password);
+   $('restoreBackupPassword').value='';
+  }
   validateBackup(parsed);
   if(storageStale.size){
    event.target.value='';
@@ -2906,7 +3107,8 @@ function saveReportToArchive(type,title,body){
  const signature=archiveSignature(candidate);
  const existing=items.find(item=>archiveSignature(item)===signature);
  if(existing)return {record:existing,duplicate:true};
- const record={id:'report_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),...candidate,createdAt:new Date().toISOString()};
+ const snapshot={substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),appVersion:APP_VERSION};
+ const record={id:'report_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),...candidate,createdAt:new Date().toISOString(),snapshot};
  items.unshift(record);writeReportArchive(items);return {record,duplicate:false};
 }
 function archiveEscape(value){
@@ -2923,7 +3125,7 @@ function renderArchive(){
  if(!rows.length){host.innerHTML='<div class="archive-empty">No saved reports found.<br>Generate a daily or monthly report and select Save to Archive.</div>';return;}
  host.innerHTML=rows.map(x=>`<article class="archive-item">
   <div><h3><span class="archive-type">${x.type==='daily'?'Daily':'Monthly'}</span>${archiveEscape(x.title)}</h3>
-  <div class="archive-meta">Saved ${archiveDate(x.createdAt)} · ${String(x.body).length.toLocaleString()} characters</div>
+  <div class="archive-meta">Saved ${archiveDate(x.createdAt)} · ${String(x.body).length.toLocaleString()} characters${x.snapshot?.substationName?' · Snapshot: '+archiveEscape(x.snapshot.substationName):''}</div>
   <div class="archive-detail" id="archive_detail_${archiveEscape(x.id)}" style="display:none"><pre class="archive-preview">${archiveEscape(x.body)}</pre></div></div>
   <div class="archive-actions"><button type="button" class="btn-light" data-archive="view" data-id="${archiveEscape(x.id)}">View</button><button type="button" class="btn-light" data-archive="copy" data-id="${archiveEscape(x.id)}">Copy</button><button type="button" class="btn-light" data-archive="download" data-id="${archiveEscape(x.id)}">Download TXT</button><button type="button" class="btn-danger" data-archive="delete" data-id="${archiveEscape(x.id)}">Delete</button></div>
  </article>`).join('');
@@ -3309,7 +3511,7 @@ try{
   syncFeederSelects();
   applySubstationName();
   applyFeederNames();
-  normalizeTimeline();save();render();
+  normalizeTimeline();save();render();renderBackupProtection();
   setInterval(()=>{if(backupRestoreReloadPending)return;try{normalizeTimeline();save();
 
 
