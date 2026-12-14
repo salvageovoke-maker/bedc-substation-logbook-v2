@@ -16,7 +16,7 @@
 - `index.html`: the supplied application with PWA metadata added. Existing app layout, styles, controls and application logic are retained.
 - `manifest.webmanifest`: install name, display mode, scope and icon declarations.
 - `service-worker.js`: app-shell caching for offline launch after the first successful visit.
-- `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`: resized versions of the supplied icon artwork.
+- `icon-192.png`, `icon-512.png`, `icon-maskable-512.svg`, `apple-touch-icon.png`: supplied icon artwork, including a padded maskable icon for adaptive Android/PWA launchers.
 
 ## Data storage
 
@@ -45,6 +45,10 @@ Each allowance change is stored with its effective time. Calculations use the al
 Generated missing readings use interpolation only between actual readings in past, in-service hours. Outage and future hours are skipped, values are not extrapolated beyond actual readings, and generated values are included in daily report totals without a mark. Stored phase currents for an hour that is later found to be an outage are preserved but excluded from current-load calculations. Phase imbalance is the difference between the highest and lowest phase currents divided by the three-phase average. Actual zero energy and load values are shown as zero rather than Nil.
 
 The consumption sheet stores a selected month and preserves other months when switching. It shows the actual number of days in the selected month, average availability divides by calendar days, durations over 24:00 are invalid, and invalid stored entries are surfaced and excluded from totals. Fault and equipment inspection dates cannot be in the future; equipment due dates use local calendar dates.
+
+## Performance, accessibility and mobile use
+
+The one-second live timer updates the clock, feeder timers, dashboard values and visible availability report in place. It rebuilds the log and dashboard only when the event timeline changes, so typing, focus and mobile keyboard state are not interrupted by the timer. Dialogs trap keyboard focus, close with Escape, and return focus to the control that opened them. Main controls use at least 44px touch targets where practical, form controls have labels, and outage/equipment tables become labelled cards on narrow screens instead of requiring sideways scrolling.
 
 ## Important
 

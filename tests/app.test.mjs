@@ -227,9 +227,10 @@ test('required app files and manifest basics are present', () => {
   assert.equal(manifest.start_url, './');
   assert.equal(manifest.scope, './');
   assert.deepEqual(
-    manifest.icons.map((icon) => icon.sizes).sort(),
+    manifest.icons.filter((icon) => icon.purpose === 'any').map((icon) => icon.sizes).sort(),
     ['192x192', '512x512'],
   );
+  assert.ok(manifest.icons.some((icon) => icon.purpose === 'maskable' && icon.sizes === '512x512'));
   for (const icon of manifest.icons) {
     assert.equal(existsSync(join(root, icon.src.replace(/^\.\//, ''))), true);
   }
@@ -924,7 +925,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v22/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v23/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1434,7 +1435,7 @@ test('operations autosave path cannot overwrite external changes', () => {
   assert.equal(sandbox.save(), false);
   assert.match(store.get(OPS_KEY), /newer/);
   assert.deepEqual(state().stale, [OPS_KEY]);
-  assert.match(indexHtml, /setInterval\(\(\)=>\{if\(backupRestoreReloadPending\)return;try\{normalizeTimeline\(\);save\(\);/);
+  assert.match(indexHtml, /setInterval\(\(\)=>\{if\(backupRestoreReloadPending\)return;try\{const beforeSignature=liveEventSignature\(\);normalizeTimeline\(\);save\(\);/);
 });
 
 test('fresh archive read adopts latest records and cleanup does not false-block', () => {
@@ -1633,7 +1634,7 @@ test('autosave and other saves are locked during restore', () => {
   assert.equal(autosaveResult, false);
   assert.equal(removeResult, false);
   assert.equal(result.status, 'restored');
-  assert.match(indexHtml, /if\(backupRestoreReloadPending\)return;try\{normalizeTimeline\(\);save\(\);/);
+  assert.match(indexHtml, /if\(backupRestoreReloadPending\)return;try\{const beforeSignature=liveEventSignature\(\);normalizeTimeline\(\);save\(\);/);
 });
 
 test('restore stops before writing if another view changed records after preview', () => {
@@ -1707,7 +1708,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v22/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v23/);
 });
 
 
@@ -1799,18 +1800,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v22': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v23': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v22').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v23').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v22': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v23': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -1822,12 +1823,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v22': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v23': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v22').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v23').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -1851,12 +1852,12 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v22').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v23').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v22',
+    'bedc-substation-logbook-pwa-v23',
   ]);
   assert.equal(sw.self.claimed, true);
 
@@ -2181,4 +2182,72 @@ test('storage protection summary and backup reminder are clear', () => {
   assert.match(lines.join('\n'), /Persistent storage is not granted/);
   assert.match(indexHtml, /requestPersistentStorageBtn/);
   assert.match(indexHtml, /navigator\.storage\.persist\(\)/);
+});
+
+
+test('phase 7 timer updates live values without rebuilding the page every second', () => {
+  assert.match(indexHtml, /function renderLive\(\)/);
+  assert.match(indexHtml, /data-feeder-card=/);
+  assert.match(indexHtml, /data-live-remaining/);
+  assert.match(indexHtml, /data-dashboard-status/);
+  assert.match(indexHtml, /data-report-on=/);
+  assert.match(indexHtml, /if\(afterSignature!==beforeSignature\|\|afterSignature!==lastLiveEventSignature\)render\(\{preserveLoad:true\}\);else renderLive\(\);/);
+  assert.doesNotMatch(indexHtml, /setInterval\(\(\)=>\{if\(backupRestoreReloadPending\)return;try\{const beforeSignature=liveEventSignature\(\);normalizeTimeline\(\);save\(\);\s*render\(\{preserveLoad:true\}\);/);
+});
+
+test('phase 7 dialogs trap focus, close with Escape and restore focus', () => {
+  assert.match(indexHtml, /role="dialog" aria-modal="true" aria-labelledby="modalTitle"/);
+  assert.match(indexHtml, /role="dialog" aria-modal="true" aria-labelledby="sessionModalTitle"/);
+  assert.match(indexHtml, /dialog\.setAttribute\('aria-modal','true'\)/);
+  assert.match(indexHtml, /function openModalDialog\(backdrop,initialFocus,close\)/);
+  assert.match(indexHtml, /function closeModalDialog\(backdrop,restoreFocus=true\)/);
+  assert.match(indexHtml, /event\.key==='Escape'/);
+  assert.match(indexHtml, /event\.key!=='Tab'/);
+  assert.match(indexHtml, /modalReturnFocus\.focus\(\)/);
+  assert.match(indexHtml, /openModalDialog\(\$\('modal'\),\$\('mFeeder'\)/);
+  assert.match(indexHtml, /openModalDialog\(\$\('sessionModal'\),\$\('sessionStartInput'\)/);
+  assert.match(indexHtml, /openModalDialog\(modal,area/);
+});
+
+test('phase 7 labels, touch targets and mobile tables are present', () => {
+  for (const label of [
+    'for="missingReadingsStart"', 'for="missingReadingsEnd"',
+    'aria-label="Search outage and fault records"',
+    'aria-label="Filter outage records by status"',
+    'aria-label="Search equipment inspection records"',
+    'aria-label="Filter inspections by follow-up status"',
+    'for="pdfPreparedBy"', 'for="settingIncName_${i+1}"',
+    'for="settingAllowance_${d.id}"',
+  ]) assert.ok(indexHtml.includes(label), `missing label ${label}`);
+  assert.match(indexHtml, /button\{min-height:44px\}/);
+  assert.match(indexHtml, /\.log-actions button,\.fault-row-actions button,\.equipment-row-actions button/);
+  assert.match(indexHtml, /@media\(max-width:700px\)\{[\s\S]*\.fault-table td:before,\.equipment-table td:before\{content:attr\(data-label\)/);
+  assert.match(indexHtml, /<td data-label="Feeder">/);
+  assert.match(indexHtml, /<td data-label="Inspection date">/);
+  assert.match(indexHtml, /aria-label="Outage and fault records"/);
+  assert.match(indexHtml, /aria-label="Equipment inspection records"/);
+});
+
+test('phase 7 static IDs are unique and banners are deduplicated', () => {
+  const ids = [...indexHtml.matchAll(/\bid="([^"$]+)"/g)].map((match) => match[1]);
+  const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
+  assert.deepEqual([...new Set(duplicates)], []);
+  assert.match(indexHtml, /id="refreshTrendsDynamicBtn"/);
+  assert.match(indexHtml, /id="trendSummaryDynamic"/);
+  assert.match(indexHtml, /id="trendEnergyDynamic"/);
+  assert.match(indexHtml, /function showAppErrorBanner\(message\)/);
+  assert.match(indexHtml, /document\.getElementById\('appErrorBanner'\)/);
+  assert.match(indexHtml, /existingBanner\.dataset\.alertCount!==String\(alertCount\)/);
+  assert.match(indexHtml, /warningEl\.textContent!==warningText/);
+  assert.match(indexHtml, /document\.getElementById\('pwaUpdateBanner'\)/);
+});
+
+test('phase 7 manifest includes a padded maskable icon in the app shell', () => {
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  const maskable = manifest.icons.find((icon) => icon.purpose === 'maskable');
+  assert.equal(maskable.src, './icon-maskable-512.svg');
+  assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
+  assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v23/);
+  assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
