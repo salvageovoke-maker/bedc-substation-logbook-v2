@@ -3728,12 +3728,63 @@ function reloadPwaOnce(){
  pwaUpdateFallbackTimer=null;
  const banner=document.getElementById('pwaUpdateBanner');
  if(banner)banner.remove();
+ const confirmation=document.getElementById('pwaUpdateConfirmModal');
+ if(confirmation)confirmation.remove();
  location.reload();
+}
+function closePwaUpdateConfirmation(restoreFocus=true){
+ const backdrop=document.getElementById('pwaUpdateConfirmModal');
+ if(!backdrop)return;
+ if(typeof closeModalDialog==='function')closeModalDialog(backdrop,restoreFocus);
+ else{
+  backdrop.classList.remove('show');
+  if(restoreFocus){
+   const updateBtn=document.getElementById('pwaUpdateBtn');
+   if(updateBtn&&!updateBtn.disabled)updateBtn.focus();
+  }
+ }
+ backdrop.remove();
+}
+function showPwaUpdateConfirmation(){
+ if(typeof document==='undefined'||document.getElementById('pwaUpdateConfirmModal'))return;
+ const backdrop=document.createElement('div');
+ backdrop.className='modal-backdrop';backdrop.id='pwaUpdateConfirmModal';backdrop.style.zIndex='100000';
+ const dialog=document.createElement('div');
+ dialog.className='modal';dialog.setAttribute('role','alertdialog');dialog.setAttribute('aria-modal','true');
+ dialog.setAttribute('aria-labelledby','pwaUpdateConfirmTitle');dialog.setAttribute('aria-describedby','pwaUpdateConfirmNote');
+ const heading=document.createElement('h3');heading.id='pwaUpdateConfirmTitle';heading.textContent='Update the logbook now?';
+ const note=document.createElement('div');note.className='note';note.id='pwaUpdateConfirmNote';note.style.cssText='font-size:14px;line-height:1.5;color:#334155;margin-top:0';
+ note.textContent='The app will reload. Unsaved edits in this view may be lost, so finish or save your current entry first. Saved records will not be deleted.';
+ const actions=document.createElement('div');actions.className='modal-actions';
+ const cancelBtn=document.createElement('button');cancelBtn.type='button';cancelBtn.className='btn-light';cancelBtn.id='pwaUpdateCancelBtn';cancelBtn.textContent='Cancel';
+ cancelBtn.onclick=()=>closePwaUpdateConfirmation();
+ const confirmBtn=document.createElement('button');confirmBtn.type='button';confirmBtn.className='btn-primary';confirmBtn.id='pwaUpdateConfirmBtn';confirmBtn.textContent='Update';
+ confirmBtn.onclick=confirmPwaUpdate;
+ actions.appendChild(cancelBtn);actions.appendChild(confirmBtn);
+ dialog.appendChild(heading);dialog.appendChild(note);dialog.appendChild(actions);backdrop.appendChild(dialog);
+ backdrop.addEventListener('click',event=>{if(event.target===backdrop)closePwaUpdateConfirmation();});
+ backdrop.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){event.preventDefault();closePwaUpdateConfirmation();}
+ });
+ document.body.appendChild(backdrop);
+ if(typeof openModalDialog==='function')openModalDialog(backdrop,cancelBtn,()=>closePwaUpdateConfirmation());
+ else{backdrop.classList.add('show');cancelBtn.focus();}
 }
 function applyPwaUpdate(){
  if(pwaReloading||pwaUpdateReloadRequested)return;
- if(!confirm('Update the logbook now?\n\nThe app will reload. Unsaved edits in this view may be lost, so finish or save your current entry first. Saved records will not be deleted.'))return;
+ showPwaUpdateConfirmation();
+}
+function confirmPwaUpdate(){
+ if(pwaReloading||pwaUpdateReloadRequested)return;
  pwaUpdateReloadRequested=true;
+ const confirmation=document.getElementById('pwaUpdateConfirmModal');
+ if(confirmation){
+  const confirmBtn=confirmation.children&&confirmation.children[0]&&confirmation.children[0].children
+   ?Array.from(confirmation.children[0].children).find(child=>child.className==='modal-actions')
+   :null;
+  if(confirmBtn&&confirmBtn.children)Array.from(confirmBtn.children).forEach(button=>{button.disabled=true;});
+ }
+ closePwaUpdateConfirmation(false);
  const banner=document.getElementById('pwaUpdateBanner');
  if(banner){
   const updateBtn=banner.children?Array.from(banner.children).find(child=>child.id==='pwaUpdateBtn'):document.getElementById('pwaUpdateBtn');
