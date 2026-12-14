@@ -780,13 +780,59 @@ const STORAGE_LABELS={
  'bedc_substation_feeder_topology_v1':'feeder configuration'
 };
 const storageBlocked=new Map();
+// Cross-view protection: remember the exact stored value this view last read
+// or wrote for each dataset. If another tab/view changes it, this older view
+// must not overwrite the newer records with its whole-dataset save.
+const storageKnownRaw=new Map();
+const storageStale=new Map();
 let storageSaveError=null;
+function snapshotKnownStorage(){
+ for(const key of Object.keys(STORAGE_LABELS)){
+  try{storageKnownRaw.set(key,localStorage.getItem(key));}
+  catch(e){storageKnownRaw.set(key,null);}
+ }
+}
+snapshotKnownStorage();
+function markStorageStale(key,currentRaw){
+ if(storageBlocked.has(key))return false;
+ storageStale.set(key,{label:storageLabel(key),raw:currentRaw});
+ renderStorageWarning();
+ return true;
+}
+function checkStoredCurrent(key){
+ let current=null;
+ try{current=localStorage.getItem(key);}
+ catch(e){
+  storageSaveError='Saved '+storageLabel(key)+' could not be read from device storage. Export a backup and check available browser storage.';
+  renderStorageWarning();return false;
+ }
+ if(!storageKnownRaw.has(key)){storageKnownRaw.set(key,current);return true;}
+ if(current===storageKnownRaw.get(key)){
+  if(storageStale.delete(key))renderStorageWarning();
+  return true;
+ }
+ markStorageStale(key,current);
+ return false;
+}
+function handleStorageEvent(event){
+ if(!event||!event.key||!(event.key in STORAGE_LABELS))return;
+ if(event.newValue===storageKnownRaw.get(event.key)){
+  if(storageStale.delete(event.key))renderStorageWarning();
+  return;
+ }
+ markStorageStale(event.key,event.newValue);
+}
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',handleStorageEvent);
+function reloadLatestStorage(){
+ if(!confirm('Reload the latest saved records?\n\nUnsaved changes in this older view may be lost. Newer records saved in the other tab or view will be loaded.'))return;
+ location.reload();
+}
 function storageLabel(key){return STORAGE_LABELS[key]||'saved records';}
 function renderStorageWarning(){
  if(typeof document==='undefined')return;
  const main=document.querySelector('main');if(!main)return;
  let banner=document.getElementById('storageWarningBanner');
- if(!storageBlocked.size&&!storageSaveError){if(banner)banner.remove();return;}
+ if(!storageBlocked.size&&!storageStale.size&&!storageSaveError){if(banner)banner.remove();return;}
  if(!banner){
   banner=document.createElement('div');banner.id='storageWarningBanner';banner.setAttribute('role','alert');
   banner.style.cssText='margin:0 0 14px;padding:12px 13px;border-radius:11px;background:#fee2e2;border:1px solid #fca5a5;color:#7f1d1d;font-size:13px;line-height:1.45';
@@ -794,6 +840,9 @@ function renderStorageWarning(){
   const btn=document.createElement('button');btn.type='button';btn.id='storageDiscardBtn';btn.textContent='Discard damaged data and continue';
   btn.style.cssText='margin-top:9px;padding:8px 12px;border:1px solid #b91c1c;border-radius:8px;background:#fff;color:#991b1b;font-weight:600';
   btn.onclick=discardDamagedStorage;banner.appendChild(btn);
+  const reloadBtn=document.createElement('button');reloadBtn.type='button';reloadBtn.id='storageReloadBtn';reloadBtn.textContent='Reload latest records';
+  reloadBtn.style.cssText='margin-top:9px;margin-left:8px;padding:8px 12px;border:1px solid #b91c1c;border-radius:8px;background:#fff;color:#991b1b;font-weight:600';
+  reloadBtn.onclick=reloadLatestStorage;banner.appendChild(reloadBtn);
   main.prepend(banner);
  }
  const parts=[];
@@ -802,9 +851,14 @@ function renderStorageWarning(){
   const failed=[...storageBlocked.values()].some(x=>!x.recoveryKey);
   parts.push('Damaged saved data was found in: '+areas+'. '+(failed?'A recovery copy could not be saved because device storage may be full. ':'A recovery copy of the damaged data has been kept on this device. ')+'The damaged data will not be overwritten. Export a backup, then restore a known-good backup to continue saving. If you have no good backup, use the button below to discard only the damaged data; the recovery copy is kept.');
  }
+ if(storageStale.size){
+  const areas=[...storageStale.values()].map(x=>x.label).join(', ');
+  parts.push('Records changed in another tab or view: '+areas+'. This view has older records, so saving here is paused for those areas to avoid overwriting the newer saved records. Reload the latest records before continuing. Unsaved changes in this view may be lost when you reload.');
+ }
  if(storageSaveError)parts.push(storageSaveError);
  document.getElementById('storageWarningText').textContent=parts.join(' ');
  document.getElementById('storageDiscardBtn').hidden=!storageBlocked.size;
+ document.getElementById('storageReloadBtn').hidden=!storageStale.size;
 }
 function preserveDamagedStorage(key,raw){
  if(raw===null||raw===undefined)return null;
@@ -823,6 +877,7 @@ function preserveDamagedStorage(key,raw){
    }
   }
  }catch(e){recoveryKey=null;}
+ storageKnownRaw.set(key,raw);storageStale.delete(key);
  storageBlocked.set(key,{label:storageLabel(key),raw,recoveryKey});
  renderStorageWarning();
  return recoveryKey;
@@ -830,6 +885,10 @@ function preserveDamagedStorage(key,raw){
 function readStoredJson(key){
  let raw=null;
  try{raw=localStorage.getItem(key);}catch(e){storageSaveError='Saved '+storageLabel(key)+' could not be read from device storage. Export a backup and check available browser storage.';renderStorageWarning();return {raw:null,value:null,missing:true,ok:false};}
+ // A fresh read incorporates the latest stored value, so it becomes the
+ // known value for this view and clears any stale warning for that dataset.
+ storageKnownRaw.set(key,raw);
+ if(storageStale.delete(key))renderStorageWarning();
  if(raw===null)return {raw,value:null,missing:true,ok:true};
  try{return {raw,value:JSON.parse(raw),missing:false,ok:true};}
  catch(e){preserveDamagedStorage(key,raw);return {raw,value:null,missing:false,ok:false};}
@@ -838,8 +897,28 @@ function rejectStoredShape(key,raw){preserveDamagedStorage(key,raw);return false
 function isPlainObject(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
 function writeStored(key,value){
  if(storageBlocked.has(key)){renderStorageWarning();return false;}
+ const raw=typeof value==='string'?value:JSON.stringify(value);
+ let current=null;
+ try{current=localStorage.getItem(key);}
+ catch(e){
+  storageSaveError='Saved '+storageLabel(key)+' could not be read from device storage. Export a backup and check available browser storage.';
+  renderStorageWarning();return false;
+ }
+ if(current===raw){
+  // Identical write (including another view saving the same value): adopt it
+  // as known instead of treating it as a conflict.
+  storageKnownRaw.set(key,raw);
+  if(storageStale.delete(key))renderStorageWarning();
+  return true;
+ }
+ if(storageKnownRaw.has(key)&&current!==storageKnownRaw.get(key)){
+  markStorageStale(key,current);
+  return false;
+ }
+ if(storageStale.delete(key))renderStorageWarning();
  try{
-  localStorage.setItem(key,typeof value==='string'?value:JSON.stringify(value));
+  localStorage.setItem(key,raw);
+  storageKnownRaw.set(key,raw);
   if(storageSaveError&&storageSaveError.includes(storageLabel(key))){storageSaveError=null;renderStorageWarning();}
   return true;
  }catch(e){
@@ -847,7 +926,19 @@ function writeStored(key,value){
   renderStorageWarning();return false;
  }
 }
-function clearStorageBlocks(){storageBlocked.clear();storageSaveError=null;renderStorageWarning();}
+function removeStored(key){
+ if(storageBlocked.has(key)){renderStorageWarning();return false;}
+ if(!checkStoredCurrent(key))return false;
+ try{
+  localStorage.removeItem(key);
+  storageKnownRaw.set(key,null);
+  return true;
+ }catch(e){
+  storageSaveError='The latest change to '+storageLabel(key)+' could not be saved and may be lost if the app closes. Export a backup now and free up device or browser storage.';
+  renderStorageWarning();return false;
+ }
+}
+function clearStorageBlocks(){storageBlocked.clear();storageStale.clear();storageSaveError=null;renderStorageWarning();}
 function discardDamagedStorage(){
  if(!storageBlocked.size)return;
  const areas=[...storageBlocked.values()].map(x=>x.label).join(', ');
@@ -938,6 +1029,7 @@ function saveTopologySettings(){
   const oldNames={...feederNames};
   data.events.forEach(event=>{if(event.source==='automatic-exhaustion')event.source='automatic-exhaustion-lock';});
   if([TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].some(k=>storageBlocked.has(k)))throw new Error('Damaged saved feeder configuration data is protected from being overwritten. Restore a known-good backup or discard the damaged data using the warning at the top of the page.');
+  if(![TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].every(k=>checkStoredCurrent(k)))throw new Error('Feeder configuration changed in another tab or view. Reload the latest records using the warning at the top of the page before saving here.');
   if(!writeStored(TOPOLOGY_KEY,next)||!writeStored(FEEDER_NAMES_KEY,nextNames)||!writeStored(FEEDER_ALLOWANCES_KEY,nextAllowances))throw new Error('Feeder configuration could not be saved. Export a backup and free up device storage.');
   topology=next;feederNames=nextNames;feederAllowances=nextAllowances;refreshFeederModel();
   renameArchivedReportFeeders(oldNames,nextNames);applyFeederNames();syncFeederSelects();
@@ -1172,7 +1264,7 @@ const LOAD_KEY='bedc_injection_load_records_v1';
 const LOAD_FIELD_POOL=['incomer','incomer2','fedR','fedY','fedB','fedEnergy','orhoR','orhoY','orhoB','orhoEnergy','out2aR','out2aY','out2aB','out2aEnergy','out2bR','out2bY','out2bB','out2bEnergy'];
 let loadData={};
 function loadReadings(){const stored=readStoredJson(LOAD_KEY);if(stored.missing||!stored.ok)return {};if(isPlainObject(stored.value))return stored.value;rejectStoredShape(LOAD_KEY,stored.raw);return {};}
-function saveReadings(){const ok=writeStored(LOAD_KEY,loadData);$('loadSaveStatus').textContent=ok?'Saved automatically on this device.':(storageBlocked.has(LOAD_KEY)?'Damaged saved load readings are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');return ok;}
+function saveReadings(){const ok=writeStored(LOAD_KEY,loadData);$('loadSaveStatus').textContent=ok?'Saved automatically on this device.':(storageStale.has(LOAD_KEY)?'Newer records were saved in another tab or view and were not overwritten. Reload the latest records using the warning at the top of the page.':storageBlocked.has(LOAD_KEY)?'Damaged saved load readings are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');return ok;}
 function activeLoadColumns(){
  const cols=[];
  activeIncomers().forEach((inc,i)=>{
@@ -1574,7 +1666,7 @@ async function startNewOperationalDay(){
   // before clearing any current-session records.
   downloadBackup('_Before_New_Day');
   if(!confirm('The backup download has been started. Check that the JSON backup file has been saved before continuing.\n\nChoose OK to clear the current feeder session and hourly load readings. Choose Cancel to keep the current records.')) {
-   if(oldArchive===null)localStorage.removeItem(ARCHIVE_KEY);else localStorage.setItem(ARCHIVE_KEY,oldArchive);
+   if(oldArchive===null)removeStored(ARCHIVE_KEY);else writeStored(ARCHIVE_KEY,oldArchive);
    return;
   }
 
@@ -1594,7 +1686,7 @@ async function startNewOperationalDay(){
   alert('New operational day started. The session backup was downloaded, the previous daily report is saved in Historical Archive, and the new session start time is 00:00.');
  }catch(error){
   data=oldData;loadData=oldLoad;
-  try{if(!storageBlocked.has(KEY))localStorage.setItem(KEY,JSON.stringify(oldData));if(!storageBlocked.has(LOAD_KEY))localStorage.setItem(LOAD_KEY,JSON.stringify(oldLoad));if(oldArchive===null){if(!storageBlocked.has(ARCHIVE_KEY))localStorage.removeItem(ARCHIVE_KEY);}else localStorage.setItem(ARCHIVE_KEY,oldArchive);}catch(rollbackError){}
+  try{writeStored(KEY,oldData);writeStored(LOAD_KEY,oldLoad);if(oldArchive===null)removeStored(ARCHIVE_KEY);else writeStored(ARCHIVE_KEY,oldArchive);}catch(rollbackError){}
   render();renderLoadRows();
   alert('The new day could not be started. Existing records have been restored. Details: '+error.message);
  }
@@ -1623,7 +1715,7 @@ let consumptionData;
 const CONS_COL_IDS=['33','11b','11a','11c','11d'];
 function blankConsumption(){return {durations:Array.from({length:31},()=>['','','','','']),previous:['','','','',''],present:['','','','','']};}
 function loadConsumption(){const stored=readStoredJson(CONSUMPTION_KEY);if(stored.missing||!stored.ok)return blankConsumption();const parsed=stored.value;if(isPlainObject(parsed)&&Array.isArray(parsed.durations)&&parsed.durations.length===31&&parsed.durations.every(r=>Array.isArray(r))&&(parsed.previous===undefined||Array.isArray(parsed.previous))&&(parsed.present===undefined||Array.isArray(parsed.present))){parsed.durations=parsed.durations.map(r=>[...r,'','',''].slice(0,5));parsed.previous=[...(parsed.previous||[]),'',''].slice(0,5);parsed.present=[...(parsed.present||[]),'',''].slice(0,5);return parsed;}rejectStoredShape(CONSUMPTION_KEY,stored.raw);return blankConsumption();}
-function saveConsumption(){const ok=writeStored(CONSUMPTION_KEY,consumptionData);$('consumptionSaveStatus').textContent=ok?'Saved automatically on this device.':(storageBlocked.has(CONSUMPTION_KEY)?'Damaged saved consumption data is protected and was not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');return ok;}
+function saveConsumption(){const ok=writeStored(CONSUMPTION_KEY,consumptionData);$('consumptionSaveStatus').textContent=ok?'Saved automatically on this device.':(storageStale.has(CONSUMPTION_KEY)?'Newer records were saved in another tab or view and were not overwritten. Reload the latest records using the warning at the top of the page.':storageBlocked.has(CONSUMPTION_KEY)?'Damaged saved consumption data is protected and was not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');return ok;}
 function durationSeconds(value){if(value===null||value===undefined||String(value).trim()==='')return null;const text=String(value).trim();let match=text.match(/^(\d+):(\d{1,2})$/);if(match){const h=Number(match[1]),m=Number(match[2]);if(m>59)return null;return h*3600+m*60;}match=text.match(/^(\d+):(\d{1,2}):(\d{1,2})$/);if(!match)return null;const h=Number(match[1]),m=Number(match[2]),sec=Number(match[3]);if(m>59||sec>59)return null;return h*3600+m*60+sec;}
 function normalizeDurationEntry(value){if(value===null||value===undefined||String(value).trim()==='')return '';const seconds=durationSeconds(value);if(seconds===null)return String(value).trim();const totalMinutes=Math.floor(seconds/60),h=Math.floor(totalMinutes/60),m=totalMinutes%60;return `${h}:${String(m).padStart(2,'0')}`;}
 function durationText(total){const rounded=Math.round(total),h=Math.floor(rounded/3600),m=Math.floor(rounded%3600/60),sec=rounded%60;return `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;}
@@ -2055,7 +2147,7 @@ function loadFaultRecords(){
 }
 function saveFaultRecords(){
  const ok=writeStored(FAULT_KEY,faultRecords);
- $('faultFormStatus').textContent=ok?'Outage register saved on this device.':(storageBlocked.has(FAULT_KEY)?'Damaged saved outage records are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
+ $('faultFormStatus').textContent=ok?'Outage register saved on this device.':(storageStale.has(FAULT_KEY)?'Newer records were saved in another tab or view and were not overwritten. Reload the latest records using the warning at the top of the page.':storageBlocked.has(FAULT_KEY)?'Damaged saved outage records are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
  return ok;
 }
 function faultEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -2147,7 +2239,7 @@ function loadEquipmentRecords(){
 }
 function saveEquipmentRecords(){
  const ok=writeStored(EQUIPMENT_KEY,equipmentRecords);
- $('equipmentFormStatus').textContent=ok?'Inspection record saved on this device.':(storageBlocked.has(EQUIPMENT_KEY)?'Damaged saved equipment records are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
+ $('equipmentFormStatus').textContent=ok?'Inspection record saved on this device.':(storageStale.has(EQUIPMENT_KEY)?'Newer records were saved in another tab or view and were not overwritten. Reload the latest records using the warning at the top of the page.':storageBlocked.has(EQUIPMENT_KEY)?'Damaged saved equipment records are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
  return ok;
 }
 function equipmentEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -2230,7 +2322,7 @@ function loadAlertSettings(){
 function saveAlertSettings(){
  alertSettings={lowAllowanceMinutes:Number($('lowAllowanceThreshold').value)||60,phaseImbalancePercent:Number($('phaseImbalanceThreshold').value)||20};
  const ok=writeStored(ALERT_SETTINGS_KEY,alertSettings);
- $('alertSettingsStatus').textContent=ok?'Alert settings saved on this device.':(storageBlocked.has(ALERT_SETTINGS_KEY)?'Damaged saved alert settings are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
+ $('alertSettingsStatus').textContent=ok?'Alert settings saved on this device.':(storageStale.has(ALERT_SETTINGS_KEY)?'Newer records were saved in another tab or view and were not overwritten. Reload the latest records using the warning at the top of the page.':storageBlocked.has(ALERT_SETTINGS_KEY)?'Damaged saved alert settings are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
  renderOperationalAlerts();
 }
 function alertEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}

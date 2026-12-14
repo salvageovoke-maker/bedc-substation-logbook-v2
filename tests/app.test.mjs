@@ -431,12 +431,12 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v14/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v15/);
 });
 
 // Storage protection harness: run the storage guard functions against a
 // synthetic localStorage and a minimal fake DOM for the warning banner.
-function loadStorageFunctions(initial = {}, { failSetFor = null } = {}) {
+function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult = false } = {}) {
   const store = new Map(Object.entries(initial));
   const localStorage = {
     getItem: (key) => (store.has(key) ? store.get(key) : null),
@@ -467,11 +467,19 @@ function loadStorageFunctions(initial = {}, { failSetFor = null } = {}) {
   };
   const labelsMatch = indexHtml.match(/const STORAGE_LABELS=(\{[\s\S]*?\n\});/);
   assert.ok(labelsMatch, 'STORAGE_LABELS declaration not found');
-  const sandbox = { console, localStorage, document, confirm: () => false, location: { reload() {} } };
+  const listeners = {};
+  let reloadCount = 0;
+  const sandbox = {
+    console, localStorage, document,
+    confirm: () => confirmResult,
+    location: { reload() { reloadCount += 1; } },
+    window: { addEventListener: (type, fn) => { listeners[type] = fn; } },
+  };
   vm.createContext(sandbox);
   const names = [
-    'storageLabel', 'renderStorageWarning', 'preserveDamagedStorage',
-    'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored',
+    'storageLabel', 'snapshotKnownStorage', 'markStorageStale', 'checkStoredCurrent',
+    'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
+    'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive',
     'blankConsumption', 'loadConsumption', 'durationSeconds', 'durationText', 'monthlyReportEnergy', 'monthlyReportValues', 'buildBackup',
   ];
@@ -481,17 +489,24 @@ function loadStorageFunctions(initial = {}, { failSetFor = null } = {}) {
     "const CONSUMPTION_KEY='bedc_injection_consumption_records_v1';",
     'const BACKUP_VERSION=1;',
     'let consumptionData;',
-    'const data={start:1,events:[]}; const loadData={}; const faultRecords=[]; const equipmentRecords=[];',
+    'let data={start:1,events:[]}; let storageAvailable=true; const KEY=\'bedc_injection_logbook_v1\'; const loadData={}; const faultRecords=[]; const equipmentRecords=[];',
     "const alertSettings={}; const substationName='Example Substation'; const feederNames={};",
     'const feederAllowances={}; const topology={};',
     'const storageBlocked=new Map();',
+    'const storageKnownRaw=new Map();',
+    'const storageStale=new Map();',
     'let storageSaveError=null;',
     ...names.map((name) => extractFunction(indexHtml, name)),
-    'globalThis.__storageState=()=>({blocked:[...storageBlocked.keys()],saveError:storageSaveError});',
+    'snapshotKnownStorage();',
+    "if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',handleStorageEvent);",
+    'globalThis.__storageState=()=>({blocked:[...storageBlocked.keys()],stale:[...storageStale.keys()],saveError:storageSaveError});',
     'globalThis.__setConsumption=(value)=>{consumptionData=value;};',
   ].join('\n');
   vm.runInContext(code, sandbox, { filename: 'extracted-storage-functions.js' });
-  return { sandbox, store, main, state: () => { const st = sandbox.__storageState(); return { blocked: [...st.blocked], saveError: st.saveError }; } };
+  return {
+    sandbox, store, main, listeners, reloads: () => reloadCount,
+    state: () => { const st = sandbox.__storageState(); return { blocked: [...st.blocked], stale: [...st.stale], saveError: st.saveError }; },
+  };
 }
 
 const OPS_KEY = 'bedc_injection_logbook_v1';
@@ -646,4 +661,127 @@ test('blank consumption produces blank monthly values and a valid blank backup s
   const restored = structuredClone(sampleBackup);
   restored.records.consumption = plain(blank);
   assert.equal(loadAppFunctions().validateBackup(restored), true);
+});
+
+// Cross-view protection: a second tab/view writing the same dataset must not
+// be overwritten by this older view's whole-dataset save.
+test('external change blocks a stale whole-dataset save', () => {
+  const { sandbox, store, main, state } = loadStorageFunctions({
+    [OPS_KEY]: '{"start":1,"events":[]}',
+  });
+  sandbox.readStoredJson(OPS_KEY);
+  // Another view saves newer records directly to shared storage.
+  store.set(OPS_KEY, '{"start":1,"events":[{"id":"newer"}]}');
+  assert.equal(sandbox.writeStored(OPS_KEY, { start: 1, events: [] }), false);
+  assert.equal(store.get(OPS_KEY), '{"start":1,"events":[{"id":"newer"}]}',
+    'newer stored records must not be overwritten');
+  assert.deepEqual(state().stale, [OPS_KEY]);
+  const banner = main.children[0];
+  assert.match(banner.children[0].textContent, /changed in another tab or view/);
+  assert.match(banner.children[0].textContent, /feeder operations/);
+  assert.match(banner.children[0].textContent, /Reload the latest records/);
+  assert.equal(banner.children[2].hidden, false, 'reload button visible');
+  assert.equal(banner.children[2].textContent, 'Reload latest records');
+});
+
+test('own saves and identical writes do not false-block', () => {
+  const { sandbox, store, state } = loadStorageFunctions({
+    [OPS_KEY]: '{"start":1,"events":[]}',
+  });
+  sandbox.readStoredJson(OPS_KEY);
+  assert.equal(sandbox.writeStored(OPS_KEY, { start: 2, events: [] }), true);
+  assert.equal(sandbox.writeStored(OPS_KEY, { start: 3, events: [] }), true,
+    'second own save allowed because known value was updated');
+  // Another view writes exactly what this view is about to save.
+  store.set(OPS_KEY, '{"start":4,"events":[]}');
+  assert.equal(sandbox.writeStored(OPS_KEY, { start: 4, events: [] }), true);
+  assert.deepEqual(state().stale, []);
+  // Another view rewrites the identical current value.
+  store.set(OPS_KEY, '{"start":4,"events":[]}');
+  assert.equal(sandbox.writeStored(OPS_KEY, { start: 5, events: [] }), true);
+  assert.equal(JSON.parse(store.get(OPS_KEY)).start, 5);
+});
+
+test('storage event warns, and an identical event does not', () => {
+  const { sandbox, store, main, listeners, state } = loadStorageFunctions({
+    [OPS_KEY]: '{"start":1,"events":[]}',
+  });
+  sandbox.readStoredJson(OPS_KEY);
+  assert.equal(typeof listeners.storage, 'function', 'storage listener registered');
+  listeners.storage({ key: OPS_KEY, newValue: '{"start":1,"events":[]}' });
+  assert.deepEqual(state().stale, [], 'identical value is not a conflict');
+  store.set(OPS_KEY, '{"start":1,"events":[{"id":"other-view"}]}');
+  listeners.storage({ key: OPS_KEY, newValue: store.get(OPS_KEY) });
+  assert.deepEqual(state().stale, [OPS_KEY]);
+  assert.match(main.children[0].children[0].textContent, /another tab or view/);
+  assert.equal(sandbox.writeStored(OPS_KEY, { start: 9, events: [] }), false);
+  assert.match(store.get(OPS_KEY), /other-view/);
+});
+
+test('reload action reloads latest records after confirmation', () => {
+  const declined = loadStorageFunctions(
+    { [OPS_KEY]: '{"start":1,"events":[]}' }, { confirmResult: false },
+  );
+  declined.sandbox.readStoredJson(OPS_KEY);
+  declined.store.set(OPS_KEY, '{"start":2,"events":[]}');
+  declined.sandbox.writeStored(OPS_KEY, { start: 3, events: [] });
+  declined.sandbox.reloadLatestStorage();
+  assert.equal(declined.reloads(), 0, 'declining keeps the older view open');
+
+  const accepted = loadStorageFunctions(
+    { [OPS_KEY]: '{"start":1,"events":[]}' }, { confirmResult: true },
+  );
+  accepted.sandbox.readStoredJson(OPS_KEY);
+  accepted.store.set(OPS_KEY, '{"start":2,"events":[]}');
+  accepted.sandbox.writeStored(OPS_KEY, { start: 3, events: [] });
+  accepted.sandbox.reloadLatestStorage();
+  assert.equal(accepted.reloads(), 1);
+
+  // A freshly reloaded view reads the newer value and can save again.
+  const fresh = loadStorageFunctions({ [OPS_KEY]: accepted.store.get(OPS_KEY) });
+  fresh.sandbox.readStoredJson(OPS_KEY);
+  assert.deepEqual(fresh.state().stale, []);
+  assert.equal(fresh.sandbox.writeStored(OPS_KEY, { start: 4, events: [] }), true);
+});
+
+test('operations autosave path cannot overwrite external changes', () => {
+  const { sandbox, store, state } = loadStorageFunctions({
+    [OPS_KEY]: '{"start":1,"events":[]}',
+  });
+  sandbox.readStoredJson(OPS_KEY);
+  store.set(OPS_KEY, '{"start":1,"events":[{"id":"newer"}]}');
+  // save() is what the one-second autosave interval calls.
+  assert.equal(sandbox.save(), false);
+  assert.match(store.get(OPS_KEY), /newer/);
+  assert.deepEqual(state().stale, [OPS_KEY]);
+  assert.match(indexHtml, /setInterval\(\(\)=>\{if\(backupRestoreReloadPending\)return;try\{normalizeTimeline\(\);save\(\);/);
+});
+
+test('fresh archive read adopts latest records and cleanup does not false-block', () => {
+  const archiveKey = 'bedc_substation_report_archive_v1';
+  const item = { id: 'r1', type: 'daily', title: 'Example report', body: 'Example body' };
+  const { sandbox, store, state } = loadStorageFunctions({
+    [archiveKey]: JSON.stringify([item]),
+  });
+  sandbox.readReportArchive();
+  // Another view archives a report, including a duplicate to clean up.
+  const newer = { id: 'r2', type: 'daily', title: 'Newer report', body: 'Newer body' };
+  store.set(archiveKey, JSON.stringify([newer, item, { ...item, id: 'r3' }]));
+  const archive = sandbox.readReportArchive();
+  assert.equal(archive.length, 2, 'latest archive read, duplicate cleaned');
+  assert.deepEqual(state().stale, [], 'fresh read clears stale state for archive');
+  assert.equal(JSON.parse(store.get(archiveKey)).length, 2, 'cleanup write allowed');
+  sandbox.writeReportArchive(archive);
+  assert.equal(JSON.parse(store.get(archiveKey)).length, 2);
+});
+
+test('guarded removal cannot delete externally changed records', () => {
+  const { sandbox, store, state } = loadStorageFunctions({
+    [OPS_KEY]: '{"start":1,"events":[]}',
+  });
+  sandbox.readStoredJson(OPS_KEY);
+  store.set(OPS_KEY, '{"start":2,"events":[]}');
+  assert.equal(sandbox.removeStored(OPS_KEY), false);
+  assert.equal(store.get(OPS_KEY), '{"start":2,"events":[]}');
+  assert.deepEqual(state().stale, [OPS_KEY]);
 });
