@@ -100,7 +100,6 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .load-scroll{height:min(68vh,680px);min-height:360px;overflow:auto;border:1px solid #aeb9c3;border-radius:8px;background:#fff;overscroll-behavior:contain}
 .load-table td{position:relative}
 
-.estimate-mark{position:absolute;top:1px;right:3px;color:#9a6700;font-size:11px;font-weight:900;pointer-events:none}
 .load-table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;min-width:100%;font-size:13px}
 .load-table th,.load-table td{border-right:1px solid #8c969e;border-bottom:1px solid #8c969e;padding:0;text-align:center;width:88px;min-width:88px;box-sizing:border-box}
 .load-table th:first-child,.load-table td:first-child{width:76px;min-width:76px}
@@ -495,10 +494,10 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
         <button class="btn-primary" id="runMissingReadingsBtn" type="button">Generate Selected Readings</button>
         <button class="btn-light" id="cancelMissingReadingsBtn" type="button">Cancel</button>
       </div>
-      <p class="muted">Only empty cells within the selected time range will be estimated. Existing readings will not be changed.</p>
+      <p class="muted">Only empty past, in-service cells between actual readings will be estimated. Outage and future hours are skipped, and existing readings will not be changed.</p>
     </div>
     <div class="load-date-tools"><label for="loadDateInput">Reading and daily report date</label><input type="date" id="loadDateInput"><span class="muted" id="loadDateStatus" aria-live="polite"></span><button class="btn-light" id="assignUndatedReadingsBtn" type="button" hidden>Assign undated readings to this date</button></div>
-    <p class="load-help">Enter readings in the cells for the selected date. The 00:00 row is the end of that operational day. Future time slots cannot be entered and are not counted as current readings. Changes are saved automatically on this device. Generated values are estimates and are marked with an asterisk.</p>
+    <p class="load-help">Enter readings in the cells for the selected date. The 00:00 row is the end of that operational day. Future time slots cannot be entered and are not counted as current readings. Changes are saved automatically on this device. Generated estimates are included in daily report totals without a mark and can be cleared with Clear Generated Readings.</p>
     <div class="load-scroll" tabindex="0" aria-label="Scrollable feeder load table">
       <table class="load-table" aria-label="Hourly feeder load readings">
         <thead id="loadHead"></thead>
@@ -549,12 +548,12 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
       </div>
     </div>
     <div class="trend-card">
-      <div class="trend-card-head"><div><h3>Phase Imbalance Analysis</h3><p>Percentage deviation of the highest phase current from the three-phase average, calculated for each hour with all three phase readings present and above zero.</p></div></div>
+      <div class="trend-card-head"><div><h3>Phase Imbalance Analysis</h3><p>Difference between the highest and lowest phase currents divided by the three-phase average, calculated for each hour with all three phase readings present.</p></div></div>
       <div class="trend-two-col">
         <div><h3 style="font-size:12px;color:#19384e">Fed. Polytechnic</h3><div class="trend-stat-list" id="trendFedBalance"></div></div>
         <div><h3 style="font-size:12px;color:#19384e">Orhoerha/Emonu</h3><div class="trend-stat-list" id="trendOrhoBalance"></div></div>
       </div>
-      <div class="trend-warning">This is an indicative phase-current imbalance calculation, not a protection relay setting or power-quality assessment. It excludes hours with missing or zero phase readings. Investigate persistent high imbalance using approved site procedures and instruments.</div>
+      <div class="trend-warning">This is an indicative phase-current imbalance calculation, not a protection relay setting or power-quality assessment. It excludes hours with missing phase readings or no phase current. Investigate persistent high imbalance using approved site procedures and instruments.</div>
     </div>
     <div class="trend-warning">Analysis uses only the current hourly Load Record. The app does not yet store dated daily load history, so comparisons across previous days or months are not included.</div>
   </section>
@@ -650,7 +649,9 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
       <div><h2>Monthly Feeder Availability and Consumption</h2><div class="muted">Editable daily availability durations and monthly energy readings.</div></div>
       <button class="btn-danger" id="clearConsumptionBtn">Clear consumption data</button>
     </div>
-    <p class="load-help">Enter durations as hours:minutes (H:MM), for example 7:30. Blank duration cells are excluded from averages; zero durations are included. Calculated rows update automatically and all entries are saved on this device.</p>
+    <div class="load-date-tools"><label for="consumptionMonthInput">Consumption month</label><input type="month" id="consumptionMonthInput"><span class="muted" id="consumptionMonthStatus" aria-live="polite"></span></div>
+    <p class="load-help">Enter durations as hours:minutes (H:MM), for example 7:30. Average availability divides total availability by the calendar days in the selected month. Durations must not exceed 24:00; invalid entries are shown and excluded from totals. Calculated rows update automatically and all entries are saved on this device.</p>
+    <div class="muted" id="consumptionValidationStatus" aria-live="polite"></div>
     <div class="consumption-scroll" tabindex="0" aria-label="Scrollable monthly consumption spreadsheet">
       <table class="consumption-table" aria-label="Monthly feeder availability and consumption">
         <colgroup id="consumptionColgroup"><col style="width:48px"><col style="width:185px"></colgroup>
@@ -1852,7 +1853,7 @@ function loadSlotFeederStatus(index,feederId,dateKey=selectedLoadDate){
  const slotTime=loadSlotTimestamp(index,dateKey);
  let incomerOn=false;
  const feederOn={'11a':false,'11b':false,'11c':false,'11d':false};
- for(const event of sorted()){
+ for(const event of events){
   if(event.time>slotTime)break;
   if(event.feeder==='33')incomerOn=event.action==='ON';
   else if(Object.prototype.hasOwnProperty.call(feederOn,event.feeder))feederOn[event.feeder]=event.action==='ON';
@@ -1861,10 +1862,78 @@ function loadSlotFeederStatus(index,feederId,dateKey=selectedLoadDate){
  if(!feederOn[feederId])return {disabled:true,text:'Open'};
  return {disabled:false,text:''};
 }
+function loadFieldFeederId(field){
+ if(field==='incomer'||field==='incomer2')return '33';
+ if(LOAD_CURRENT_FIELD_FEEDERS[field])return LOAD_CURRENT_FIELD_FEEDERS[field];
+ for(const [feederId,map] of Object.entries(LEGACY_LOAD_MAP))if(map.energy===field)return feederId;
+ return null;
+}
+function loadSlotInService(index,field,dateKey=selectedLoadDate,events=sorted()){
+ const feederId=loadFieldFeederId(field);
+ if(!feederId)return false;
+ const slotTime=loadSlotTimestamp(index,dateKey),hourStart=slotTime-3600000;
+ let incomerOn=false;
+ const feederOn={'11a':false,'11b':false,'11c':false,'11d':false};
+ for(const event of events){
+  if(event.time>slotTime)break;
+  if(event.time>hourStart&&event.time<slotTime&&event.action==='OFF'&&(event.feeder==='33'||event.feeder===feederId))return false;
+  if(event.feeder==='33')incomerOn=event.action==='ON';
+  else if(Object.prototype.hasOwnProperty.call(feederOn,event.feeder))feederOn[event.feeder]=event.action==='ON';
+ }
+ if(feederId==='33')return incomerOn;
+ return incomerOn&&!!feederOn[feederId];
+}
 function effectiveLoadValues(index,dateKey=selectedLoadDate){
- // Keep saved numeric readings effective during outages. Empty disabled fields
- // display Trip/Open, which numericReading() safely treats as zero.
- return {...loadRow(index,dateKey)};
+ // Stored readings are preserved, but phase currents recorded for an hour
+ // that is now known to be an outage (including a retroactive trip) must
+ // not count as current load. Cumulative energy readings remain effective.
+ const values={...loadRow(index,dateKey)},events=sorted();
+ for(const field of Object.keys(LOAD_CURRENT_FIELD_FEEDERS)){
+  if(!loadSlotInService(index,field,dateKey,events))delete values[field];
+ }
+ return values;
+}
+function readingValueError(value){
+ if(value===null||value===undefined||String(value).trim()==='')return '';
+ const text=String(value).trim();
+ if(!/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text))return 'Enter a valid number of 0 or more.';
+ const number=Number(text);
+ if(!Number.isFinite(number)||number<0||number>1000000000000)return 'Enter a valid number from 0 to 1,000,000,000,000.';
+ return '';
+}
+function formatReadingNumber(value){
+ const number=Number(value);
+ if(!Number.isFinite(number))return 'Nil';
+ const rounded=Math.round(number*1000)/1000;
+ return String(Object.is(rounded,-0)?0:rounded);
+}
+function planMissingReadings(rows,fields,startIndex,endIndex,isEligible){
+ const plans=[];
+ fields.forEach(field=>{
+  const known=[];
+  rows.forEach((row,index)=>{
+   if(!isEligible(index,field))return;
+   const raw=row?.[field];
+   if(raw===undefined||raw===null||String(raw).trim()===''||readingValueError(raw))return;
+   known.push({index,value:Number(raw)});
+  });
+  if(known.length<2)return;
+  for(let index=startIndex;index<=endIndex;index++){
+   if(!isEligible(index,field))continue;
+   const raw=rows[index]?.[field];
+   if(raw!==undefined&&raw!==null&&String(raw).trim()!=='')continue;
+   const before=[...known].reverse().find(point=>point.index<index);
+   const after=known.find(point=>point.index>index);
+   // Interpolation only: no trend extrapolation beyond actual readings, so
+   // every estimate stays between its two neighbouring actual values.
+   if(!before||!after)continue;
+   const fraction=(index-before.index)/(after.index-before.index);
+   const estimate=before.value+(after.value-before.value)*fraction;
+   const bounded=Math.min(Math.max(estimate,Math.min(before.value,after.value)),Math.max(before.value,after.value));
+   plans.push({index,field,value:Number(formatReadingNumber(bounded))});
+  }
+ });
+ return plans;
 }
 function renderLoadRows(){
  renderLoadDateControls();
@@ -1872,8 +1941,12 @@ function renderLoadRows(){
  const rowsForDate=loadDayRows(selectedLoadDate);
  $('loadHead').innerHTML='<tr><th class="time-head">Time</th>'+cols.map(c=>`<th>${feederEscape(c.label)}</th>`).join('')+'</tr>';
  const times=Array.from({length:24},(_,i)=>String((i+1)%24).padStart(2,'0')+':00');
- $('loadRows').innerHTML=times.map((time,i)=>{const key=String(i).padStart(2,'0'),vals=rowsForDate[key]||{},future=loadSlotTimestamp(i,selectedLoadDate)>now();return `<tr><th scope="row">${time}</th>${cols.map(c=>{const estimated=!!(vals._estimated&&vals._estimated[c.field]),isCurrentField=Object.prototype.hasOwnProperty.call(LOAD_CURRENT_FIELD_FEEDERS,c.field),feederId=isCurrentField?LOAD_CURRENT_FIELD_FEEDERS[c.field]:null,status=isCurrentField?loadSlotFeederStatus(i,feederId,selectedLoadDate):null,disabled=future||(isCurrentField&&!!(status&&status.disabled)),hasReading=vals[c.field]!==undefined&&vals[c.field]!==null&&vals[c.field]!=='',displayValue=disabled?(hasReading?vals[c.field]:(future?'':status.text)):(vals[c.field]??''),showEstimated=estimated&&hasReading,type=disabled?'text':'number',disabledReason=future?'Future time slot. Entry opens after this time and future readings are not counted as current.':(status?status.text+' · Current entry unavailable while the feeder is out of service.':'');return `<td class="${c.cls}"><input class="${showEstimated?'estimated-reading':''}" type="${type}" ${disabled?'disabled':''} ${disabled?'':'inputmode="decimal" step="any"'} data-load-time="${key}" data-load-field="${c.field}" aria-label="${formatDateKey(selectedLoadDate)} ${time} ${feederEscape(c.label)}${disabled?' '+(hasReading?'reading retained':future?'future time slot':status.text):estimated?' estimated':''}" title="${disabled?(hasReading?'Existing reading retained. '+disabledReason:disabledReason):(estimated?'Estimated reading. Replace with the actual meter reading when available.':'')}" value="${feederEscape(displayValue)}">${showEstimated?'<span class="estimate-mark" aria-hidden="true">*</span>':''}</td>`;}).join('')}</tr>`;}).join('');
- document.querySelectorAll('[data-load-field]:not(:disabled)').forEach(input=>input.addEventListener('input',()=>{const dateKey=selectedLoadDate,t=input.dataset.loadTime,f=input.dataset.loadField,row=loadRow(Number(t),dateKey,true);if(input.value==='')delete row[f];else row[f]=input.value;if(row._estimated)delete row._estimated[f];if(row._estimated&&Object.keys(row._estimated).length===0)delete row._estimated;const rows=loadDayRows(dateKey);if(Object.keys(row).length===0)delete rows[t];if(Object.keys(rows).length===0)delete loadData.days[dateKey];saveReadings();renderDashboard();if($('trendsPage')&&!$('trendsPage').hidden)renderLoadTrends();if($('dailyReportBox').classList.contains('show'))renderDailyReport();}));
+ $('loadRows').innerHTML=times.map((time,i)=>{const key=String(i).padStart(2,'0'),vals=rowsForDate[key]||{},future=loadSlotTimestamp(i,selectedLoadDate)>now();return `<tr><th scope="row">${time}</th>${cols.map(c=>{const estimated=!!(vals._estimated&&vals._estimated[c.field]),isCurrentField=Object.prototype.hasOwnProperty.call(LOAD_CURRENT_FIELD_FEEDERS,c.field),feederId=isCurrentField?LOAD_CURRENT_FIELD_FEEDERS[c.field]:null,status=isCurrentField?loadSlotFeederStatus(i,feederId,selectedLoadDate):null,disabled=future||(isCurrentField&&!!(status&&status.disabled)),hasReading=vals[c.field]!==undefined&&vals[c.field]!==null&&vals[c.field]!=='',displayValue=disabled?(hasReading?vals[c.field]:(future?'':status.text)):(vals[c.field]??''),showEstimated=false,type=disabled?'text':'number',disabledReason=future?'Future time slot. Entry opens after this time and future readings are not counted as current.':(status?status.text+' · Current entry unavailable while the feeder is out of service.':'');return `<td class="${c.cls}"><input class="${showEstimated?'estimated-reading':''}" type="${type}" ${disabled?'disabled':''} ${disabled?'':'inputmode="decimal" step="any" min="0" max="1000000000000"'} data-load-time="${key}" data-load-field="${c.field}" aria-label="${formatDateKey(selectedLoadDate)} ${time} ${feederEscape(c.label)}${disabled?' '+(hasReading?'reading retained':future?'future time slot':status.text):''}" title="${disabled?(hasReading?'Existing reading retained. '+disabledReason:disabledReason):('')}" value="${feederEscape(displayValue)}"></td>`;}).join('')}</tr>`;}).join('');
+ document.querySelectorAll('[data-load-field]:not(:disabled)').forEach(input=>{
+  const validate=()=>{const error=readingValueError(input.value);input.setCustomValidity(error);if(error)$('loadSaveStatus').textContent=error+' The invalid value was not saved.';return !error;};
+  input.addEventListener('input',()=>{if(!validate())return;const dateKey=selectedLoadDate,t=input.dataset.loadTime,f=input.dataset.loadField,row=loadRow(Number(t),dateKey,true);if(input.value==='')delete row[f];else row[f]=input.value;if(row._estimated)delete row._estimated[f];if(row._estimated&&Object.keys(row._estimated).length===0)delete row._estimated;const rows=loadDayRows(dateKey);if(Object.keys(row).length===0)delete rows[t];if(Object.keys(rows).length===0)delete loadData.days[dateKey];saveReadings();renderDashboard();if($('trendsPage')&&!$('trendsPage').hidden)renderLoadTrends();if($('dailyReportBox').classList.contains('show'))renderDailyReport();});
+  input.addEventListener('change',()=>{if(!validate()){input.reportValidity();renderLoadRows();}});
+ });
 }
 function populateMissingReadingTimeSelectors(){
  const options=Array.from({length:24},(_,i)=>String((i+1)%24).padStart(2,'0')+':00');
@@ -1892,49 +1965,16 @@ function generateMissingReadings(){
  if(!Number.isInteger(startIndex)||!Number.isInteger(endIndex)||startIndex<0||endIndex>23||startIndex>endIndex){alert('Please select a valid time range. The start time must not be later than the end time.');return;}
  const fields=activeLoadColumns().map(c=>c.field);
  const rows=Array.from({length:24},(_,i)=>loadRow(i,selectedLoadDate));
- const plans=[];
- fields.forEach(field=>{
-  const known=[];
-  rows.forEach((row,index)=>{
-   if(loadSlotTimestamp(index,selectedLoadDate)>now())return;
-   const raw=row[field];
-   if(raw!==undefined&&raw!==null&&String(raw).trim()!==''&&Number.isFinite(Number(raw)))known.push({index,value:Number(raw)});
-  });
-  if(!known.length)return;
-  for(let index=startIndex;index<=endIndex;index++){
-   if(loadSlotTimestamp(index,selectedLoadDate)>now())continue;
-   const row=rows[index],raw=row[field];
-   if(raw!==undefined&&raw!==null&&String(raw).trim()!=='')continue;
-   let estimate;
-   const before=[...known].reverse().find(point=>point.index<index);
-   const after=known.find(point=>point.index>index);
-   if(before&&after){
-    const fraction=(index-before.index)/(after.index-before.index);
-    estimate=before.value+(after.value-before.value)*fraction;
-   }else if(known.length>=2&&index<known[0].index){
-    const first=known[0],second=known[1];
-    const slope=(second.value-first.value)/(second.index-first.index);
-    estimate=first.value+slope*(index-first.index);
-   }else if(known.length>=2&&index>known[known.length-1].index){
-    const last=known[known.length-1],previous=known[known.length-2];
-    const slope=(last.value-previous.value)/(last.index-previous.index);
-    estimate=last.value+slope*(index-last.index);
-   }else continue;
-   estimate=Math.max(0,estimate);
-   plans.push({index,field,value:Number(estimate.toFixed(3))});
-  }
- });
+ const events=sorted();
+ const plans=planMissingReadings(rows,fields,startIndex,endIndex,(index,field)=>
+  loadSlotTimestamp(index,selectedLoadDate)<=now()&&loadSlotInService(index,field,selectedLoadDate,events));
  if(!plans.length){
-  alert('No missing readings could be estimated in the selected time range. Each column needs sufficient actual readings to estimate the selected empty cells. Existing readings were not changed.');
+  alert('No missing readings could be estimated in the selected time range. Estimates are generated only for past, in-service hours between two actual readings in the same column. Outage and future hours are skipped. Existing readings were not changed.');
   return;
  }
  const startTime=String((startIndex+1)%24).padStart(2,'0')+':00',endTime=String((endIndex+1)%24).padStart(2,'0')+':00';
  const count=plans.length;
- if(!confirm(`Generate ${count} estimated reading${count===1?'':'s'} between ${startTime} and ${endTime}?
-
-Missing values between actual readings will use linear interpolation. Values before the first actual reading and after the last actual reading will use the trend from the nearest two actual readings. If a column has only one actual reading, its other empty cells will remain blank.
-
-Existing readings will not be changed. Generated values will be marked with an asterisk.`))return;
+ if(!confirm(`Generate ${count} estimated reading${count===1?'':'s'} between ${startTime} and ${endTime}?\n\nOnly past, in-service empty cells between actual readings will use linear interpolation. Outage and future hours will be skipped, and values will not be extrapolated beyond actual readings. Existing readings will not be changed. Generated values are included in daily report totals without a mark.`))return;
  plans.forEach(plan=>{
   const row=loadRow(plan.index,selectedLoadDate,true);
   row[plan.field]=String(plan.value);
@@ -1945,7 +1985,7 @@ Existing readings will not be changed. Generated values will be marked with an a
  if($('trendsPage')&&!$('trendsPage').hidden)renderLoadTrends();
  if($('dailyReportBox').classList.contains('show'))renderDailyReport();
  closeMissingReadingsPanel();
- alert(`${count} estimated reading${count===1?'':'s'} generated between ${startTime} and ${endTime}. They are marked with an asterisk.`);
+ alert(`${count} estimated reading${count===1?'':'s'} generated between ${startTime} and ${endTime}.`);
 }
 $('runMissingReadingsBtn').addEventListener('click',generateMissingReadings);
 $('clearGeneratedReadingsBtn').addEventListener('click',()=>{
@@ -2005,9 +2045,10 @@ function imbalanceStats(fields){
  const eligible=trendRows().map(r=>{
   const vals=fields.map(f=>r.values[f]);
   if(!vals.every(trendHas))return null;
-  const nums=vals.map(trendNum);if(nums.some(v=>v<=0))return null;
-  const avg=nums.reduce((a,b)=>a+b,0)/3;
-  return {time:r.time,pct:(Math.max(...nums)-avg)/avg*100};
+  const nums=vals.map(trendNum);
+  if(nums.some(v=>v<0||readingValueError(v)))return null;
+  const pct=phaseImbalance(nums);
+  return pct===null?null:{time:r.time,pct};
  }).filter(Boolean);
  return eligible.length?{max:eligible.reduce((a,b)=>b.pct>=a.pct?b:a),avg:eligible.reduce((s,x)=>s+x.pct,0)/eligible.length,count:eligible.length}:null;
 }
@@ -2042,7 +2083,7 @@ function renderLoadTrends(){
  const energyFields=energySeries.map(x=>x.field);
  const energyValues=trendRows().flatMap(r=>energyFields.filter(f=>trendHas(r.values[f])).map(f=>trendNum(r.values[f]))),maxEnergy=energyValues.length?Math.max(...energyValues):null;
  summary.push(['Highest energy entry',maxEnergy!==null?trendFmt(maxEnergy)+' MWh':'Nil','Across configured outgoing feeder energy columns'],['Hours with load data',String(trendRows().filter(r=>Object.values(r.values).some(trendHas)).length),'Out of 24 hourly slots']);
- host.innerHTML=`<div class="trends-intro"><h2>Load Trend Analysis</h2><p>Review hourly phase currents and energy readings for the configured 11kV incomers and outgoing feeders.</p></div><div class="load-toolbar"><div><h2>Current and Energy Overview</h2><div class="muted">Calculated from the hourly readings currently saved in this logbook.</div></div><button class="btn-light" id="refreshTrendsBtn">Refresh analysis</button></div><div class="trend-summary-grid" id="trendSummary">${summary.map(x=>`<div class="trend-kpi"><span>${feederEscape(x[0])}</span><strong>${feederEscape(x[1])}</strong><small>${feederEscape(x[2])}</small></div>`).join('')}</div><div class="trend-card"><div class="trend-card-head"><div><h3>Hourly Energy Readings</h3><p>Energy readings for configured incomers and outgoing feeders.</p></div></div><div class="trend-legend" id="trendEnergyLegend"></div><div class="trend-chart" id="trendEnergy"></div></div>${outgoing.map((f,i)=>{const m=LEGACY_LOAD_MAP[f.id];return `<div class="trend-card"><div class="trend-card-head"><div><h3>${feederEscape(f.name)} Phase Currents</h3><p>Hourly R, Y and B phase current readings in amperes.</p></div></div><div class="trend-legend"><span><i style="background:#dc5353"></i>R phase</span><span><i style="background:#d6a12e"></i>Y phase</span><span><i style="background:#347bb5"></i>B phase</span></div><div class="trend-chart" id="trendCurrent_${f.id}"></div><div class="trend-stat-list" id="trendStats_${f.id}"></div><div class="trend-stat-list" id="trendBalance_${f.id}"></div></div>`;}).join('')}<div class="trend-warning">Phase imbalance is the percentage deviation of the highest phase current from the three-phase average. It is calculated for hours with all three phase readings present and above zero. This is an indicative calculation, not a protection relay setting or power-quality assessment. Investigate persistent high imbalance using approved site procedures and instruments.</div><div class="trend-warning">Analysis uses only the current hourly Load Record. The app does not store dated daily load history, so comparisons across previous days or months are not included.</div>`;
+ host.innerHTML=`<div class="trends-intro"><h2>Load Trend Analysis</h2><p>Review hourly phase currents and energy readings for the configured 11kV incomers and outgoing feeders.</p></div><div class="load-toolbar"><div><h2>Current and Energy Overview</h2><div class="muted">Calculated from the hourly readings currently saved in this logbook.</div></div><button class="btn-light" id="refreshTrendsBtn">Refresh analysis</button></div><div class="trend-summary-grid" id="trendSummary">${summary.map(x=>`<div class="trend-kpi"><span>${feederEscape(x[0])}</span><strong>${feederEscape(x[1])}</strong><small>${feederEscape(x[2])}</small></div>`).join('')}</div><div class="trend-card"><div class="trend-card-head"><div><h3>Hourly Energy Readings</h3><p>Energy readings for configured incomers and outgoing feeders.</p></div></div><div class="trend-legend" id="trendEnergyLegend"></div><div class="trend-chart" id="trendEnergy"></div></div>${outgoing.map((f,i)=>{const m=LEGACY_LOAD_MAP[f.id];return `<div class="trend-card"><div class="trend-card-head"><div><h3>${feederEscape(f.name)} Phase Currents</h3><p>Hourly R, Y and B phase current readings in amperes.</p></div></div><div class="trend-legend"><span><i style="background:#dc5353"></i>R phase</span><span><i style="background:#d6a12e"></i>Y phase</span><span><i style="background:#347bb5"></i>B phase</span></div><div class="trend-chart" id="trendCurrent_${f.id}"></div><div class="trend-stat-list" id="trendStats_${f.id}"></div><div class="trend-stat-list" id="trendBalance_${f.id}"></div></div>`;}).join('')}<div class="trend-warning">Phase imbalance is the difference between the highest and lowest phase currents divided by the three-phase average. It is calculated for hours with all three phase readings present and at least one phase above zero. This is an indicative calculation, not a protection relay setting or power-quality assessment. Investigate persistent high imbalance using approved site procedures and instruments.</div><div class="trend-warning">Analysis uses only the current hourly Load Record. The app does not store dated daily load history, so comparisons across previous days or months are not included.</div>`;
  $('refreshTrendsBtn').onclick=renderLoadTrends;
  $('trendEnergyLegend').innerHTML=energySeries.map(x=>`<span><i style="background:${x.color}"></i>${feederEscape(x.label)}</span>`).join('');
  trendSeriesChart('trendEnergy',energySeries,'MWh');
@@ -2052,21 +2093,23 @@ function renderLoadTrends(){
 function nilIfZero(value,formatter=v=>String(v)){return value===0?'Nil':formatter(value);}
 function feederLoadSummary(prefix,fields,energyField,onTime,dateKey=selectedLoadDate){
  const rows=Array.from({length:24},(_,i)=>({time:String((i+1)%24).padStart(2,'0'),values:loadSlotTimestamp(i,dateKey)>now()?{}:effectiveLoadValues(i,dateKey)}));
- let maxLoad=0,maxLoadTime='';
+ let maxLoad=0,maxLoadTime='',hasCurrentReading=false;
  let totalLoad=0;
  for(const row of rows){
+   const present=fields.filter(field=>row.values[field]!==undefined&&row.values[field]!==null&&String(row.values[field]).trim()!==''&&!readingValueError(row.values[field]));
+   if(!present.length)continue;
+   hasCurrentReading=true;
    const currents=fields.map(field=>numericReading(row.values,field));
    const hourlyMax=Math.max(...currents);
    totalLoad+=hourlyMax;
-   if(hourlyMax>=maxLoad&&hourlyMax>0){maxLoad=hourlyMax;maxLoadTime=row.time+':00';}
+   if(hourlyMax>=maxLoad){maxLoad=hourlyMax;maxLoadTime=row.time+':00';}
  }
- const lastEnergyRow=[...rows].reverse().find(row=>row.values[energyField]!==undefined&&row.values[energyField]!==null&&String(row.values[energyField]).trim()!=='');
- const lastEnergy=lastEnergyRow?numericReading(lastEnergyRow.values,energyField):0;
- const energyText=nilIfZero(lastEnergy,v=>String(lastEnergyRow.values[energyField]));
- const maxLoadText=nilIfZero(maxLoad,v=>String(v));
- const maxTimeText=maxLoad>0?maxLoadTime:'Nil';
- const totalText=nilIfZero(totalLoad,v=>String(v));
- const mwText=totalLoad===0?'Nil':(totalLoad/60).toFixed(1);
+ const lastEnergyRow=[...rows].reverse().find(row=>row.values[energyField]!==undefined&&row.values[energyField]!==null&&String(row.values[energyField]).trim()!==''&&!readingValueError(row.values[energyField]));
+ const energyText=lastEnergyRow?formatReadingNumber(lastEnergyRow.values[energyField]):'Nil';
+ const maxLoadText=hasCurrentReading?formatReadingNumber(maxLoad):'Nil';
+ const maxTimeText=hasCurrentReading?maxLoadTime:'Nil';
+ const totalText=hasCurrentReading?formatReadingNumber(totalLoad):'Nil';
+ const mwText=hasCurrentReading?(totalLoad/60).toFixed(1):'Nil';
  return `*${prefix} Feeder*\nAvailability = ${onTime===0?'Nil':fmtDuration(onTime)}\nEnergy = ${energyText}MWh\nMax Load @${maxTimeText}hrs = ${maxLoadText}A\nTotal Load = ${totalText}A\nMegawatts = ${mwText}MW`;
 }
 
@@ -2090,7 +2133,7 @@ function dashboardEnergy(field){
  const latest=latestLoadValue(field,localDateKey());
  if(!latest)return 'Nil';
  const value=Number(latest.value);
- return Number.isFinite(value)&&value!==0?`${latest.value} MWh`:'Nil';
+ return Number.isFinite(value)&&!readingValueError(latest.value)?`${formatReadingNumber(value)} MWh`:'Nil';
 }
 function renderDashboard(){
  const r=currentState(),todayReplay=replayOperationalDay(localDateKey()),alertCount=typeof collectOperationalAlerts==='function'?collectOperationalAlerts().length:0;
@@ -2156,7 +2199,7 @@ function buildDailyReport(dateKey=selectedLoadDate){
  const incomerEnergyLines=activeIncomers().map((inc,i)=>{
   const field=i===0?'incomer':'incomer2';
   const latest=latestLoadValue(field,dateKey);
-  const value=latest&&String(latest.value).trim()!==''?`${latest.value}MWh`:'Nil';
+  const value=latest&&String(latest.value).trim()!==''&&!readingValueError(latest.value)?`${formatReadingNumber(latest.value)}MWh`:'Nil';
   return topology.incomerCount===1?`Incomer Energy = ${value}`:`${inc.name} Energy = ${value}`;
  }).join('\n');
  const overrides=overrideEventsForDate(dateKey);
@@ -2345,22 +2388,99 @@ if(loadDataMigrated)saveReadings();
 const CONSUMPTION_KEY='bedc_injection_consumption_records_v1';
 let consumptionData;
 const CONS_COL_IDS=['33','11b','11a','11c','11d'];
-function blankConsumption(){return {durations:Array.from({length:31},()=>['','','','','']),previous:['','','','',''],present:['','','','','']};}
-function loadConsumption(){const stored=readStoredJson(CONSUMPTION_KEY);if(stored.missing||!stored.ok)return blankConsumption();const parsed=stored.value;if(isPlainObject(parsed)&&Array.isArray(parsed.durations)&&parsed.durations.length===31&&parsed.durations.every(r=>Array.isArray(r))&&(parsed.previous===undefined||Array.isArray(parsed.previous))&&(parsed.present===undefined||Array.isArray(parsed.present))){parsed.durations=parsed.durations.map(r=>[...r,'','',''].slice(0,5));parsed.previous=[...(parsed.previous||[]),'',''].slice(0,5);parsed.present=[...(parsed.present||[]),'',''].slice(0,5);return parsed;}rejectStoredShape(CONSUMPTION_KEY,stored.raw);return blankConsumption();}
+function isValidMonthKey(value){
+ const match=/^(\d{4})-(\d{2})$/.exec(String(value||''));
+ return !!match&&Number(match[1])>=2000&&Number(match[1])<=2100&&Number(match[2])>=1&&Number(match[2])<=12;
+}
+function previousMonthKey(date=new Date()){
+ const previous=new Date(date.getFullYear(),date.getMonth()-1,1);
+ return previous.getFullYear()+'-'+String(previous.getMonth()+1).padStart(2,'0');
+}
+function daysInMonth(monthKey){
+ if(!isValidMonthKey(monthKey))return 31;
+ const [year,month]=monthKey.split('-').map(Number);
+ return new Date(year,month,0).getDate();
+}
+function monthKeyLabel(monthKey){
+ if(!isValidMonthKey(monthKey))return 'Unknown month';
+ const [year,month]=monthKey.split('-').map(Number);
+ return new Date(year,month-1,1).toLocaleString('en-GB',{month:'long',year:'numeric'});
+}
+function blankConsumptionSheet(){return {durations:Array.from({length:31},()=>['','','','','']),previous:['','','','',''],present:['','','','','']};}
+function normalizeConsumptionSheet(value){
+ if(!isPlainObject(value)||!Array.isArray(value.durations)||value.durations.length!==31||!value.durations.every(r=>Array.isArray(r))||(value.previous!==undefined&&!Array.isArray(value.previous))||(value.present!==undefined&&!Array.isArray(value.present)))return null;
+ return {
+  durations:value.durations.map(r=>[...r,'','',''].slice(0,5)),
+  previous:[...(value.previous||[]),'',''].slice(0,5),
+  present:[...(value.present||[]),'',''].slice(0,5),
+ };
+}
+function blankConsumption(monthKey=previousMonthKey()){
+ return {monthKey:isValidMonthKey(monthKey)?monthKey:previousMonthKey(),months:{},...blankConsumptionSheet()};
+}
+function loadConsumption(){
+ const stored=readStoredJson(CONSUMPTION_KEY);
+ if(stored.missing||!stored.ok)return blankConsumption();
+ const parsed=stored.value,sheet=normalizeConsumptionSheet(parsed);
+ if(sheet&&(parsed.monthKey===undefined||isValidMonthKey(parsed.monthKey))&&(parsed.months===undefined||isPlainObject(parsed.months))){
+  const months={};
+  for(const [monthKey,value] of Object.entries(parsed.months||{})){
+   const archived=normalizeConsumptionSheet(value);
+   if(!isValidMonthKey(monthKey)||!archived){rejectStoredShape(CONSUMPTION_KEY,stored.raw);return blankConsumption();}
+   months[monthKey]=archived;
+  }
+  // Legacy sheets had no month; the report always labelled them as the
+  // previous month, so keep that label until the user selects a month.
+  return {monthKey:parsed.monthKey||previousMonthKey(),months,...sheet};
+ }
+ rejectStoredShape(CONSUMPTION_KEY,stored.raw);return blankConsumption();
+}
+function switchConsumptionMonth(monthKey){
+ if(!isValidMonthKey(monthKey)||!consumptionData)return false;
+ if(consumptionData.monthKey===monthKey)return true;
+ if(!isPlainObject(consumptionData.months))consumptionData.months={};
+ consumptionData.months[consumptionData.monthKey]={
+  durations:JSON.parse(JSON.stringify(consumptionData.durations)),
+  previous:[...consumptionData.previous],present:[...consumptionData.present],
+ };
+ const next=normalizeConsumptionSheet(consumptionData.months[monthKey])||blankConsumptionSheet();
+ consumptionData.monthKey=monthKey;
+ consumptionData.durations=next.durations;
+ consumptionData.previous=next.previous;
+ consumptionData.present=next.present;
+ return true;
+}
 function saveConsumption(){const ok=writeStored(CONSUMPTION_KEY,consumptionData);$('consumptionSaveStatus').textContent=ok?'Saved automatically on this device.':(storageStale.has(CONSUMPTION_KEY)?'Newer records were saved in another tab or view and were not overwritten. Reload the latest records using the warning at the top of the page.':storageBlocked.has(CONSUMPTION_KEY)?'Damaged saved consumption data is protected and was not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');return ok;}
-function durationSeconds(value){if(value===null||value===undefined||String(value).trim()==='')return null;const text=String(value).trim();let match=text.match(/^(\d+):(\d{1,2})$/);if(match){const h=Number(match[1]),m=Number(match[2]);if(m>59)return null;return h*3600+m*60;}match=text.match(/^(\d+):(\d{1,2}):(\d{1,2})$/);if(!match)return null;const h=Number(match[1]),m=Number(match[2]),sec=Number(match[3]);if(m>59||sec>59)return null;return h*3600+m*60+sec;}
+function durationSeconds(value){if(value===null||value===undefined||String(value).trim()==='')return null;const text=String(value).trim();let match=text.match(/^(\d+):(\d{1,2})$/);if(match){const h=Number(match[1]),m=Number(match[2]);if(m>59||h>24||(h===24&&m>0))return null;return h*3600+m*60;}match=text.match(/^(\d+):(\d{1,2}):(\d{1,2})$/);if(!match)return null;const h=Number(match[1]),m=Number(match[2]),sec=Number(match[3]);if(m>59||sec>59||h>24||(h===24&&(m>0||sec>0)))return null;return h*3600+m*60+sec;}
 function normalizeDurationEntry(value){if(value===null||value===undefined||String(value).trim()==='')return '';const seconds=durationSeconds(value);if(seconds===null)return String(value).trim();const totalMinutes=Math.floor(seconds/60),h=Math.floor(totalMinutes/60),m=totalMinutes%60;return `${h}:${String(m).padStart(2,'0')}`;}
 function durationText(total){const rounded=Math.round(total),h=Math.floor(rounded/3600),m=Math.floor(rounded%3600/60),sec=rounded%60;return `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;}
 function activeConsumptionCols(){return [{id:'33',label:feederName('33')+' Availability',col:0},...outgoingTableOrder().map(f=>({id:f.id,label:f.name+' Availability',col:CONS_COL_IDS.indexOf(f.id)}))];}
+function consumptionInvalidEntries(col){
+ const days=daysInMonth(consumptionData?.monthKey),invalid=[];
+ for(let row=0;row<days;row++){
+  const value=consumptionData.durations[row]?.[col];
+  if(value!==null&&value!==undefined&&String(value).trim()!==''&&durationSeconds(value)===null)invalid.push({day:row+1,value:String(value).trim()});
+ }
+ return invalid;
+}
 function renderConsumption(){
  const cols=activeConsumptionCols(),letters=cols.map((_,i)=>String.fromCharCode(66+i));
+ const monthInput=$('consumptionMonthInput'),monthStatus=$('consumptionMonthStatus');
+ if(monthInput)monthInput.value=consumptionData.monthKey;
+ if(monthStatus)monthStatus.textContent='Showing '+monthKeyLabel(consumptionData.monthKey)+' ('+daysInMonth(consumptionData.monthKey)+' days)';
  $('consumptionColgroup').innerHTML='<col style="width:48px"><col style="width:185px">'+cols.map(()=>'<col>').join('');
  $('consumptionHead').innerHTML=`<tr class="letters"><th></th><th></th>${letters.map(x=>`<th>${x}</th>`).join('')}</tr><tr class="sheet-head"><th class="rownum">1</th><th class="col-a">S/N</th>${cols.map(c=>{const label=String(c.label);const feeder=label.replace(/\s+Availability$/i,'');return `<th class="data-cell"><span class="consumption-feeder-name">${feederEscape(feeder)}</span><span class="consumption-availability-label">Availability</span></th>`;}).join('')}</tr>`;
- const labels=Array.from({length:31},(_,i)=>String(i+1));labels.push('Total Availability (Hrs)','Average Availability (Hrs)','Previous (MWh)','Present (MWh)','Consumption (MWh)');
- const body=labels.map((label,row)=>{const sheetRow=row+2;if(row<31)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="data-cell"><input type="text" inputmode="text" autocomplete="off" spellcheck="false" aria-label="${feederEscape(c.label)} day ${label}" data-cons-row="${row}" data-cons-col="${c.col}" value="${feederEscape(normalizeDurationEntry(consumptionData.durations[row]?.[c.col]??''))}"></td>`).join('')}</tr>`;const calc=row-31;if(calc===0||calc===1)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="calc-cell data-cell" id="consCalc${calc}_${c.col}"></td>`).join('')}</tr>`;const er=calc-2,values=er===0?consumptionData.previous:er===1?consumptionData.present:null;if(values)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="energy-cell data-cell"><input type="number" inputmode="decimal" step="any" aria-label="${feederEscape(c.label)} ${label}" data-energy-row="${er}" data-energy-col="${c.col}" value="${feederEscape(values[c.col]??'')}"></td>`).join('')}</tr>`;return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="calc-cell data-cell" id="consCalc2_${c.col}"></td>`).join('')}</tr>`;}).join('');
+ const days=daysInMonth(consumptionData.monthKey);
+ const labels=Array.from({length:days},(_,i)=>String(i+1));labels.push('Total Availability (Hrs)','Average Availability (Hrs)','Previous (MWh)','Present (MWh)','Consumption (MWh)');
+ const body=labels.map((label,row)=>{const sheetRow=row+2;if(row<days)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="data-cell"><input type="text" inputmode="text" autocomplete="off" spellcheck="false" aria-label="${feederEscape(c.label)} day ${label}" data-cons-row="${row}" data-cons-col="${c.col}" value="${feederEscape(normalizeDurationEntry(consumptionData.durations[row]?.[c.col]??''))}"></td>`).join('')}</tr>`;const calc=row-days;if(calc===0||calc===1)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="calc-cell data-cell" id="consCalc${calc}_${c.col}"></td>`).join('')}</tr>`;const er=calc-2,values=er===0?consumptionData.previous:er===1?consumptionData.present:null;if(values)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="energy-cell data-cell"><input type="number" inputmode="decimal" step="any" min="0" max="1000000000000" aria-label="${feederEscape(c.label)} ${label}" data-energy-row="${er}" data-energy-col="${c.col}" value="${feederEscape(values[c.col]??'')}"></td>`).join('')}</tr>`;return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="calc-cell data-cell" id="consCalc2_${c.col}"></td>`).join('')}</tr>`;}).join('');
  $('consumptionRows').innerHTML=body;
- document.querySelectorAll('[data-cons-row]').forEach(input=>input.addEventListener('change',()=>{const r=Number(input.dataset.consRow),c=Number(input.dataset.consCol),v=input.value.trim();if(v!==''&&durationSeconds(v)===null){input.setCustomValidity('Enter duration as H:MM, for example 7:30. Minutes must be between 00 and 59.');input.reportValidity();return;}input.setCustomValidity('');const normalized=normalizeDurationEntry(v);input.value=normalized;consumptionData.durations[r][c]=normalized;saveConsumption();updateConsumptionCalcs();autoFitConsumptionColumns();}));
- document.querySelectorAll('[data-energy-row]').forEach(input=>input.addEventListener('input',()=>{const r=Number(input.dataset.energyRow),c=Number(input.dataset.energyCol);consumptionData[r===0?'previous':'present'][c]=input.value===''?'':Number(input.value);saveConsumption();updateConsumptionCalcs();autoFitConsumptionColumns();}));updateConsumptionCalcs();autoFitConsumptionColumns();
+ document.querySelectorAll('[data-cons-row]').forEach(input=>input.addEventListener('change',()=>{const r=Number(input.dataset.consRow),c=Number(input.dataset.consCol),v=input.value.trim();if(v!==''&&durationSeconds(v)===null){input.setCustomValidity('Enter duration as H:MM, for example 7:30. Minutes must be between 00 and 59, and the duration must not exceed 24:00.');input.reportValidity();input.value=normalizeDurationEntry(consumptionData.durations[r]?.[c]??'');return;}input.setCustomValidity('');const normalized=normalizeDurationEntry(v);input.value=normalized;consumptionData.durations[r][c]=normalized;saveConsumption();updateConsumptionCalcs();autoFitConsumptionColumns();}));
+ document.querySelectorAll('[data-energy-row]').forEach(input=>{
+  const validate=()=>{const error=readingValueError(input.value);input.setCustomValidity(error);if(error)$('consumptionValidationStatus').textContent=error+' The invalid energy value was not saved.';return !error;};
+  input.addEventListener('input',()=>{if(!validate())return;const r=Number(input.dataset.energyRow),c=Number(input.dataset.energyCol);consumptionData[r===0?'previous':'present'][c]=input.value===''?'':Number(input.value);saveConsumption();updateConsumptionCalcs();autoFitConsumptionColumns();});
+  input.addEventListener('change',()=>{if(!validate()){input.reportValidity();renderConsumption();}});
+ });
+ updateConsumptionCalcs();autoFitConsumptionColumns();
 }
 function autoFitConsumptionColumns(){
  const table=$('consumptionHead')?.closest('table'),group=$('consumptionColgroup');
@@ -2386,8 +2506,34 @@ function autoFitConsumptionColumns(){
  const dataCells=table.querySelectorAll('.data-cell');
  dataCells.forEach(cell=>{cell.style.width='';cell.style.minWidth='';cell.style.maxWidth='';});
 }
-function updateConsumptionCalcs(){for(const c of activeConsumptionCols()){const col=c.col,vals=consumptionData.durations.map(row=>durationSeconds(row?.[col])).filter(v=>v!==null),total=vals.reduce((a,b)=>a+b,0),avg=vals.length?total/vals.length:null;$('consCalc0_'+col).textContent=durationText(total);$('consCalc1_'+col).textContent=avg===null?'Nil':durationText(avg);const prev=Number(consumptionData.previous[col]||0),present=Number(consumptionData.present[col]||0);$('consCalc2_'+col).textContent=consumptionData.previous[col]===''||consumptionData.present[col]===''?'Nil':String(present-prev);}}
+function updateConsumptionCalcs(){
+ const days=daysInMonth(consumptionData?.monthKey),warnings=[];
+ for(const c of activeConsumptionCols()){
+  const col=c.col,invalid=consumptionInvalidEntries(col);
+  const vals=consumptionData.durations.slice(0,days).map(row=>durationSeconds(row?.[col])).filter(v=>v!==null);
+  const total=vals.reduce((a,b)=>a+b,0);
+  $('consCalc0_'+col).textContent=durationText(total);
+  $('consCalc1_'+col).textContent=durationText(total/days);
+  const previous=consumptionData.previous[col],present=consumptionData.present[col];
+  const hasPrevious=previous!==''&&previous!==null&&previous!==undefined&&!readingValueError(previous);
+  const hasPresent=present!==''&&present!==null&&present!==undefined&&!readingValueError(present);
+  if((previous!==''&&previous!==null&&previous!==undefined&&!hasPrevious)||(present!==''&&present!==null&&present!==undefined&&!hasPresent))warnings.push(c.label+': invalid energy reading excluded.');
+  if(invalid.length)warnings.push(c.label+': invalid duration '+invalid.map(x=>'day '+x.day+' ('+x.value+')').join(', ')+' excluded from totals.');
+  if(hasPrevious&&hasPresent){
+   const consumption=Number(present)-Number(previous);
+   $('consCalc2_'+col).textContent=formatReadingNumber(consumption);
+   if(consumption<0)warnings.push(c.label+': present energy is lower than previous energy; check for a meter reset or entry error.');
+  }else $('consCalc2_'+col).textContent='Nil';
+ }
+ const status=$('consumptionValidationStatus');
+ if(status)status.textContent=warnings.join(' ');
+}
 consumptionData=loadConsumption();renderConsumption();
+$('consumptionMonthInput').addEventListener('change',event=>{
+ const monthKey=event.target.value;
+ if(!switchConsumptionMonth(monthKey)){event.target.value=consumptionData.monthKey;return;}
+ saveConsumption();renderConsumption();$('monthlyReportBox').classList.remove('show');
+});
 
 // Full-device backup and validated restore.
 let backupRestoreReloadPending=false;
@@ -2443,9 +2589,9 @@ function validateBackup(b){
  }
  if(!Array.isArray(ar)||ar.some(x=>!isRecord(x)||!validId(x.id)||!['daily','monthly'].includes(x.type)||!validText(x.title,500)||!validText(x.body,1000000)||!validText(x.createdAt,64,true)))throw new Error('The report archive section is invalid.');
  if(hasDuplicateIds(ar))throw new Error('The report archive section contains duplicate record IDs.');
- if(!Array.isArray(fo)||fo.some(x=>!isRecord(x)||!validId(x.id)||!['33','11a','11b','11c','11d'].includes(x.feeder)||!validText(x.cause,500)||!Number.isFinite(x.startAt)||!(x.restoredAt===null||Number.isFinite(x.restoredAt))||!validText(x.description,5000)||!validText(x.action,5000)||!optionalText(x.reference,200)||!optionalText(x.operator,100)||!optionalText(x.createdAt,64)||!optionalText(x.updatedAt,64)))throw new Error('The outage/fault register section is invalid.');
+ if(!Array.isArray(fo)||fo.some(x=>!isRecord(x)||!validId(x.id)||!['33','11a','11b','11c','11d'].includes(x.feeder)||!validText(x.cause,500)||!Number.isFinite(x.startAt)||x.startAt<0||!(x.restoredAt===null||(Number.isFinite(x.restoredAt)&&x.restoredAt>=x.startAt))||!validText(x.description,5000)||!validText(x.action,5000)||!optionalText(x.reference,200)||!optionalText(x.operator,100)||!optionalText(x.createdAt,64)||!optionalText(x.updatedAt,64)))throw new Error('The outage/fault register section is invalid.');
  if(hasDuplicateIds(fo))throw new Error('The outage/fault register section contains duplicate record IDs.');
- if(!Array.isArray(eq)||eq.some(x=>!isRecord(x)||!validId(x.id)||!validText(x.category,200)||!validText(x.name,200)||!Number.isFinite(x.inspectedAt)||!['normal','attention','defect'].includes(x.condition)||!['open','closed','monitor'].includes(x.status)||!validText(x.observations,5000)||!optionalText(x.readings,5000)||!optionalText(x.action,5000)||!optionalText(x.inspector,200)||!optionalText(x.reference,200)||!optionalText(x.nextDue,32)||!optionalText(x.createdAt,64)||!optionalText(x.updatedAt,64)))throw new Error('The equipment inspection section is invalid.');
+ if(!Array.isArray(eq)||eq.some(x=>!isRecord(x)||!validId(x.id)||!validText(x.category,200)||!validText(x.name,200)||!Number.isFinite(x.inspectedAt)||x.inspectedAt<0||!['normal','attention','defect'].includes(x.condition)||!['open','closed','monitor'].includes(x.status)||!validText(x.observations,5000)||!optionalText(x.readings,5000)||!optionalText(x.action,5000)||!optionalText(x.inspector,200)||!optionalText(x.reference,200)||!(x.nextDue===undefined||x.nextDue===''||isValidDateKey(x.nextDue))||!optionalText(x.createdAt,64)||!optionalText(x.updatedAt,64)))throw new Error('The equipment inspection section is invalid.');
  if(hasDuplicateIds(eq))throw new Error('The equipment inspection section contains duplicate record IDs.');
  if(!isRecord(as)||![30,60,120,180,300].includes(Number(as.lowAllowanceMinutes))||![10,15,20,25,30].includes(Number(as.phaseImbalancePercent)))throw new Error('The alert settings section is invalid.');
 
@@ -2476,16 +2622,27 @@ function validateBackup(b){
   }
   if(ld.undated!==undefined)validateLoadRows(ld.undated);
  }else validateLoadRows(ld);
- if(!isRecord(cd)||!Array.isArray(cd.durations)||cd.durations.length!==31||!Array.isArray(cd.previous)||![3,5].includes(cd.previous.length)||!Array.isArray(cd.present)||![3,5].includes(cd.present.length))throw new Error('The Consumption sheet section is missing or invalid.');
- for(const row of cd.durations){if(!Array.isArray(row)||![3,5].includes(row.length)||row.some(v=>typeof v!=='string'||v.length>20||(v.trim()!==''&&!/^\d{1,3}:[0-5]\d(?::[0-5]\d)?$/.test(v.trim()))))throw new Error('The Consumption sheet contains an invalid duration row.');}
- for(const arr of [cd.previous,cd.present])if(arr.some(v=>!validReading(v)))throw new Error('The Consumption sheet contains an invalid energy reading.');
+ const validateConsumptionSheet=sheet=>{
+  if(!isRecord(sheet)||!Array.isArray(sheet.durations)||sheet.durations.length!==31||!Array.isArray(sheet.previous)||![3,5].includes(sheet.previous.length)||!Array.isArray(sheet.present)||![3,5].includes(sheet.present.length))throw new Error('The Consumption sheet section is missing or invalid.');
+  for(const row of sheet.durations){if(!Array.isArray(row)||![3,5].includes(row.length)||row.some(v=>typeof v!=='string'||v.length>20||(v.trim()!==''&&durationSeconds(v)===null)))throw new Error('The Consumption sheet contains an invalid duration row. Durations must not exceed 24:00.');}
+  for(const arr of [sheet.previous,sheet.present])if(arr.some(v=>!validReading(v)))throw new Error('The Consumption sheet contains an invalid energy reading.');
+ };
+ validateConsumptionSheet(cd);
+ if(cd.monthKey!==undefined&&!isValidMonthKey(cd.monthKey))throw new Error('The Consumption sheet month is invalid.');
+ if(cd.months!==undefined){
+  if(!isRecord(cd.months)||Object.keys(cd.months).length>120)throw new Error('The Consumption sheet archived months are invalid.');
+  for(const [monthKey,sheet] of Object.entries(cd.months)){
+   if(!isValidMonthKey(monthKey))throw new Error('The Consumption sheet archived month is invalid.');
+   validateConsumptionSheet(sheet);
+  }
+ }
  return true;
 }
 
 function restoreDatasetPlan(parsed){
  const r=parsed.records;
  const present=id=>Object.prototype.hasOwnProperty.call(r,id)&&r[id]!==undefined;
- const filledConsumption=present('consumption')?r.consumption.durations.flat().filter(v=>String(v).trim()!=='').length+r.consumption.previous.filter(v=>String(v).trim()!=='').length+r.consumption.present.filter(v=>String(v).trim()!=='').length:0;
+ const filledConsumption=present('consumption')?[r.consumption,...Object.values(r.consumption.months||{})].reduce((sum,sheet)=>sum+sheet.durations.flat().filter(v=>String(v).trim()!=='').length+sheet.previous.filter(v=>String(v).trim()!=='').length+sheet.present.filter(v=>String(v).trim()!=='').length,0):0;
  const loadCounts=present('load')?countLoadReadings(r.load,present('operations')?operationalDateForData(r.operations):null):{days:0,readings:0,undated:0};
  const entry=(id,label,key,value,countText,missingText)=>({
   id,label,key,present:present(id),countText,
@@ -2495,7 +2652,7 @@ function restoreDatasetPlan(parsed){
  return [
   entry('operations','Feeder operations',KEY,r.operations,present('operations')?r.operations.events.length+' event(s)':'missing'),
   entry('load','Hourly load readings',LOAD_KEY,r.load,present('load')?loadCounts.days+' dated day(s), '+loadCounts.readings+' reading(s)'+(loadCounts.undated?', including '+loadCounts.undated+' undated legacy reading(s)':''):'missing'),
-  entry('consumption','Monthly consumption',CONSUMPTION_KEY,r.consumption,present('consumption')?r.consumption.durations.length+' duration row(s), '+filledConsumption+' filled value(s)':'missing'),
+  entry('consumption','Monthly consumption',CONSUMPTION_KEY,r.consumption,present('consumption')?(r.consumption.monthKey?monthKeyLabel(r.consumption.monthKey)+', ':'')+filledConsumption+' filled value(s)':'missing'),
   entry('archive','Historical report archive',ARCHIVE_KEY,r.archive,present('archive')?r.archive.length+' archived report(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; archive will be emptied'}),
   entry('outages','Outage and fault register',FAULT_KEY,r.outages,present('outages')?r.outages.length+' record(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; register will be emptied'}),
   entry('equipment','Equipment inspections',EQUIPMENT_KEY,r.equipment,present('equipment')?r.equipment.length+' record(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; inspections will be emptied'}),
@@ -2661,24 +2818,39 @@ $('restoreBackupFile').addEventListener('change',async event=>{
 
 function monthlyReportDuration(value){
  if(value===null||value===undefined||String(value).trim()==='')return 'Nil';
- const parts=String(value).trim().split(':');
- if(parts.length!==3)return 'Nil';
- return `${parts[0]}hrs ${parts[1]}mins`;
+ const seconds=durationSeconds(value);
+ if(seconds===null)return 'Nil';
+ const totalMinutes=Math.round(seconds/60);
+ return Math.floor(totalMinutes/60)+'hrs '+String(totalMinutes%60).padStart(2,'0')+'mins';
 }
-function monthlyReportEnergy(value){return value===null||value===undefined||String(value).trim()===''?'Nil':String(value);}
+function monthlyReportEnergy(value){
+ if(value===null||value===undefined||String(value).trim()===''||readingValueError(value))return 'Nil';
+ return formatReadingNumber(value);
+}
 function monthlyReportValues(col){
- const durations=consumptionData.durations.map(row=>durationSeconds(row?.[col])).filter(v=>v!==null);
+ const days=daysInMonth(consumptionData?.monthKey);
+ const invalidEntries=consumptionInvalidEntries(col);
+ const durations=consumptionData.durations.slice(0,days).map(row=>durationSeconds(row?.[col])).filter(v=>v!==null);
  const total=durations.reduce((a,b)=>a+b,0);
- const average=durations.length?durationText(total/durations.length):'';
+ const average=durationText(total/days);
  const previous=consumptionData.previous[col];
  const present=consumptionData.present[col];
- const consumption=previous===''||previous===null||previous===undefined||present===''||present===null||present===undefined?'':String(Number(present)-Number(previous));
- return {total:durationText(total),average,previous,present,consumption};
+ const hasPrevious=previous!==''&&previous!==null&&previous!==undefined&&!readingValueError(previous);
+ const hasPresent=present!==''&&present!==null&&present!==undefined&&!readingValueError(present);
+ const consumption=hasPrevious&&hasPresent?formatReadingNumber(Number(present)-Number(previous)):'';
+ return {total:durationText(total),average,previous,present,consumption,invalidEntries,days,
+  energyWarning:hasPrevious&&hasPresent&&Number(present)<Number(previous)?'Present energy is lower than previous energy; check for a meter reset or entry error.':''};
 }
 function renderMonthlyReport(){
- const now=new Date(),previousMonthDate=new Date(now.getFullYear(),now.getMonth()-1,1),month=previousMonthDate.toLocaleString('en-GB',{month:'long'}).toUpperCase(),year=previousMonthDate.getFullYear();
- const parts=[`*${(substationShortName()+' Monthly Availability Report').toUpperCase()} FOR ${month} ${year}*`];
- activeConsumptionCols().forEach(c=>{const v=monthlyReportValues(c.col);parts.push(`\n*${feederName(c.id).toUpperCase()}*\nTotal Availability = ${monthlyReportDuration(v.total)}\nAvg. Availability = ${monthlyReportDuration(v.average)}\n*Energy*\nPrevious = ${monthlyReportEnergy(v.previous)}MWh\nPresent = ${monthlyReportEnergy(v.present)}MWh\n*Consumption* = ${monthlyReportEnergy(v.consumption)}MWh`);});
+ const monthKey=isValidMonthKey(consumptionData?.monthKey)?consumptionData.monthKey:previousMonthKey();
+ const parts=[`*${(substationShortName()+' Monthly Availability Report').toUpperCase()} FOR ${monthKeyLabel(monthKey).toUpperCase()}*`];
+ activeConsumptionCols().forEach(c=>{
+  const v=monthlyReportValues(c.col);
+  let section=`\n*${feederName(c.id).toUpperCase()}*\nTotal Availability = ${monthlyReportDuration(v.total)}\nAvg. Availability = ${monthlyReportDuration(v.average)}\n*Energy*\nPrevious = ${monthlyReportEnergy(v.previous)}MWh\nPresent = ${monthlyReportEnergy(v.present)}MWh\n*Consumption* = ${monthlyReportEnergy(v.consumption)}MWh`;
+  if(v.invalidEntries.length)section+=`\nInvalid duration entries excluded: ${v.invalidEntries.map(x=>'day '+x.day+' ('+x.value+')').join(', ')}`;
+  if(v.energyWarning)section+=`\nWarning: ${v.energyWarning}`;
+  parts.push(section);
+ });
  $('monthlyReportContent').textContent=parts.join('\n');$('monthlyReportBox').classList.add('show');
 }
 
@@ -2700,7 +2872,7 @@ async function copyMonthlyReport(){
 }
 $('monthlyReportBtn').onclick=renderMonthlyReport;
 $('copyMonthlyReportBtn').onclick=copyMonthlyReport;
-$('clearConsumptionBtn').onclick=()=>{if(!confirm('Clear all consumption sheet entries? This cannot be undone.'))return;consumptionData=blankConsumption();saveConsumption();renderConsumption();$('monthlyReportBox').classList.remove('show');};
+$('clearConsumptionBtn').onclick=()=>{if(!confirm('Clear all consumption sheet entries? This cannot be undone.'))return;consumptionData=blankConsumption(consumptionData.monthKey);saveConsumption();renderConsumption();$('monthlyReportBox').classList.remove('show');};
 
 const ARCHIVE_KEY='bedc_substation_report_archive_v1';
 function archiveSignature(item){
@@ -2890,6 +3062,7 @@ function faultDateLabel(ms){
  return new Date(Number(ms)).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
 }
 function faultDuration(start,end){
+ if(!Number.isFinite(Number(start))||Number(start)>Date.now()||(end!==null&&end!==undefined&&(Number(end)<Number(start)||Number(end)>Date.now())))return 'Invalid date';
  const ms=Math.max(0,(Number(end)||Date.now())-Number(start||0));
  const mins=Math.floor(ms/60000),days=Math.floor(mins/1440),hours=Math.floor((mins%1440)/60),minutes=mins%60;
  return days?`${days}d ${hours}h ${minutes}m`:`${hours}h ${minutes}m`;
@@ -2920,7 +3093,9 @@ $('faultForm').addEventListener('submit',event=>{
  const feeder=$('faultFeeder').value,cause=$('faultCause').value,startMs=new Date($('faultStart').value).getTime();
  const restoreText=$('faultRestore').value,restoreMs=restoreText?new Date(restoreText).getTime():null;
  if(!cause||!Number.isFinite(startMs)){alert('Select a cause and enter a valid outage start time.');return;}
+ if(startMs>Date.now()){alert('Outage start time cannot be in the future.');return;}
  if(restoreText&&(!Number.isFinite(restoreMs)||restoreMs<startMs)){alert('Restoration time must be valid and cannot be earlier than the outage start.');return;}
+ if(restoreText&&restoreMs>Date.now()){alert('Restoration time cannot be in the future. Leave it blank while the outage is ongoing.');return;}
  const record={id:editingFaultId||('fault_'+uid()),feeder,cause,startAt:startMs,restoredAt:restoreMs,description:$('faultDescription').value.trim(),action:$('faultAction').value.trim(),reference:$('faultReference').value.trim(),operator:$('faultOperator').value.trim(),createdAt:editingFaultId?(faultRecords.find(x=>x.id===editingFaultId)?.createdAt||new Date().toISOString()):new Date().toISOString(),updatedAt:new Date().toISOString()};
  if(editingFaultId){faultRecords=faultRecords.map(x=>x.id===editingFaultId?record:x);}else faultRecords.unshift(record);
  try{saveFaultRecords();resetFaultForm();renderFaultRegister();}catch(e){$('faultFormStatus').textContent='Could not save record: '+e.message;}
@@ -2977,6 +3152,12 @@ function equipmentDateInput(ms){
 function equipmentDateLabel(value){
  if(!value)return 'Nil';const d=new Date(value);return Number.isNaN(d.getTime())?'Nil':d.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
 }
+function equipmentDueDateLabel(value){
+ if(!value)return 'Nil';
+ if(!isValidDateKey(value))return 'Invalid date';
+ const [year,month,day]=value.split('-').map(Number);
+ return new Date(year,month-1,day).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+}
 function resetEquipmentForm(){
  editingEquipmentId=null;$('equipmentForm').reset();$('equipmentFormHeading').textContent='Record an equipment inspection';
  $('saveEquipmentBtn').textContent='Save inspection';$('cancelEquipmentEditBtn').hidden=true;$('equipmentFormStatus').textContent='';
@@ -2993,7 +3174,7 @@ function renderEquipmentRegister(){
  <td>${equipmentDateLabel(x.inspectedAt)}</td><td><strong>${equipmentEscape(x.name)}</strong><br>${equipmentEscape(x.category)}${x.reference?'<br>Ref: '+equipmentEscape(x.reference):''}</td>
  <td><span class="equipment-condition ${equipmentEscape(x.condition)}">${conditionLabel[x.condition]}</span></td>
  <td>${equipmentEscape(x.readings||'Nil')}</td><td>${equipmentEscape(x.observations)}</td><td>${equipmentEscape(x.action||'Nil')}</td>
- <td class="${x.status==='closed'?'equipment-closed':x.status==='open'?'equipment-open':''}">${equipmentEscape(statusLabel[x.status]||x.status)}</td><td>${x.nextDue?equipmentDateLabel(x.nextDue+'T00:00:00'):'Nil'}</td><td>${equipmentEscape(x.inspector||'Nil')}</td>
+ <td class="${x.status==='closed'?'equipment-closed':x.status==='open'?'equipment-open':''}">${equipmentEscape(statusLabel[x.status]||x.status)}</td><td>${equipmentDueDateLabel(x.nextDue)}</td><td>${equipmentEscape(x.inspector||'Nil')}</td>
  <td><div class="equipment-row-actions"><button class="btn-light" type="button" data-equipment-action="edit" data-id="${equipmentEscape(x.id)}">Edit</button><button class="btn-danger" type="button" data-equipment-action="delete" data-id="${equipmentEscape(x.id)}">Delete</button></div></td>
  </tr>`).join('')}</tbody></table></div>`;
 }
@@ -3001,7 +3182,10 @@ $('equipmentForm').addEventListener('submit',event=>{
  event.preventDefault();
  const inspectedAt=new Date($('equipmentDate').value).getTime();
  if(!Number.isFinite(inspectedAt)){alert('Enter a valid inspection date and time.');return;}
+ if(inspectedAt>Date.now()){alert('Inspection date and time cannot be in the future.');return;}
  const nextDue=$('equipmentNextDate').value||'';
+ if(nextDue&&!isValidDateKey(nextDue)){alert('Enter a valid next inspection due date.');return;}
+ if(nextDue&&nextDue<localDateKey(new Date(inspectedAt))){alert('Next inspection due date cannot be earlier than the inspection date.');return;}
  const record={id:editingEquipmentId||('equipment_'+uid()),category:$('equipmentCategory').value,name:$('equipmentName').value.trim(),inspectedAt,condition:$('equipmentCondition').value,status:$('equipmentStatus').value,nextDue,readings:$('equipmentReadings').value.trim(),observations:$('equipmentObservations').value.trim(),action:$('equipmentAction').value.trim(),inspector:$('equipmentInspector').value.trim(),reference:$('equipmentReference').value.trim(),createdAt:editingEquipmentId?(equipmentRecords.find(x=>x.id===editingEquipmentId)?.createdAt||new Date().toISOString()):new Date().toISOString(),updatedAt:new Date().toISOString()};
  if(!record.category||!record.name||!record.observations){alert('Complete the equipment category, name and inspection findings.');return;}
  if(editingEquipmentId)equipmentRecords=equipmentRecords.map(x=>x.id===editingEquipmentId?record:x);else equipmentRecords.unshift(record);
@@ -3063,12 +3247,12 @@ function latestHourlyReading(keys){
   // exist in the same hourly record and contain valid numeric values.
   if(raw.some(v=>v===undefined||v===null||String(v).trim()===''))continue;
   const values=raw.map(v=>Number(String(v).trim()));
-  if(values.every(Number.isFinite))return values;
+  if(values.every(v=>Number.isFinite(v)&&v>=0))return values;
  }
  return null;
 }
 function phaseImbalance(values){
- if(!values||values.length!==3||values.some(v=>!Number.isFinite(v))||Math.max(...values)<=0)return null;
+ if(!values||values.length!==3||values.some(v=>!Number.isFinite(v)||v<0)||Math.max(...values)<=0)return null;
  const avg=values.reduce((a,b)=>a+b,0)/3;
  return avg>0?((Math.max(...values)-Math.min(...values))/avg)*100:null;
 }
@@ -3087,7 +3271,7 @@ function collectOperationalAlerts(){
  if(typeof equipmentRecords!=='undefined'){
   equipmentRecords.filter(x=>x.condition==='defect'&&x.status!=='closed').forEach(x=>alerts.push({level:'critical',title:`Equipment defect: ${x.name}`,detail:`${x.category}. ${x.observations} Follow-up: ${x.status==='open'?'action pending':'monitor'}.`,target:'equipment'}));
   equipmentRecords.filter(x=>x.condition==='attention'&&x.status!=='closed').forEach(x=>alerts.push({level:'warning',title:`Equipment requires attention: ${x.name}`,detail:`${x.category}. ${x.observations}`,target:'equipment'}));
-  const today=new Date().toISOString().slice(0,10);equipmentRecords.filter(x=>x.nextDue&&x.nextDue<=today&&x.status!=='closed').forEach(x=>alerts.push({level:'warning',title:`Inspection due: ${x.name}`,detail:`Next inspection date was ${x.nextDue}.`,target:'equipment'}));
+  const today=localDateKey();equipmentRecords.filter(x=>x.nextDue&&isValidDateKey(x.nextDue)&&x.nextDue<=today&&x.status!=='closed').forEach(x=>alerts.push({level:'warning',title:`Inspection due: ${x.name}`,detail:`Next inspection date was ${x.nextDue}.`,target:'equipment'}));
  }
  activeOutgoing().forEach(f=>{const m=LEGACY_LOAD_MAP[f.id],values=latestHourlyReading([m.R,m.Y,m.B]),pct=phaseImbalance(values);if(pct!==null&&pct>=alertSettings.phaseImbalancePercent)alerts.push({level:'warning',title:`${f.name}: phase current imbalance`,detail:`Latest complete hourly phase readings: R ${values[0]}A, Y ${values[1]}A, B ${values[2]}A. Calculated imbalance is ${pct.toFixed(1)}%, above the ${alertSettings.phaseImbalancePercent}% threshold.`,target:'load'});});
  return alerts;

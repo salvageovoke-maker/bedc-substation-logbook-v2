@@ -36,6 +36,12 @@ Control-panel and manual switching use the same validation. An outgoing feeder r
 
 Each allowance change is stored with its effective time. Calculations use the allowance in force at each moment, so changing an allowance does not rewrite earlier hours. If an allowance is increased after exhaustion, the feeder stays OFF until an explicit ON event. Legacy flat allowance settings and version 1/version 2 backups remain restorable; legacy allowances are treated as the baseline until the first recorded change.
 
+## Readings and calculations
+
+Generated missing readings use interpolation only between actual readings in past, in-service hours. Outage and future hours are skipped, values are not extrapolated beyond actual readings, and generated values are included in daily report totals without a mark. Stored phase currents for an hour that is later found to be an outage are preserved but excluded from current-load calculations. Phase imbalance is the difference between the highest and lowest phase currents divided by the three-phase average. Actual zero energy and load values are shown as zero rather than Nil.
+
+The consumption sheet stores a selected month and preserves other months when switching. It shows the actual number of days in the selected month, average availability divides by calendar days, durations over 24:00 are invalid, and invalid stored entries are surfaced and excluded from totals. Fault and equipment inspection dates cannot be in the future; equipment due dates use local calendar dates.
+
 ## Important
 
 - GitHub Pages must serve the app over HTTPS for PWA installation and service-worker features.

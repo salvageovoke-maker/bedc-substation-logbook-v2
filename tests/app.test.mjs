@@ -174,6 +174,9 @@ function loadAppFunctions(loadData = {}, options = {}) {
     feederName: (id) => id === '33' ? 'Abraka 33kV feeder' : id,
     substationShortName: () => 'Orogun ISS',
   };
+  sandbox.LOAD_CURRENT_FIELD_FEEDERS = Object.fromEntries(
+    Object.entries(sandbox.LEGACY_LOAD_MAP).flatMap(([id, map]) => [[map.R, id], [map.Y, id], [map.B, id]]),
+  );
   sandbox.addEvent = (feeder, action, time, source = 'manual') => {
     sandbox.data.events.push({ id: `auto-${sandbox.data.events.length}`, feeder, action, time, source, order: time });
     sandbox.data.events.sort((a, b) => a.time - b.time || a.order - b.order);
@@ -194,7 +197,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'overrideEventsForDate', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset',
     'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'loadDayRows', 'loadRow',
     'countLoadReadings', 'assignUndatedReadings',
-    'loadSlotTimestamp', 'effectiveLoadValues', 'feederLoadSummary', 'latestLoadValue',
+    'loadSlotTimestamp', 'loadSlotFeederStatus', 'loadFieldFeederId', 'loadSlotInService', 'effectiveLoadValues', 'readingValueError', 'formatReadingNumber', 'planMissingReadings', 'trendRows', 'trendHas', 'trendNum', 'phaseImbalance', 'imbalanceStats', 'feederLoadSummary', 'latestLoadValue', 'dashboardEnergy', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'faultDuration', 'equipmentDueDateLabel',
     'buildDailyReport', 'planOperationalDayRollover',
     'validateBackup', 'feederEscape', 'csvCell', 'csvText', 'backupDownloadMessage',
   ];
@@ -303,6 +306,9 @@ test('duration formatting and parsing keep current behaviour', () => {
   assert.equal(app.durationSeconds('7:30'), 27000);
   assert.equal(app.durationSeconds('7:30:15'), 27015);
   assert.equal(app.durationSeconds('7:60'), null);
+  assert.equal(app.durationSeconds('24:00'), 86400);
+  assert.equal(app.durationSeconds('24:00:01'), null);
+  assert.equal(app.durationSeconds('25:00'), null);
   assert.equal(app.durationSeconds('not a duration'), null);
 
   assert.equal(app.normalizeDurationEntry('7:30:59'), '7:30');
@@ -321,7 +327,11 @@ test('total load and MW formula use hourly highest phase divided by 60', () => {
     };
   }
 
-  const app = loadAppFunctions(loadData);
+  const start = new Date(2026, 0, 1).getTime();
+  const app = loadAppFunctions(loadData, { data: { start, operationalDate: '2026-01-01', events: [
+    { id: 'on33', feeder: '33', action: 'ON', time: start, order: 1 },
+    { id: 'on11a', feeder: '11a', action: 'ON', time: start, order: 2 },
+  ] } });
   const summary = app.feederLoadSummary(
     'Example',
     ['orhoR', 'orhoY', 'orhoB'],
@@ -344,7 +354,11 @@ test('total load and MW formula use hourly highest phase divided by 60', () => {
 
 test('total load picks the highest phase independently each hour', () => {
   const loadData = structuredClone(sampleBackup.records.load);
-  const app = loadAppFunctions(loadData);
+  const start = new Date(2026, 0, 1).getTime();
+  const app = loadAppFunctions(loadData, { data: { start, operationalDate: '2026-01-01', events: [
+    { id: 'on33', feeder: '33', action: 'ON', time: start, order: 1 },
+    { id: 'on11a', feeder: '11a', action: 'ON', time: start, order: 2 },
+  ] } });
   const summary = app.feederLoadSummary(
     'Example',
     ['orhoR', 'orhoY', 'orhoB'],
@@ -910,7 +924,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v20/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v21/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -961,7 +975,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive',
-    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'blankConsumption', 'loadConsumption', 'durationSeconds', 'durationText', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'buildBackup', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDuration', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'buildBackup', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -1087,15 +1101,20 @@ test('clearing blocks after a restore allows saving again', () => {
 
 const CONSUMPTION_KEY = 'bedc_injection_consumption_records_v1';
 const plain = (value) => JSON.parse(JSON.stringify(value));
-const blankShape = {
+const blankSheetShape = {
   durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
   previous: ['', '', '', '', ''],
   present: ['', '', '', '', ''],
 };
+const blankShapeFor = (sandbox) => ({
+  monthKey: sandbox.previousMonthKey(),
+  months: {},
+  ...structuredClone(blankSheetShape),
+});
 
 test('missing consumption data starts blank with no sample values', () => {
   const { sandbox } = loadStorageFunctions();
-  assert.deepEqual(plain(sandbox.loadConsumption()), blankShape);
+  assert.deepEqual(plain(sandbox.loadConsumption()), blankShapeFor(sandbox));
   assert.doesNotMatch(indexHtml, /SAMPLE_CONSUMPTION|cloneSample/);
   assert.doesNotMatch(indexHtml, /previous:\[96,54,42\]/);
 });
@@ -1105,8 +1124,8 @@ test('clearing consumption uses a fresh blank record', () => {
   const first = sandbox.blankConsumption();
   first.durations[0][0] = '1:00';
   first.previous[0] = 10;
-  assert.deepEqual(plain(sandbox.blankConsumption()), blankShape);
-  assert.match(indexHtml, /clearConsumptionBtn'\)\.onclick=[^\n]*consumptionData=blankConsumption\(\)/);
+  assert.deepEqual(plain(sandbox.blankConsumption()), blankShapeFor(sandbox));
+  assert.match(indexHtml, /clearConsumptionBtn'\)\.onclick=[^\n]*consumptionData=blankConsumption\(consumptionData\.monthKey\)/);
 });
 
 test('existing stored consumption values are preserved exactly', () => {
@@ -1127,7 +1146,7 @@ test('existing stored consumption values are preserved exactly', () => {
 test('damaged consumption starts blank while recovery protection remains', () => {
   for (const raw of ['{broken json', '{"unexpected":true}']) {
     const { sandbox, store, state } = loadStorageFunctions({ [CONSUMPTION_KEY]: raw });
-    assert.deepEqual(plain(sandbox.loadConsumption()), blankShape);
+    assert.deepEqual(plain(sandbox.loadConsumption()), blankShapeFor(sandbox));
     assert.equal(store.get(`${CONSUMPTION_KEY}__recovery`), raw);
     assert.deepEqual(state().blocked, [CONSUMPTION_KEY]);
     assert.equal(sandbox.writeStored(CONSUMPTION_KEY, sandbox.blankConsumption()), false);
@@ -1140,18 +1159,183 @@ test('blank consumption produces blank monthly values and a valid blank backup s
   const blank = sandbox.blankConsumption();
   sandbox.__setConsumption(blank);
   const monthly = plain(sandbox.monthlyReportValues(0));
-  assert.deepEqual(monthly, {
-    total: '0:00:00', average: '', previous: '', present: '', consumption: '',
-  });
+  assert.equal(monthly.total, '0:00:00');
+  assert.equal(monthly.average, '0:00:00', 'average divides by calendar days, including blank days');
+  assert.equal(monthly.previous, '');
+  assert.equal(monthly.present, '');
+  assert.equal(monthly.consumption, '');
+  assert.deepEqual(monthly.invalidEntries, []);
+  assert.equal(monthly.days, sandbox.daysInMonth(blank.monthKey));
   assert.equal(sandbox.monthlyReportEnergy(monthly.previous), 'Nil');
   assert.equal(sandbox.monthlyReportEnergy(monthly.consumption), 'Nil');
 
   const backup = plain(sandbox.buildBackup());
-  assert.deepEqual(backup.records.consumption, blankShape);
+  assert.deepEqual(backup.records.consumption, blankShapeFor(sandbox));
 
   const restored = structuredClone(sampleBackup);
   restored.records.consumption = plain(blank);
   assert.equal(loadAppFunctions().validateBackup(restored), true);
+});
+
+
+test('estimates interpolate only past in-service hours and stay bounded', () => {
+  const app = loadAppFunctions();
+  const rows = Array.from({ length: 24 }, () => ({}));
+  rows[0].orhoR = '10';
+  rows[4].orhoR = '50';
+  rows[0].fedR = '100';
+  rows[4].fedR = '0';
+  // Hour 2 is an outage hour; hours after 4 would need extrapolation.
+  const plans = app.planMissingReadings(rows, ['orhoR', 'fedR'], 0, 23,
+    (index) => index !== 2 && index <= 10);
+  assert.deepEqual(plain(plans), [
+    { index: 1, field: 'orhoR', value: 20 },
+    { index: 3, field: 'orhoR', value: 40 },
+    { index: 1, field: 'fedR', value: 75 },
+    { index: 3, field: 'fedR', value: 25 },
+  ]);
+  assert.doesNotMatch(indexHtml, /estimate-mark|marked with an asterisk/);
+  assert.match(indexHtml, /loadSlotTimestamp\(index,selectedLoadDate\)<=now\(\)&&loadSlotInService/);
+});
+
+test('reading validation rejects negative, invalid and excessive values', () => {
+  const app = loadAppFunctions();
+  assert.equal(app.readingValueError(''), '');
+  assert.equal(app.readingValueError('0'), '');
+  assert.equal(app.readingValueError('12.5'), '');
+  assert.match(app.readingValueError('-1'), /valid number/);
+  assert.match(app.readingValueError('12 MWh'), /valid number/);
+  assert.match(app.readingValueError('1000000000001'), /valid number/);
+  assert.equal(app.formatReadingNumber(0.30000000000004), '0.3');
+  assert.equal(app.formatReadingNumber(-0.0001), '0');
+  assert.match(indexHtml, /The invalid value was not saved/);
+});
+
+test('retroactive trip removes stored currents from effective values only', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const data = { start, operationalDate: '2026-12-14', events: [
+    { id: 'a', feeder: '33', action: 'ON', time: start, order: 1 },
+    { id: 'b', feeder: '11a', action: 'ON', time: start, order: 2 },
+    { id: 'c', feeder: '33', action: 'OFF', time: new Date(2026, 11, 14, 2, 30).getTime(), order: 3 },
+  ] };
+  const loadData = { version: 2, days: { '2026-12-14': {
+    '01': { orhoR: 60, orhoY: 50, orhoB: 40, orhoEnergy: 100 },
+    '02': { orhoR: 70, orhoY: 60, orhoB: 50, orhoEnergy: 101 },
+  } }, undated: {} };
+  const app = loadAppFunctions(loadData, { data, selectedLoadDate: '2026-12-14' });
+  assert.equal(app.effectiveLoadValues(1, '2026-12-14').orhoR, 60);
+  const outage = app.effectiveLoadValues(2, '2026-12-14');
+  assert.equal(outage.orhoR, undefined, 'current during the trip hour is not effective');
+  assert.equal(outage.orhoEnergy, 101, 'cumulative energy remains effective');
+  assert.equal(loadData.days['2026-12-14']['02'].orhoR, 70, 'stored reading is preserved');
+});
+
+test('imbalance uses one formula in stats and alerts, including a zero phase', () => {
+  const start = new Date(2026, 0, 1).getTime();
+  const data = { start, operationalDate: '2026-01-01', events: [
+    { id: 'a', feeder: '33', action: 'ON', time: start, order: 1 },
+    { id: 'b', feeder: '11a', action: 'ON', time: start, order: 2 },
+  ] };
+  const app = loadAppFunctions(
+    { '00': { orhoR: 60, orhoY: 30, orhoB: 0 } },
+    { data, now: () => new Date(2026, 0, 2).getTime() },
+  );
+  // (60 - 0) / 30 * 100 = 200%.
+  assert.equal(app.phaseImbalance([60, 30, 0]), 200);
+  const stats = app.imbalanceStats(['orhoR', 'orhoY', 'orhoB']);
+  assert.equal(stats.max.pct, 200);
+  assert.equal(stats.count, 1);
+  assert.equal(app.phaseImbalance([0, 0, 0]), null);
+  assert.equal(app.phaseImbalance([60, -1, 30]), null);
+});
+
+test('actual zero energy and load are shown as zero, not Nil', () => {
+  const start = new Date(2026, 0, 1).getTime();
+  const data = { start, operationalDate: '2026-01-01', events: [
+    { id: 'a', feeder: '33', action: 'ON', time: start, order: 1 },
+    { id: 'b', feeder: '11a', action: 'ON', time: start, order: 2 },
+  ] };
+  const app = loadAppFunctions(
+    { '00': { orhoR: 0, orhoY: 0, orhoB: 0, orhoEnergy: 0 } },
+    { data },
+  );
+  const summary = app.feederLoadSummary('Example', ['orhoR', 'orhoY', 'orhoB'], 'orhoEnergy', 0);
+  assert.match(summary, /Energy = 0MWh/);
+  assert.match(summary, /Max Load @01:00hrs = 0A/);
+  assert.match(summary, /Total Load = 0A/);
+  assert.match(summary, /Megawatts = 0\.0MW/);
+});
+
+test('monthly sheet uses selected month, actual days and calendar average', () => {
+  const { sandbox } = loadStorageFunctions();
+  assert.equal(sandbox.daysInMonth('2026-02'), 28);
+  assert.equal(sandbox.daysInMonth('2024-02'), 29);
+  assert.equal(sandbox.monthKeyLabel('2026-02'), 'February 2026');
+  const data = sandbox.blankConsumption('2026-02');
+  data.durations[0][0] = '24:00';
+  data.durations[1][0] = '25:00';
+  data.durations[27][0] = '4:00';
+  data.durations[28][0] = '24:00'; // 1 March slot in storage; must not count for February
+  data.previous[0] = 10;
+  data.present[0] = 10;
+  sandbox.__setConsumption(data);
+  const values = plain(sandbox.monthlyReportValues(0));
+  assert.equal(values.days, 28);
+  assert.equal(values.total, '28:00:00');
+  assert.equal(values.average, '1:00:00', '28 hours divided by 28 calendar days');
+  assert.deepEqual(values.invalidEntries, [{ day: 2, value: '25:00' }]);
+  assert.equal(values.consumption, '0');
+  assert.equal(sandbox.monthlyReportEnergy(values.consumption), '0');
+  assert.equal(sandbox.monthlyReportDuration(values.average), '1hrs 00mins');
+});
+
+test('switching consumption month preserves each month sheet', () => {
+  const { sandbox } = loadStorageFunctions();
+  const data = sandbox.blankConsumption('2026-01');
+  data.durations[0][0] = '10:00';
+  sandbox.__setConsumption(data);
+  assert.equal(sandbox.switchConsumptionMonth('2026-02'), true);
+  assert.equal(data.monthKey, '2026-02');
+  assert.equal(data.durations[0][0], '');
+  data.durations[0][0] = '8:00';
+  assert.equal(sandbox.switchConsumptionMonth('2026-01'), true);
+  assert.equal(data.durations[0][0], '10:00');
+  assert.equal(data.months['2026-02'].durations[0][0], '8:00');
+  assert.equal(sandbox.switchConsumptionMonth('2026-13'), false);
+});
+
+test('backup validation rejects over-24h durations and invalid month data', () => {
+  const app = loadAppFunctions();
+  const over = structuredClone(sampleBackup);
+  over.records.consumption.durations[0][0] = '24:01';
+  assert.throws(() => app.validateBackup(over), /must not exceed 24:00/);
+  const badMonth = structuredClone(sampleBackup);
+  badMonth.records.consumption.monthKey = '2026-13';
+  assert.throws(() => app.validateBackup(badMonth), /month is invalid/);
+  const withMonths = structuredClone(sampleBackup);
+  withMonths.records.consumption.monthKey = '2026-01';
+  withMonths.records.consumption.months = {
+    '2025-12': structuredClone(sampleBackup.records.consumption),
+  };
+  assert.equal(app.validateBackup(withMonths), true);
+  const badFault = structuredClone(sampleBackup);
+  badFault.records.outages[0].restoredAt = badFault.records.outages[0].startAt - 1;
+  assert.throws(() => app.validateBackup(badFault), /outage\/fault/);
+  const badDue = structuredClone(sampleBackup);
+  badDue.records.equipment[0].nextDue = '2026-02-31';
+  assert.throws(() => app.validateBackup(badDue), /equipment inspection/);
+});
+
+test('fault and equipment future dates are rejected and due dates are local', () => {
+  const app = loadAppFunctions();
+  assert.equal(app.faultDuration(Date.now() + 3600000, null), 'Invalid date');
+  assert.match(indexHtml, /Outage start time cannot be in the future/);
+  assert.match(indexHtml, /Restoration time cannot be in the future/);
+  assert.match(indexHtml, /Inspection date and time cannot be in the future/);
+  assert.match(indexHtml, /Next inspection due date cannot be earlier than the inspection date/);
+  assert.match(indexHtml, /const today=localDateKey\(\);equipmentRecords/);
+  assert.match(app.equipmentDueDateLabel('2026-01-05'), /05 Jan 2026/);
+  assert.equal(app.equipmentDueDateLabel('2026-02-31'), 'Invalid date');
 });
 
 // Cross-view protection: a second tab/view writing the same dataset must not
@@ -1518,7 +1702,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v20/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v21/);
 });
 
 
@@ -1610,18 +1794,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v20': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v21': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v20').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v21').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v20': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v21': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -1633,12 +1817,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v20': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v21': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v20').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v21').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -1662,12 +1846,12 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v20').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v21').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v20',
+    'bedc-substation-logbook-pwa-v21',
   ]);
   assert.equal(sw.self.claimed, true);
 
