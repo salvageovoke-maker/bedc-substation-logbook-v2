@@ -1325,6 +1325,34 @@ function nextEventOrder(events=data.events){
 function isGeneratedEvent(event){
  return ['automatic-exhaustion','automatic-33kv-trip','automatic-33kv-restore'].includes(event&&event.source);
 }
+function isUsableEventId(id){
+ return typeof id==='string'&&!!id.trim()&&id.length<=128&&id!=='candidate-event';
+}
+function uniqueEventId(existingIds,idFactory=uid){
+ const seen=existingIds instanceof Set?existingIds:new Set(existingIds||[]);
+ let candidate=String(idFactory()||'');
+ let suffix=1;
+ while(!isUsableEventId(candidate)||seen.has(candidate)){
+  const base=(candidate&&candidate!=='candidate-event'?candidate:'event').slice(0,120);
+  suffix+=1;
+  candidate=base+'-'+suffix;
+ }
+ return candidate;
+}
+function repairEventIds(events,idFactory=uid){
+ const seen=new Set();
+ return (Array.isArray(events)?events:[]).map(event=>{
+  const copy={...(event||{})};
+  const placeholderDerived=typeof copy.id==='string'&&copy.id.endsWith('-candidate-event');
+  if(isUsableEventId(copy.id)&&!placeholderDerived&&!seen.has(copy.id)){
+   seen.add(copy.id);
+   return copy;
+  }
+  copy.id=uniqueEventId(seen,idFactory);
+  seen.add(copy.id);
+  return copy;
+ });
+}
 function overrideReasonLabel(reason){
  if(reason==='33kv-off')return '33kV supply OFF';
  if(reason==='allowance-exhausted')return 'supply allowance exhausted';
@@ -1406,9 +1434,13 @@ function replayOperationalDay(dateKey,until=now()){
  const range=operationalDayRange(dateKey,until);
  return replayRange(range.start,range.end,dateKey===localDateKey(until));
 }
-function addEvent(feeder,action,time,source='manual',details={}){
- const event={id:details.id||uid(),feeder,action,time,source,order:Number.isFinite(details.order)?details.order:nextEventOrder()};
- if(details.override){
+function addEvent(feeder,action,time,source='manual',details){
+ details=details||{};
+ const existingIds=new Set(data.events.map(e=>e&&e.id));
+ const requestedId=details&&details.id;
+ const id=isUsableEventId(requestedId)&&!existingIds.has(requestedId)?requestedId:uniqueEventId(existingIds);
+ const event={id,feeder,action,time,source,order:Number.isFinite(details&&details.order)?details.order:nextEventOrder()};
+ if(details&&details.override){
   event.override=true;
   event.overrideReason=String(details.overrideReason||'').trim();
   event.overrideReasons=Array.isArray(details.overrideReasons)?[...details.overrideReasons]:[];
@@ -1555,6 +1587,7 @@ function simulateTimeline(inputEvents,start,until,history=feederAllowanceHistory
  return sortedEvents(events);
 }
 function normalizeTimeline(){
+ data.events=repairEventIds(data.events);
  data.events=simulateTimeline(data.events,data.start,now(),feederAllowanceHistory,feederAllowances);
 }
 function duplicateEventPairs(events){
@@ -1675,9 +1708,11 @@ function validateSwitchEvent(candidate,existingEvents=data.events,options){
    error:'Override reason required: '+feederName(candidate.feeder)+' would be switched ON while '+overrideReasonLabels(reasons)+'. Enter a reason to record this override.'
   };
  }
+ const existingIds=new Set((existingEvents||[]).map(e=>e&&e.id));
+ const requestedId=isUsableEventId(candidate.id)?candidate.id:(isUsableEventId(editingId)?editingId:null);
  const candidateEvent={
   ...candidate,
-  id:candidate.id||editingId||'candidate-event',
+  id:requestedId&&(!existingIds.has(requestedId)||requestedId===editingId)?requestedId:uniqueEventId(existingIds),
   order:candidateOrder===Infinity?nextEventOrder(baseEvents):candidateOrder
  };
  if(reasons.length){
@@ -1777,7 +1812,8 @@ function updateOperationalClock(){
  }
  setLiveText($('clock'),'Current time: '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' (24-hour)');
 }
-function render(options={}){
+function render(options){
+ options=options||{};
  refreshFeederModel();
  const r=currentState();r.totals=replayOperationalDay(localDateKey()).totals;
  if(!options.preserveLoad && typeof renderLoadRows==='function')renderLoadRows();
@@ -1790,7 +1826,7 @@ function render(options={}){
    const f=FEEDERS.find(x=>x.id===e.feeder),label=e.action==='ON'?'on':'off';
    const source=eventSourceLabel(e.source);
    const override=e.override?`<span class="tag off">Override: ${feederEscape(overrideReasonLabels(e.overrideReasons))}</span><div class="muted">Reason: ${feederEscape(e.overrideReason||'')}</div>`:'';
-   return `<div class="log-item"><div class="log-time">${dateTime(e.time)}</div><div class="log-message">${dateTime(e.time).split(' ').slice(-1)[0]} ${feederEscape(f?f.name:feederName(e.feeder))} ${label}<span class="tag ${label}">${source}</span>${override}</div><div class="log-actions"><button class="btn-light" data-edit="${feederEscape(e.id)}">Edit</button><button class="btn-light" data-delete="${feederEscape(e.id)}">Delete</button></div></div>`;
+   return `<div class="log-item"><div class="log-time">${dateTime(e.time)}</div><div class="log-message">${dateTime(e.time).split(' ').slice(-1)[0]} ${feederEscape(f?f.name:feederName(e.feeder))} ${label}<span class="tag ${label}">${source}</span>${override}</div><div class="log-actions"><button class="btn-light" data-edit="${feederEscape(e.id)}" aria-label="Edit ${feederEscape(f?f.name:feederName(e.feeder))} ${label} record at ${feederEscape(dateTime(e.time))}">Edit</button><button class="btn-light" data-delete="${feederEscape(e.id)}" aria-label="Delete ${feederEscape(f?f.name:feederName(e.feeder))} ${label} record at ${feederEscape(dateTime(e.time))}">Delete</button></div></div>`;
  }).join(''):'<div class="empty">No feeder events recorded yet. Switch a feeder ON or OFF to begin the log.</div>';
  document.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openModal(b.dataset.edit)));
  document.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteEvent(b.dataset.delete)));
@@ -1901,7 +1937,7 @@ function openModal(id=null){
  editingId=id;
  $('modalTitle').textContent=id?'Edit log record':'Add manual record';
  $('modalNote').textContent=id?'Change the event timestamp, feeder or action. The event will be repositioned chronologically and calculations will be updated.':'Manual events are inserted into the timeline and affect subsequent states, timers and calculations.';
- if(id){const e=data.events.find(x=>x.id===id);if(![...$('mFeeder').options].some(option=>option.value===e.feeder))$('mFeeder').insertAdjacentHTML('beforeend',`<option value="${feederEscape(e.feeder)}">${feederEscape(feederName(e.feeder))} (inactive)</option>`);$('mFeeder').value=e.feeder;$('mAction').value=e.action;$('mTime').value=inputDate(e.time);$('mOverrideReason').value=e.overrideReason||'';}
+ if(id){const e=data.events.find(x=>x.id===id);if(!e){editingId=null;alert('That log record is no longer available. Reload the logbook and try again.');return;}if(![...$('mFeeder').options].some(option=>option.value===e.feeder))$('mFeeder').insertAdjacentHTML('beforeend',`<option value="${feederEscape(e.feeder)}">${feederEscape(feederName(e.feeder))} (inactive)</option>`);$('mFeeder').value=e.feeder;$('mAction').value=e.action;$('mTime').value=inputDate(e.time);$('mOverrideReason').value=e.overrideReason||'';}
  else{$('mFeeder').value='33';$('mAction').value='ON';$('mTime').value=inputDate(now());$('mOverrideReason').value='';}
  openModalDialog($('modal'),$('mFeeder'),()=>closeModal());
 }
@@ -1926,7 +1962,8 @@ function saveManual(){
 }
 function deleteEvent(id){
  const existing=data.events.find(e=>e.id===id);
- if(existing&&isGeneratedEvent(existing)){alert('This is an automatically generated record. Edit or delete the switching event that caused it instead.');return;}
+ if(!existing){alert('That log record is no longer available. Reload the logbook and try again.');return;}
+ if(isGeneratedEvent(existing)){alert('This is an automatically generated record. Edit or delete the switching event that caused it instead.');return;}
  const validation=validateEventDeletion(id,data.events);
  if(!validation.ok){alert('This record cannot be deleted. '+validation.error);return;}
  if(!confirm('Delete this log record? Related feeder states and calculations will be recalculated.'))return;
@@ -2825,7 +2862,8 @@ function backupChecksumPayload(backup){
  return {format:backup.format,version:backup.version,createdAt:backup.createdAt,appVersion:backup.appVersion,counts:backup.counts,records:backup.records};
 }
 function buildBackup(){
- const records={operations:JSON.parse(JSON.stringify(data)),load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology))};
+ const operations=JSON.parse(JSON.stringify(data));operations.events=repairEventIds(operations.events);
+ const records={operations,load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology))};
  const backup={format:'BEDC_SUBSTATION_LOGBOOK_BACKUP',version:BACKUP_VERSION,createdAt:new Date().toISOString(),appVersion:APP_VERSION,counts:backupRecordCounts(records),records};
  backup.checksum=backupChecksumText(canonicalBackupText(backupChecksumPayload(backup)));
  return backup;
@@ -3020,7 +3058,13 @@ function validateBackup(b){
  if(op.lastRolloverDate!==undefined&&!isValidDateKey(op.lastRolloverDate))throw new Error('The operations log rollover date is invalid.');
  const feederIds=['33','11a','11b','11c','11d'];
  for(const e of op.events){if(!isRecord(e)||!feederIds.includes(e.feeder)||!['ON','OFF'].includes(e.action)||!Number.isFinite(e.time)||!validId(e.id)||!optionalText(e.source,100)||(e.order!==undefined&&!Number.isFinite(e.order))||(e.override!==undefined&&typeof e.override!=='boolean')||!optionalText(e.overrideReason,500)||(e.overrideReasons!==undefined&&(!Array.isArray(e.overrideReasons)||e.overrideReasons.some(reason=>!['33kv-off','allowance-exhausted'].includes(reason))))||(e.override&&(!validText(e.overrideReason,500,true)||!Array.isArray(e.overrideReasons)||!e.overrideReasons.length)))throw new Error('The operations log contains an invalid event.');}
- if(hasDuplicateIds(op.events))throw new Error('The operations log contains duplicate event IDs.');
+ const eventIdCounts=new Map();
+ for(const e of op.events)eventIdCounts.set(e.id,(eventIdCounts.get(e.id)||0)+1);
+ for(const [id,count] of eventIdCounts){
+  if(count<2)continue;
+  const repairable=id==='candidate-event'||op.events.filter(e=>e.id===id).every(e=>isGeneratedEvent(e)&&id.endsWith('-candidate-event'));
+  if(!repairable)throw new Error('The operations log contains duplicate event IDs.');
+ }
  if(!isRecord(ld))throw new Error('The hourly load records section is missing or invalid.');
  const validateLoadRows=rows=>{
   for(const [hour,row] of Object.entries(rows)){
@@ -3061,6 +3105,7 @@ function validateBackup(b){
 
 function restoreDatasetPlan(parsed){
  const r=parsed.records;
+ const operations=r.operations&&Array.isArray(r.operations.events)?{...r.operations,events:repairEventIds(r.operations.events)}:r.operations;
  const present=id=>Object.prototype.hasOwnProperty.call(r,id)&&r[id]!==undefined;
  const filledConsumption=present('consumption')?[r.consumption,...Object.values(r.consumption.months||{})].reduce((sum,sheet)=>sum+sheet.durations.flat().filter(v=>String(v).trim()!=='').length+sheet.previous.filter(v=>String(v).trim()!=='').length+sheet.present.filter(v=>String(v).trim()!=='').length,0):0;
  const loadCounts=present('load')?countLoadReadings(r.load,present('operations')?operationalDateForData(r.operations):null):{days:0,readings:0,undated:0};
@@ -3070,7 +3115,7 @@ function restoreDatasetPlan(parsed){
   action:present(id)?'REPLACE current records':'CLEAR current records'+(missingText&&missingText.text?' ('+missingText.text+')':'')
  });
  return [
-  entry('operations','Feeder operations',KEY,r.operations,present('operations')?r.operations.events.length+' event(s)':'missing'),
+  entry('operations','Feeder operations',KEY,operations,present('operations')?operations.events.length+' event(s)':'missing'),
   entry('load','Hourly load readings',LOAD_KEY,r.load,present('load')?loadCounts.days+' dated day(s), '+loadCounts.readings+' reading(s)'+(loadCounts.undated?', including '+loadCounts.undated+' undated legacy reading(s)':''):'missing'),
   entry('consumption','Monthly consumption',CONSUMPTION_KEY,r.consumption,present('consumption')?(r.consumption.monthKey?monthKeyLabel(r.consumption.monthKey)+', ':'')+filledConsumption+' filled value(s)':'missing'),
   entry('archive','Historical report archive',ARCHIVE_KEY,r.archive,present('archive')?r.archive.length+' archived report(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; archive will be emptied'}),

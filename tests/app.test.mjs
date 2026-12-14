@@ -189,16 +189,16 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'operationalDateForData', 'completedOperationalDates',
     'fmtDuration', 'dateTime', 'durationSeconds', 'normalizeDurationEntry', 'numericReading', 'nilIfZero',
     'inputDate', 'compareEvents', 'sortedEvents', 'sorted', 'ensureEventOrders',
-    'nextEventOrder', 'isGeneratedEvent', 'overrideReasonLabel', 'overrideReasonLabels',
+    'nextEventOrder', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'addEvent', 'overrideReasonLabel', 'overrideReasonLabels',
     'eventSourceLabel', 'replayRange', 'replay', 'operationalDayRange', 'replayOperationalDay',
     'simulateTimeline', 'normalizeTimeline', 'duplicateEventPairs', 'eventIsBeforeCandidate',
     'stateBeforeEvent', 'allowanceUsedBeforeEvent', 'overrideRequirementsForEvents',
     'validateTimelineChange', 'validateSwitchEvent', 'validateEventDeletion',
-    'overrideEventsForDate', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset',
+    'overrideEventsForDate', 'currentState', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset',
     'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'loadDayRows', 'loadRow',
     'countLoadReadings', 'assignUndatedReadings',
     'loadSlotTimestamp', 'loadSlotFeederStatus', 'loadFieldFeederId', 'loadSlotInService', 'effectiveLoadValues', 'readingValueError', 'formatReadingNumber', 'planMissingReadings', 'trendRows', 'trendHas', 'trendNum', 'phaseImbalance', 'imbalanceStats', 'feederLoadSummary', 'latestLoadValue', 'dashboardEnergy', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'faultDuration', 'equipmentDueDateLabel',
-    'buildDailyReport', 'renderDailyReport', 'planOperationalDayRollover', 'feederCard',
+    'buildDailyReport', 'renderDailyReport', 'planOperationalDayRollover', 'feederCard', 'render', 'openModal', 'deleteEvent',
     'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'isEncryptedBackup', 'validateBackup', 'feederEscape', 'csvCell', 'csvText', 'backupDownloadMessage',
   ];
   const code = names.map((name) => extractFunction(indexHtml, name)).join('\n');
@@ -975,7 +975,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v32/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v33/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1028,7 +1028,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive', 'saveReportToArchive',
-    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDuration', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDuration', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -1050,6 +1050,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     "const BACKUP_META_KEY='bedc_substation_backup_meta_v1';",
     'const BACKUP_REMINDER_DAYS=7;',
     'let consumptionData;',
+    'let __uidCounter=0; const uid=()=>\'restored-event-\'+(++__uidCounter);',
     'let data={start:1,events:[]}; let storageAvailable=true; const KEY=\'bedc_injection_logbook_v1\'; const loadData={version:2,days:{},undated:{}}; const faultRecords=[]; const equipmentRecords=[];',
     "const alertSettings={lowAllowanceMinutes:60,phaseImbalancePercent:20}; const substationName='Example Substation'; const feederNames={};",
     'const LEGACY_ALLOWANCES={\'11a\':5,\'11b\':16}; const SLOT_DEFS=[{id:\'11a\',defaultAllowance:5},{id:\'11b\',defaultAllowance:16},{id:\'11c\',defaultAllowance:5},{id:\'11d\',defaultAllowance:5}]; const feederAllowances={}; let feederAllowanceHistory=[]; const topology={incomerCount:1,incomers:[{id:\'inc1\',name:\'11kV Incomer 1\',outgoingCount:2}]};',
@@ -1758,7 +1759,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v32/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v33/);
 });
 
 
@@ -1850,18 +1851,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v32': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v33': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v32').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v33').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v32': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v33': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -1873,12 +1874,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v32': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v33': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v32').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v33').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -1902,12 +1903,12 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v32').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v33').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v32',
+    'bedc-substation-logbook-pwa-v33',
   ]);
   assert.equal(sw.self.claimed, true);
 
@@ -2482,7 +2483,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v32/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v33/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -2526,7 +2527,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v32/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v33/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -2800,7 +2801,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v32/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v33/);
 
   const elements = {};
   const makeElement = () => ({
@@ -2882,4 +2883,231 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.equal(elements.loadTable.style.zoom, '0.5');
   assert.equal(elements.loadZoomOut.disabled, true);
   assert.equal(elements.loadZoomIn.disabled, false);
+});
+
+test('log Edit and Delete act on the exact feeder record after ID repair', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const at = (hour, minute, second = 0) => new Date(2026, 11, 14, hour, minute, second).getTime();
+  const original = [
+    { id: 'candidate-event', feeder: '33', action: 'ON', time: at(12, 0), source: 'manual', order: 1 },
+    { id: 'candidate-event', feeder: '11a', action: 'ON', time: at(23, 14, 32), source: 'control', order: 2 },
+    { id: 'candidate-event', feeder: '11b', action: 'ON', time: at(23, 14, 33), source: 'control', order: 3 },
+  ];
+  const app = loadAppFunctions({}, {
+    data: { start, operationalDate: '2026-12-14', events: structuredClone(original) },
+    now: () => at(23, 20),
+  });
+
+  app.normalizeTimeline();
+  assert.equal(new Set(app.data.events.map((e) => e.id)).size, 3);
+  assert.ok(app.data.events.every((e) => e.id !== 'candidate-event'));
+  assert.deepEqual(
+    plain(app.data.events.map(({ id, ...rest }) => rest)),
+    original.map(({ id, ...rest }) => rest),
+    'repair preserves feeder, action, time, source and order',
+  );
+
+  const elements = {
+    feederCards: { innerHTML: '' },
+    logList: { innerHTML: '' },
+    reports: { innerHTML: '' },
+    modalTitle: { textContent: '' },
+    modalNote: { textContent: '' },
+    mFeeder: {
+      options: [{ value: '33' }, { value: '11a' }, { value: '11b' }],
+      value: '',
+      insertAdjacentHTML() {},
+    },
+    mAction: { value: '' },
+    mTime: { value: '' },
+    mOverrideReason: { value: '' },
+    modal: {},
+    manualBtn: { focus() {} },
+  };
+  const alerts = [];
+  app.$ = (id) => elements[id];
+  app.alert = (message) => alerts.push(message);
+  app.confirm = () => true;
+  app.save = () => true;
+  app.FEEDERS = [
+    { id: '33', name: 'Abraka 33kV feeder', budget: null },
+    { id: '11a', name: 'Orhoerha/Emonu feeder', budget: 5 * 3600000 },
+    { id: '11b', name: 'Fed. Polytechnic feeder', budget: 16 * 3600000 },
+  ];
+  app.refreshFeederModel = () => {};
+  app.updateOperationalClock = () => {};
+  app.liveEventSignature = () => '';
+  app.reportVisible = false;
+  app.editingId = null;
+  app.lastLiveEventSignature = '';
+  app.openModalDialog = () => {};
+  app.document = {
+    querySelectorAll(selector) {
+      if (selector === '[data-switch]') return [];
+      const attr = selector === '[data-edit]' ? 'edit' : 'delete';
+      return [...elements.logList.innerHTML.matchAll(new RegExp(`data-${attr}="([^"]+)"`, 'g'))]
+        .map((match) => ({
+          dataset: { [attr]: match[1] },
+          listeners: {},
+          addEventListener(name, handler) { this.listeners[name] = handler; },
+          click() { this.listeners.click(); },
+        }));
+    },
+  };
+
+  const boundEditButtons = [];
+  const originalQuery = app.document.querySelectorAll;
+  app.document.querySelectorAll = (selector) => {
+    const buttons = originalQuery(selector);
+    if (selector === '[data-edit]') boundEditButtons.push(...buttons);
+    return buttons;
+  };
+  app.render();
+  app.document.querySelectorAll = originalQuery;
+  assert.equal(boundEditButtons.length, 3);
+
+  boundEditButtons[2].click();
+  assert.equal(elements.mFeeder.value, '11b', 'Fed. Polytechnic Edit opens Fed. Polytechnic');
+  assert.equal(elements.mTime.value, app.inputDate(at(23, 14, 33)));
+  assert.equal(app.editingId, app.data.events.find((e) => e.feeder === '11b').id);
+
+  boundEditButtons[1].click();
+  assert.equal(elements.mFeeder.value, '11a', 'Orhoerha/Emonu Edit opens Orhoerha/Emonu');
+  assert.equal(elements.mTime.value, app.inputDate(at(23, 14, 32)));
+  assert.equal(app.editingId, app.data.events.find((e) => e.feeder === '11a').id);
+
+  boundEditButtons[0].click();
+  assert.equal(elements.mFeeder.value, '33', 'Abraka Edit opens Abraka');
+  assert.equal(elements.mTime.value, app.inputDate(at(12, 0)));
+  assert.deepEqual(alerts, []);
+
+  const boundDeleteButtons = [];
+  app.document.querySelectorAll = (selector) => {
+    const buttons = originalQuery(selector);
+    if (selector === '[data-delete]') boundDeleteButtons.push(...buttons);
+    return buttons;
+  };
+  app.render();
+  app.document.querySelectorAll = originalQuery;
+  const abrakaId = app.data.events.find((e) => e.feeder === '33').id;
+  const fedId = app.data.events.find((e) => e.feeder === '11b').id;
+  boundDeleteButtons[1].click();
+  assert.deepEqual([...app.data.events.map((e) => e.feeder)], ['33', '11b'],
+    'Delete removes only the tapped Orhoerha/Emonu record');
+  assert.deepEqual([...app.data.events.map((e) => e.id)], [abrakaId, fedId]);
+  assert.deepEqual(alerts, []);
+});
+
+test('new switching and manual events receive unique non-placeholder IDs', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const app = loadAppFunctions({}, {
+    data: { start, operationalDate: '2026-12-14', events: [] },
+    now: () => new Date(2026, 11, 14, 23, 20).getTime(),
+  });
+  const created = [];
+  for (const [feeder, minute] of [['33', 0], ['11a', 1], ['11b', 2]]) {
+    const time = new Date(2026, 11, 14, 12, minute).getTime();
+    const validation = app.validateSwitchEvent(
+      { feeder, action: 'ON', time, source: 'control' },
+      app.data.events,
+      { now: time },
+    );
+    assert.equal(validation.ok, true);
+    created.push(app.addEvent(feeder, 'ON', time, 'control', validation.event));
+  }
+  const manual = app.addEvent(
+    '11a', 'OFF', new Date(2026, 11, 14, 13).getTime(), 'manual',
+    { id: 'candidate-event', order: 99 },
+  );
+  created.push(manual);
+  assert.equal(new Set(created.map((e) => e.id)).size, created.length);
+  assert.ok(created.every((e) => e.id && e.id !== 'candidate-event'));
+});
+
+test('event ID repair handles missing and duplicate IDs and regenerates trips', () => {
+  const app = loadAppFunctions();
+  const repaired = app.repairEventIds([
+    { id: 'keep-me', feeder: '33', action: 'ON', time: 1, order: 1, custom: 'a' },
+    { id: 'keep-me', feeder: '11a', action: 'ON', time: 2, order: 2, custom: 'b' },
+    { feeder: '11b', action: 'ON', time: 3, order: 3, custom: 'c' },
+    { id: '', feeder: '11b', action: 'OFF', time: 4, order: 4, custom: 'd' },
+  ], () => 'replacement');
+  assert.equal(repaired[0].id, 'keep-me');
+  assert.equal(new Set(repaired.map((e) => e.id)).size, 4);
+  assert.deepEqual(plain(repaired.map(({ id, ...rest }) => rest)), [
+    { feeder: '33', action: 'ON', time: 1, order: 1, custom: 'a' },
+    { feeder: '11a', action: 'ON', time: 2, order: 2, custom: 'b' },
+    { feeder: '11b', action: 'ON', time: 3, order: 3, custom: 'c' },
+    { feeder: '11b', action: 'OFF', time: 4, order: 4, custom: 'd' },
+  ]);
+
+  const start = new Date(2026, 11, 14).getTime();
+  const at = (minute) => new Date(2026, 11, 14, 12, minute).getTime();
+  const timelineApp = loadAppFunctions({}, {
+    data: {
+      start,
+      operationalDate: '2026-12-14',
+      events: [
+        { id: 'candidate-event', feeder: '33', action: 'ON', time: at(0), source: 'manual', order: 1 },
+        { id: 'candidate-event', feeder: '11a', action: 'ON', time: at(1), source: 'control', order: 2 },
+        { id: 'candidate-event', feeder: '11b', action: 'ON', time: at(2), source: 'control', order: 3 },
+        { id: 'candidate-event', feeder: '33', action: 'OFF', time: at(3), source: 'control', order: 4 },
+        { id: 'auto-trip-11a-candidate-event', feeder: '11a', action: 'OFF', time: at(3), source: 'automatic-33kv-trip', order: 4.001 },
+        { id: 'auto-trip-11a-candidate-event', feeder: '11a', action: 'OFF', time: at(3), source: 'automatic-33kv-trip', order: 4.001 },
+        { id: 'auto-trip-11b-candidate-event', feeder: '11b', action: 'OFF', time: at(3), source: 'automatic-33kv-trip', order: 4.002 },
+      ],
+    },
+    now: () => at(4),
+  });
+  timelineApp.normalizeTimeline();
+  const events = timelineApp.data.events;
+  assert.equal(new Set(events.map((e) => e.id)).size, events.length);
+  assert.ok(events.every((e) => e.id !== 'candidate-event' && !e.id.endsWith('-candidate-event')));
+  const supplyOff = events.find((e) => e.feeder === '33' && e.action === 'OFF');
+  const trips = events.filter((e) => e.source === 'automatic-33kv-trip');
+  assert.deepEqual([...trips.map((e) => e.feeder)].sort(), ['11a', '11b']);
+  assert.ok(trips.every((e) => e.id.endsWith('-' + supplyOff.id)),
+    'generated trips are regenerated from the repaired 33kV OFF record');
+});
+
+test('backups with repeated candidate-event IDs restore with repaired IDs', () => {
+  const backup = structuredClone(sampleBackup);
+  backup.records.operations.events.forEach((event) => { event.id = 'candidate-event'; });
+  backup.records.operations.events.push(
+    {
+      id: 'auto-trip-11a-candidate-event', feeder: '11a', action: 'OFF',
+      time: backup.records.operations.events.at(-1).time,
+      source: 'automatic-33kv-trip', order: 99.001,
+    },
+    {
+      id: 'auto-trip-11a-candidate-event', feeder: '11a', action: 'OFF',
+      time: backup.records.operations.events.at(-1).time,
+      source: 'automatic-33kv-trip', order: 99.001,
+    },
+  );
+
+  const app = loadAppFunctions();
+  assert.equal(app.validateBackup(structuredClone(backup)), true,
+    'app-created candidate-event duplicates are repairable, not a restore failure');
+
+  const arbitraryDuplicate = structuredClone(backup);
+  arbitraryDuplicate.records.operations.events[0].id = 'same-real-id';
+  arbitraryDuplicate.records.operations.events[1].id = 'same-real-id';
+  assert.throws(() => app.validateBackup(arbitraryDuplicate), /duplicate event IDs/,
+    'other duplicate event IDs still reject the backup');
+
+  const { sandbox } = loadStorageFunctions();
+  assert.equal(sandbox.validateBackup(structuredClone(backup)), true);
+  const plan = sandbox.restoreDatasetPlan(structuredClone(backup));
+  const operations = JSON.parse(plan.find((item) => item.id === 'operations').raw);
+  assert.equal(operations.events.length, backup.records.operations.events.length);
+  assert.equal(new Set(operations.events.map((e) => e.id)).size, operations.events.length);
+  assert.ok(operations.events.every((e) => e.id !== 'candidate-event'
+    && !e.id.endsWith('-candidate-event')));
+  assert.deepEqual(
+    operations.events.map(({ id, ...rest }) => rest),
+    backup.records.operations.events.map(({ id, ...rest }) => rest),
+    'restore repair preserves every event field except the repeated ID',
+  );
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v33/);
 });
