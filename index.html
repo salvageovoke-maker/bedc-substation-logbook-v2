@@ -574,7 +574,7 @@ input,select,textarea{font-size:16px}
     <div class="trend-card">
       <div class="trend-card-head"><div><h3>Hourly Energy Readings</h3><p>Incomer and both 11kV feeder energy entries in MWh.</p></div></div>
       <div class="trend-legend"><span><i style="background:#183f63"></i>Incomer</span><span><i style="background:#168779"></i>Fed. Polytechnic</span><span><i style="background:#9a70b6"></i>Orhoerha/Emonu</span></div>
-      <div class="trend-chart" id="trendEnergyDynamic"></div>
+      <div class="trend-chart" id="trendEnergyStatic"></div>
     </div>
     <div class="trend-two-col">
       <div class="trend-card">
@@ -2178,9 +2178,10 @@ function trendNum(v){const n=Number(v);return Number.isFinite(n)?n:0;}
 function trendHas(v){return v!==undefined&&v!==null&&String(v).trim()!==''&&Number.isFinite(Number(v));}
 function trendFmt(v,d=1){return Number(v).toLocaleString('en-NG',{maximumFractionDigits:d,minimumFractionDigits:0});}
 function trendSeriesChart(targetId,series,unit){
+ const target=$(targetId);if(!target)return;
  const rows=trendRows();
  const values=series.flatMap(s=>rows.map(r=>trendHas(r.values[s.field])?trendNum(r.values[s.field]):null).filter(v=>v!==null));
- if(!values.length){$(targetId).innerHTML='<div class="trend-empty">No readings entered yet.<br>Enter hourly values in the Load section to display this chart.</div>';return;}
+ if(!values.length){target.innerHTML='<div class="trend-empty">No readings entered yet.<br>Enter hourly values in the Load section to display this chart.</div>';return;}
  const max=Math.max(...values,1),min=Math.min(0,...values),w=760,h=220,left=48,right=14,top=13,bottom=34,plotW=w-left-right,plotH=h-top-bottom;
  const x=i=>left+(i/23)*plotW,y=v=>top+plotH-((v-min)/(max-min||1))*plotH;
  let grid='';
@@ -2196,7 +2197,7 @@ function trendSeriesChart(targetId,series,unit){
   lines+=paths.map(d=>`<polyline points="${d}" fill="none" stroke="${s.color}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
   rows.forEach((r,i)=>{if(trendHas(r.values[s.field]))lines+=`<circle cx="${x(i)}" cy="${y(trendNum(r.values[s.field]))}" r="3.1" fill="${s.color}"><title>${feederEscape(s.label)} · ${r.time}: ${trendFmt(trendNum(r.values[s.field]))} ${feederEscape(unit)}</title></circle>`;});
  });
- $(targetId).innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Hourly ${feederEscape(unit)} trend chart">${grid}${labels}${lines}</svg>`;
+ target.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Hourly ${feederEscape(unit)} trend chart">${grid}${labels}${lines}</svg>`;
 }
 function feederTrendStats(fields){
  const values=trendRows().flatMap(r=>fields.filter(f=>trendHas(r.values[f])).map(f=>({value:trendNum(r.values[f]),time:r.time,phase:f.endsWith('R')?'R':f.endsWith('Y')?'Y':'B'})));
@@ -2216,6 +2217,7 @@ function imbalanceStats(fields){
  return eligible.length?{max:eligible.reduce((a,b)=>b.pct>=a.pct?b:a),avg:eligible.reduce((s,x)=>s+x.pct,0)/eligible.length,count:eligible.length}:null;
 }
 function renderStats(targetId,stats){
+ const target=$(targetId);if(!target)return;
  const items=[
   ['Peak current',stats.peak?`${trendFmt(stats.peak.value)} A`:'Nil'],
   ['Peak phase / time',stats.peak?`${stats.peak.phase} · ${stats.peak.time}`:'Nil'],
@@ -2223,16 +2225,17 @@ function renderStats(targetId,stats){
   ['Average entered',stats.avg!==null?`${trendFmt(stats.avg)} A`:'Nil'],
   ['Readings entered',String(stats.count)]
  ];
- $(targetId).innerHTML=items.map(([k,v])=>`<div class="trend-stat"><span>${feederEscape(k)}</span><strong>${feederEscape(v)}</strong></div>`).join('');
+ target.innerHTML=items.map(([k,v])=>`<div class="trend-stat"><span>${feederEscape(k)}</span><strong>${feederEscape(v)}</strong></div>`).join('');
 }
 function renderBalance(targetId,stats){
+ const target=$(targetId);if(!target)return;
  const items=stats?[
   ['Highest imbalance',`${trendFmt(stats.max.pct)}%`],
   ['Time of highest',stats.max.time],
   ['Average imbalance',`${trendFmt(stats.avg)}%`],
   ['Hours assessed',String(stats.count)]
  ]:[['Highest imbalance','Nil'],['Time of highest','Nil'],['Average imbalance','Nil'],['Hours assessed','0']];
- $(targetId).innerHTML=items.map(([k,v])=>`<div class="trend-stat"><span>${feederEscape(k)}</span><strong>${feederEscape(v)}</strong></div>`).join('');
+ target.innerHTML=items.map(([k,v])=>`<div class="trend-stat"><span>${feederEscape(k)}</span><strong>${feederEscape(v)}</strong></div>`).join('');
 }
 function renderLoadTrends(){
  const host=$('trendsPage');if(!host)return;
@@ -2246,9 +2249,9 @@ function renderLoadTrends(){
  const energyFields=energySeries.map(x=>x.field);
  const energyValues=trendRows().flatMap(r=>energyFields.filter(f=>trendHas(r.values[f])).map(f=>trendNum(r.values[f]))),maxEnergy=energyValues.length?Math.max(...energyValues):null;
  summary.push(['Highest energy entry',maxEnergy!==null?trendFmt(maxEnergy)+' MWh':'Nil','Across configured outgoing feeder energy columns'],['Hours with load data',String(trendRows().filter(r=>Object.values(r.values).some(trendHas)).length),'Out of 24 hourly slots']);
- host.innerHTML=`<div class="trends-intro"><h2>Load Trend Analysis</h2><p>Review hourly phase currents and energy readings for the configured 11kV incomers and outgoing feeders.</p></div><div class="load-toolbar"><div><h2>Current and Energy Overview</h2><div class="muted">Calculated from the hourly readings currently saved in this logbook.</div></div><button class="btn-light" id="refreshTrendsDynamicBtn">Refresh analysis</button></div><div class="trend-summary-grid" id="trendSummaryDynamic">${summary.map(x=>`<div class="trend-kpi"><span>${feederEscape(x[0])}</span><strong>${feederEscape(x[1])}</strong><small>${feederEscape(x[2])}</small></div>`).join('')}</div><div class="trend-card"><div class="trend-card-head"><div><h3>Hourly Energy Readings</h3><p>Energy readings for configured incomers and outgoing feeders.</p></div></div><div class="trend-legend" id="trendEnergyLegendDynamic"></div><div class="trend-chart" id="trendEnergy"></div></div>${outgoing.map((f,i)=>{const m=LEGACY_LOAD_MAP[f.id];return `<div class="trend-card"><div class="trend-card-head"><div><h3>${feederEscape(f.name)} Phase Currents</h3><p>Hourly R, Y and B phase current readings in amperes.</p></div></div><div class="trend-legend"><span><i style="background:#dc5353"></i>R phase</span><span><i style="background:#d6a12e"></i>Y phase</span><span><i style="background:#347bb5"></i>B phase</span></div><div class="trend-chart" id="trendCurrent_${f.id}"></div><div class="trend-stat-list" id="trendStats_${f.id}"></div><div class="trend-stat-list" id="trendBalance_${f.id}"></div></div>`;}).join('')}<div class="trend-warning">Phase imbalance is the difference between the highest and lowest phase currents divided by the three-phase average. It is calculated for hours with all three phase readings present and at least one phase above zero. This is an indicative calculation, not a protection relay setting or power-quality assessment. Investigate persistent high imbalance using approved site procedures and instruments.</div><div class="trend-warning">Analysis uses only the current hourly Load Record. The app does not store dated daily load history, so comparisons across previous days or months are not included.</div>`;
- $('refreshTrendsDynamicBtn').onclick=renderLoadTrends;
- $('trendEnergyLegendDynamic').innerHTML=energySeries.map(x=>`<span><i style="background:${x.color}"></i>${feederEscape(x.label)}</span>`).join('');
+ host.innerHTML=`<div class="trends-intro"><h2>Load Trend Analysis</h2><p>Review hourly phase currents and energy readings for the configured 11kV incomers and outgoing feeders.</p></div><div class="load-toolbar"><div><h2>Current and Energy Overview</h2><div class="muted">Calculated from the hourly readings currently saved in this logbook.</div></div><button class="btn-light" id="refreshTrendsDynamicBtn">Refresh analysis</button></div><div class="trend-summary-grid" id="trendSummaryDynamic">${summary.map(x=>`<div class="trend-kpi"><span>${feederEscape(x[0])}</span><strong>${feederEscape(x[1])}</strong><small>${feederEscape(x[2])}</small></div>`).join('')}</div><div class="trend-card"><div class="trend-card-head"><div><h3>Hourly Energy Readings</h3><p>Energy readings for configured incomers and outgoing feeders.</p></div></div><div class="trend-legend" id="trendEnergyLegendDynamic"></div><div class="trend-chart" id="trendEnergyDynamic"></div></div>${outgoing.map((f,i)=>{const m=LEGACY_LOAD_MAP[f.id];return `<div class="trend-card"><div class="trend-card-head"><div><h3>${feederEscape(f.name)} Phase Currents</h3><p>Hourly R, Y and B phase current readings in amperes.</p></div></div><div class="trend-legend"><span><i style="background:#dc5353"></i>R phase</span><span><i style="background:#d6a12e"></i>Y phase</span><span><i style="background:#347bb5"></i>B phase</span></div><div class="trend-chart" id="trendCurrent_${f.id}"></div><div class="trend-stat-list" id="trendStats_${f.id}"></div><div class="trend-stat-list" id="trendBalance_${f.id}"></div></div>`;}).join('')}<div class="trend-warning">Phase imbalance is the difference between the highest and lowest phase currents divided by the three-phase average. It is calculated for hours with all three phase readings present and at least one phase above zero. This is an indicative calculation, not a protection relay setting or power-quality assessment. Investigate persistent high imbalance using approved site procedures and instruments.</div><div class="trend-warning">Analysis uses only the current hourly Load Record. The app does not store dated daily load history, so comparisons across previous days or months are not included.</div>`;
+ const refreshButton=$('refreshTrendsDynamicBtn');if(refreshButton)refreshButton.onclick=renderLoadTrends;
+ const energyLegend=$('trendEnergyLegendDynamic');if(energyLegend)energyLegend.innerHTML=energySeries.map(x=>`<span><i style="background:${x.color}"></i>${feederEscape(x.label)}</span>`).join('');
  trendSeriesChart('trendEnergyDynamic',energySeries,'MWh');
  outgoing.forEach(f=>{const m=LEGACY_LOAD_MAP[f.id],fields=[m.R,m.Y,m.B],stats=feederTrendStats(fields),bal=imbalanceStats(fields);trendSeriesChart('trendCurrent_'+f.id,[{field:m.R,label:'R phase',color:'#dc5353'},{field:m.Y,label:'Y phase',color:'#d6a12e'},{field:m.B,label:'B phase',color:'#347bb5'}],'A');renderStats('trendStats_'+f.id,stats);renderBalance('trendBalance_'+f.id,bal);});
 }
@@ -2509,7 +2512,9 @@ async function startNewOperationalDay(){
   render();
   renderLoadRows();
   renderDashboard();
-  if(typeof renderLoadTrends==='function')renderLoadTrends();
+  // Records are already saved at this point. A Trends display failure must
+  // not roll back the completed operational-day change.
+  try{if(typeof renderLoadTrends==='function')renderLoadTrends();}catch(trendsError){}
   $('dailyReportBox').classList.remove('show');
   const carried=plan.carryEvents.map(e=>feederName(e.feeder));
   alert('Operational day started for '+formatDateKey(todayKey)+'. Archived '+completedDates.length+' completed day'+(completedDates.length===1?'':'s')+': '+dateList+'. '+(carried.length?'Carried ON across midnight: '+carried.join(', ')+'.':'No feeder was ON at midnight.')+' Today\'s existing events and readings were preserved. Check that the JSON backup file was saved.');

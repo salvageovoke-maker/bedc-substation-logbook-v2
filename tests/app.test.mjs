@@ -925,7 +925,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v28/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v29/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1708,7 +1708,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v28/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v29/);
 });
 
 
@@ -1800,18 +1800,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v28': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v29': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v28').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v29').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v28': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v29': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -1823,12 +1823,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v28': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v29': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v28').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v29').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -1852,12 +1852,12 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v28').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v29').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v28',
+    'bedc-substation-logbook-pwa-v29',
   ]);
   assert.equal(sw.self.claimed, true);
 
@@ -2432,7 +2432,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v28/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v29/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -2476,7 +2476,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v28/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v29/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -2506,4 +2506,187 @@ test('load slot feeder status reads recorded events without a global events vari
   const tripped = loadAppFunctions().loadSlotFeederStatus(0, '11a', '2026-01-01');
   assert.equal(tripped.disabled, true);
   assert.equal(tripped.text, 'Trip');
+});
+
+
+test('Trends renderer rebuilds its DOM and fills the energy chart', () => {
+  class FakeElement {
+    constructor(id, onInnerHTML = null) {
+      this.id = id;
+      this._innerHTML = '';
+      this.onclick = null;
+      this.onInnerHTML = onInnerHTML;
+    }
+    set innerHTML(value) {
+      this._innerHTML = String(value);
+      if (this.onInnerHTML) this.onInnerHTML(this._innerHTML);
+    }
+    get innerHTML() { return this._innerHTML; }
+  }
+
+  const elements = new Map();
+  const host = new FakeElement('trendsPage', (html) => {
+    for (const id of [...elements.keys()]) {
+      if (id !== 'trendsPage') elements.delete(id);
+    }
+    for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
+      elements.set(match[1], new FakeElement(match[1]));
+    }
+  });
+  elements.set('trendsPage', host);
+  // Simulate the static page before renderLoadTrends replaces the host HTML.
+  const staticEnergyChart = new FakeElement('trendEnergyDynamic');
+  elements.set('trendEnergyDynamic', staticEnergyChart);
+
+  const sandbox = {
+    console,
+    $: (id) => elements.get(id) || null,
+    activeOutgoing: () => [
+      { id: '11a', name: 'Orhoerha/Emonu feeder' },
+      { id: '11b', name: 'Fed. Polytechnic feeder' },
+    ],
+    activeIncomers: () => [{ name: '11kV Incomer 1' }],
+    LEGACY_LOAD_MAP: {
+      '11a': { R: 'orhoR', Y: 'orhoY', B: 'orhoB', energy: 'orhoEnergy' },
+      '11b': { R: 'fedR', Y: 'fedY', B: 'fedB', energy: 'fedEnergy' },
+    },
+    trendRows: () => Array.from({ length: 24 }, (_, i) => ({
+      key: String(i).padStart(2, '0'),
+      time: `${String((i + 1) % 24).padStart(2, '0')}:00`,
+      values: {
+        incomer: 100 + i,
+        orhoEnergy: 40 + i,
+        fedEnergy: 50 + i,
+        orhoR: 60, orhoY: 50, orhoB: 40,
+        fedR: 30, fedY: 25, fedB: 20,
+      },
+    })),
+    imbalanceStats: () => ({ max: { pct: 10, time: '01:00' }, avg: 5, count: 1 }),
+  };
+  vm.createContext(sandbox);
+  const names = [
+    'feederEscape', 'trendHas', 'trendNum', 'trendFmt', 'trendSeriesChart',
+    'feederTrendStats', 'renderStats', 'renderBalance', 'renderLoadTrends',
+  ];
+  vm.runInContext(
+    names.map((name) => extractFunction(indexHtml, name)).join('\n'),
+    sandbox,
+    { filename: 'extracted-trends-functions.js' },
+  );
+
+  assert.doesNotThrow(() => sandbox.renderLoadTrends());
+  assert.notEqual(elements.get('trendEnergyDynamic'), staticEnergyChart,
+    'the rebuilt Trends DOM replaces the static energy chart element');
+  assert.match(elements.get('trendEnergyDynamic').innerHTML, /<svg\b/);
+  assert.match(elements.get('trendEnergyLegendDynamic').innerHTML, /11kV Incomer 1/);
+  assert.match(elements.get('trendCurrent_11a').innerHTML, /<svg\b/);
+  assert.match(elements.get('trendStats_11a').innerHTML, /Peak current/);
+  assert.match(elements.get('trendBalance_11a').innerHTML, /Highest imbalance/);
+  assert.equal(typeof elements.get('refreshTrendsDynamicBtn').onclick, 'function');
+
+  // A second render rebuilds the same DOM again and must remain safe.
+  assert.doesNotThrow(() => sandbox.renderLoadTrends());
+  assert.match(elements.get('trendEnergyDynamic').innerHTML, /<svg\b/);
+
+  assert.doesNotThrow(() => sandbox.trendSeriesChart('missingChart', [], 'MWh'));
+  assert.doesNotThrow(() => sandbox.renderStats('missingStats', {
+    peak: { value: 60, time: '01:00', phase: 'R' },
+    min: { value: 40 }, avg: 50, count: 3,
+  }));
+  assert.doesNotThrow(() => sandbox.renderBalance('missingBalance', null));
+});
+
+test('rollover succeeds when the post-save Trends refresh fails', async () => {
+  const KEY = 'operations';
+  const LOAD_KEY = 'load';
+  const ARCHIVE_KEY = 'archive';
+  const oldData = {
+    start: new Date(2026, 11, 13).getTime(),
+    operationalDate: '2026-12-13',
+    events: [],
+  };
+  const oldLoad = {
+    version: 2,
+    days: { '2026-12-13': { '00': { orhoR: 60 } } },
+    undated: {},
+  };
+  const store = new Map([
+    [KEY, JSON.stringify(oldData)],
+    [LOAD_KEY, JSON.stringify(oldLoad)],
+    [ARCHIVE_KEY, 'old-archive'],
+  ]);
+  const alerts = [];
+  const rollbackCalls = [];
+  let trendsCalls = 0;
+  const elements = {
+    reports: { innerHTML: '' },
+    dailyReportBox: { classList: { remove() {} } },
+  };
+  const sandbox = {
+    console,
+    data: structuredClone(oldData),
+    loadData: structuredClone(oldLoad),
+    selectedLoadDate: '2026-12-13',
+    reportVisible: true,
+    KEY,
+    LOAD_KEY,
+    ARCHIVE_KEY,
+    storageStale: new Set(),
+    localStorage: {
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, value) => store.set(key, String(value)),
+      removeItem: (key) => store.delete(key),
+    },
+    localDateKey: () => '2026-12-14',
+    operationalDateForData: () => '2026-12-13',
+    completedOperationalDates: () => ['2026-12-13'],
+    formatDateKey: (dateKey) => dateKey,
+    confirm: () => true,
+    alert: (message) => alerts.push(message),
+    buildDailyReport: () => 'daily report',
+    saveReportToArchive: () => store.set(ARCHIVE_KEY, 'archived-report'),
+    downloadBackup: () => {},
+    timestampForDateKey: () => new Date(2026, 11, 14).getTime(),
+    replayRange: () => ({ states: {} }),
+    planOperationalDayRollover: () => ({
+      newData: {
+        start: new Date(2026, 11, 14).getTime(),
+        operationalDate: '2026-12-14',
+        events: [],
+      },
+      newLoad: { version: 2, days: { '2026-12-14': {} }, undated: {} },
+      carryEvents: [],
+    }),
+    normalizeTimeline: () => {},
+    save: () => { store.set(KEY, JSON.stringify(sandbox.data)); return true; },
+    saveReadings: () => { store.set(LOAD_KEY, JSON.stringify(sandbox.loadData)); return true; },
+    $: (id) => elements[id] || null,
+    render: () => {},
+    renderLoadRows: () => {},
+    renderDashboard: () => {},
+    renderLoadTrends: () => {
+      trendsCalls += 1;
+      throw new Error("Cannot set properties of null (setting 'innerHTML')");
+    },
+    feederName: (id) => id,
+    rollbackRawIfUnchanged: (...args) => { rollbackCalls.push(args); return true; },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(extractFunction(indexHtml, 'startNewOperationalDay'), sandbox, {
+    filename: 'extracted-rollover-function.js',
+  });
+
+  await sandbox.startNewOperationalDay();
+
+  assert.equal(trendsCalls, 1);
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /^Operational day started for 2026-12-14\./);
+  assert.doesNotMatch(alerts[0], /could not be started/);
+  assert.equal(sandbox.data.operationalDate, '2026-12-14');
+  assert.equal(sandbox.selectedLoadDate, '2026-12-14');
+  assert.equal(sandbox.reportVisible, false);
+  assert.equal(JSON.parse(store.get(KEY)).operationalDate, '2026-12-14');
+  assert.deepEqual(Object.keys(JSON.parse(store.get(LOAD_KEY)).days), ['2026-12-14']);
+  assert.equal(store.get(ARCHIVE_KEY), 'archived-report');
+  assert.deepEqual(rollbackCalls, []);
 });
