@@ -22,7 +22,7 @@ Before installing the signed release over an existing app, export a backup from 
 - `index.html`: the supplied application with PWA metadata added. Existing app layout, styles, controls and application logic are retained.
 - `manifest.webmanifest`: install name, display mode, scope and icon declarations.
 - `service-worker.js`: app-shell caching for offline launch after the first successful visit.
-- `icon-192.png`, `icon-512.png`, `icon-maskable-512.svg`, `apple-touch-icon.png`: supplied icon artwork, including a padded maskable icon for adaptive Android/PWA launchers.
+- `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `assets/icon.png`, `assets/splash.png`: approved transformer icon artwork on a full-bleed navy background. Matching SVG files embed the same PNG artwork for text-based repository updates, and `icon-maskable-512.svg` pads the artwork inside the adaptive-icon safe zone.
 
 ## Data storage
 

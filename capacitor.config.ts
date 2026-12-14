@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   appName: 'BEDC Substation Logbook',
   webDir: 'www',
   bundledWebRuntime: false,
-  backgroundColor: '#ffffff'
+  backgroundColor: '#141549'
 };
 
 export default config;
