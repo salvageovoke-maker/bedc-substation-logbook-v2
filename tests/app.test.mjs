@@ -159,6 +159,8 @@ function loadAppFunctions(loadData = {}, options = {}) {
       { id: '11c', defaultAllowance: 5 }, { id: '11d', defaultAllowance: 5 },
     ],
     feederAllowances: options.feederAllowances || { '11a': 5, '11b': 16, '11c': 5, '11d': 5 },
+    feederAllowanceHistory: options.feederAllowanceHistory || [],
+    LEGACY_ALLOWANCES: { '11a': 5, '11b': 16 },
     LEGACY_LOAD_MAP: {
       '11a': { R: 'orhoR', Y: 'orhoY', B: 'orhoB', energy: 'orhoEnergy' },
       '11b': { R: 'fedR', Y: 'fedY', B: 'fedB', energy: 'fedEnergy' },
@@ -182,9 +184,14 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey',
     'localMidnightTimestamp', 'nextLocalMidnightTimestamp', 'formatDateKey',
     'operationalDateForData', 'completedOperationalDates',
-    'fmtDuration', 'durationSeconds', 'normalizeDurationEntry', 'numericReading', 'nilIfZero',
-    'sorted', 'replayRange', 'replay', 'operationalDayRange', 'replayOperationalDay',
-    'normalizeTimeline',
+    'fmtDuration', 'dateTime', 'durationSeconds', 'normalizeDurationEntry', 'numericReading', 'nilIfZero',
+    'inputDate', 'compareEvents', 'sortedEvents', 'sorted', 'ensureEventOrders',
+    'nextEventOrder', 'isGeneratedEvent', 'overrideReasonLabel', 'overrideReasonLabels',
+    'eventSourceLabel', 'replayRange', 'replay', 'operationalDayRange', 'replayOperationalDay',
+    'simulateTimeline', 'normalizeTimeline', 'duplicateEventPairs', 'eventIsBeforeCandidate',
+    'stateBeforeEvent', 'allowanceUsedBeforeEvent', 'overrideRequirementsForEvents',
+    'validateTimelineChange', 'validateSwitchEvent', 'validateEventDeletion',
+    'overrideEventsForDate', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset',
     'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'loadDayRows', 'loadRow',
     'countLoadReadings', 'assignUndatedReadings',
     'loadSlotTimestamp', 'effectiveLoadValues', 'feederLoadSummary', 'latestLoadValue',
@@ -539,6 +546,246 @@ test('backup version 2 accepts dated readings and version 1 remains valid', () =
   assert.throws(() => app.validateBackup(invalidOperationalDate), /operational date is invalid/);
 });
 
+test('outgoing ON during 33kV OFF requires and records an override reason', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const data = { start, operationalDate: '2026-12-14', events: [] };
+  const app = loadAppFunctions({}, { data, now: () => new Date(2026, 11, 14, 2).getTime() });
+  const candidate = {
+    feeder: '11a', action: 'ON', time: new Date(2026, 11, 14, 1).getTime(), source: 'manual',
+  };
+  const rejected = app.validateSwitchEvent(candidate, data.events);
+  assert.equal(rejected.ok, false);
+  assert.deepEqual([...rejected.overrideReasons], ['33kv-off']);
+  assert.match(rejected.error, /Override reason required/);
+
+  const accepted = app.validateSwitchEvent(
+    { ...candidate, overrideReason: 'Recorded from breaker indication' },
+    data.events,
+  );
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.event.override, true);
+  assert.equal(accepted.event.overrideReason, 'Recorded from breaker indication');
+  assert.deepEqual([...accepted.event.overrideReasons], ['33kv-off']);
+});
+
+test('retroactive ON after allowance exhaustion requires an override reason', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const events = [
+    { id: 'supply', feeder: '33', action: 'ON', time: start, order: 1 },
+    { id: 'on', feeder: '11a', action: 'ON', time: start, order: 2 },
+  ];
+  const data = { start, operationalDate: '2026-12-14', events };
+  const app = loadAppFunctions({}, { data, now: () => new Date(2026, 11, 14, 8).getTime() });
+  const candidate = {
+    feeder: '11a', action: 'ON', time: new Date(2026, 11, 14, 6).getTime(), source: 'manual',
+  };
+  const rejected = app.validateSwitchEvent(candidate, events);
+  assert.equal(rejected.ok, false);
+  assert.deepEqual([...rejected.overrideReasons], ['allowance-exhausted']);
+
+  const accepted = app.validateSwitchEvent(
+    { ...candidate, overrideReason: 'Approved emergency supply' },
+    events,
+  );
+  assert.equal(accepted.ok, true);
+  const simulated = app.simulateTimeline(
+    [...events, { ...accepted.event, id: 'override-on' }],
+    start,
+    new Date(2026, 11, 14, 8).getTime(),
+    [],
+    app.feederAllowances,
+  );
+  assert.equal(simulated.filter((e) => e.source === 'automatic-exhaustion').length, 1,
+    'override ON does not create a second exhaustion OFF');
+  assert.equal(app.stateBeforeEvent(simulated, '11a', new Date(2026, 11, 14, 8).getTime()), true);
+});
+
+test('allowance history applies from its effective time without rewriting past hours', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const events = [
+    { id: 'supply', feeder: '33', action: 'ON', time: start, order: 1 },
+    { id: 'on', feeder: '11a', action: 'ON', time: start, order: 2 },
+  ];
+  const history = [
+    { id: 'base', feeder: '11a', allowance: 5, effectiveAt: 0, order: 1 },
+    { id: 'increase', feeder: '11a', allowance: 8, effectiveAt: new Date(2026, 11, 14, 4).getTime(), order: 2 },
+  ];
+  const app = loadAppFunctions({}, {
+    data: { start, operationalDate: '2026-12-14', events },
+    feederAllowanceHistory: history,
+  });
+  assert.equal(app.allowanceAt('11a', new Date(2026, 11, 14, 3).getTime(), history, app.feederAllowances), 5);
+  assert.equal(app.allowanceAt('11a', new Date(2026, 11, 14, 4).getTime(), history, app.feederAllowances), 8);
+  const simulated = app.simulateTimeline(events, start, new Date(2026, 11, 14, 9).getTime(), history, app.feederAllowances);
+  const exhaustion = simulated.filter((e) => e.source === 'automatic-exhaustion');
+  assert.equal(exhaustion.length, 1);
+  assert.equal(exhaustion[0].time, new Date(2026, 11, 14, 8).getTime(),
+    'increase while ON extends exhaustion from 05:00 to 08:00');
+});
+
+test('allowance decrease while ON exhausts at the effective time', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const events = [
+    { id: 'supply', feeder: '33', action: 'ON', time: start, order: 1 },
+    { id: 'on', feeder: '11a', action: 'ON', time: start, order: 2 },
+  ];
+  const history = [
+    { id: 'base', feeder: '11a', allowance: 5, effectiveAt: 0, order: 1 },
+    { id: 'decrease', feeder: '11a', allowance: 2, effectiveAt: new Date(2026, 11, 14, 3).getTime(), order: 2 },
+  ];
+  const app = loadAppFunctions({}, { data: { start, operationalDate: '2026-12-14', events } });
+  const simulated = app.simulateTimeline(events, start, new Date(2026, 11, 14, 6).getTime(), history, app.feederAllowances);
+  const exhaustion = simulated.filter((e) => e.source === 'automatic-exhaustion');
+  assert.equal(exhaustion.length, 1);
+  assert.equal(exhaustion[0].time, new Date(2026, 11, 14, 3).getTime());
+});
+
+test('allowance increase after exhaustion does not switch feeder ON automatically', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const events = [
+    { id: 'supply', feeder: '33', action: 'ON', time: start, order: 1 },
+    { id: 'on', feeder: '11a', action: 'ON', time: start, order: 2 },
+  ];
+  const history = [
+    { id: 'base', feeder: '11a', allowance: 5, effectiveAt: 0, order: 1 },
+    { id: 'increase', feeder: '11a', allowance: 8, effectiveAt: new Date(2026, 11, 14, 6).getTime(), order: 2 },
+  ];
+  const data = { start, operationalDate: '2026-12-14', events };
+  const app = loadAppFunctions({}, {
+    data,
+    feederAllowanceHistory: history,
+    now: () => new Date(2026, 11, 14, 7).getTime(),
+  });
+  const simulated = app.simulateTimeline(events, start, new Date(2026, 11, 14, 7).getTime(), history, app.feederAllowances);
+  assert.equal(app.stateBeforeEvent(simulated, '11a', new Date(2026, 11, 14, 7).getTime()), false,
+    'feeder remains OFF after the increase');
+  const explicitOn = app.validateSwitchEvent({
+    feeder: '11a', action: 'ON', time: new Date(2026, 11, 14, 7).getTime(), source: 'control',
+  }, events);
+  assert.equal(explicitOn.ok, true);
+  assert.equal(explicitOn.override, false, 'explicit ON after increase is within the new allowance');
+});
+
+test('duplicate and impossible switching sequences are rejected', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const events = [
+    { id: 'supply', feeder: '33', action: 'ON', time: start, order: 1 },
+    { id: 'on', feeder: '11a', action: 'ON', time: new Date(2026, 11, 14, 1).getTime(), order: 2 },
+    { id: 'off', feeder: '11a', action: 'OFF', time: new Date(2026, 11, 14, 2).getTime(), order: 3 },
+  ];
+  const app = loadAppFunctions({}, {
+    data: { start, operationalDate: '2026-12-14', events },
+    now: () => new Date(2026, 11, 14, 4).getTime(),
+  });
+  const duplicateOn = app.validateSwitchEvent({
+    feeder: '11a', action: 'ON', time: new Date(2026, 11, 14, 1, 30).getTime(), source: 'manual',
+  }, events);
+  assert.equal(duplicateOn.ok, false);
+  assert.match(duplicateOn.error, /Impossible switching sequence/);
+
+  const duplicateOff = app.validateSwitchEvent({
+    feeder: '11a', action: 'OFF', time: new Date(2026, 11, 14, 3).getTime(), source: 'manual',
+  }, events);
+  assert.equal(duplicateOff.ok, false);
+  assert.match(duplicateOff.error, /recorded OFF twice/);
+
+  const deletion = app.validateEventDeletion('off', [
+    ...events,
+    { id: 'on-again', feeder: '11a', action: 'ON', time: new Date(2026, 11, 14, 3).getTime(), order: 4 },
+  ]);
+  assert.equal(deletion.ok, false, 'deleting the intervening OFF would create ON followed by ON');
+});
+
+test('retroactive 33kV OFF cannot make a later ON an unexplained override', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const events = [
+    { id: 'supply', feeder: '33', action: 'ON', time: start, order: 1 },
+    { id: 'feeder-on', feeder: '11a', action: 'ON', time: new Date(2026, 11, 14, 2).getTime(), order: 2 },
+  ];
+  const app = loadAppFunctions({}, {
+    data: { start, operationalDate: '2026-12-14', events },
+    now: () => new Date(2026, 11, 14, 4).getTime(),
+  });
+  const result = app.validateSwitchEvent({
+    feeder: '33', action: 'OFF', time: new Date(2026, 11, 14, 1).getTime(), source: 'manual',
+  }, events);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /later .* ON event .* override/);
+});
+
+test('same-timestamp ordering is stable and manual input preserves seconds', () => {
+  const app = loadAppFunctions();
+  const time = new Date(2026, 11, 14, 1, 2, 3).getTime();
+  assert.equal(app.inputDate(time), '2026-12-14T01:02:03');
+  const events = [
+    { id: 'third', feeder: '11a', action: 'OFF', time, order: 3 },
+    { id: 'first', feeder: '33', action: 'ON', time, order: 1 },
+    { id: 'second', feeder: '11a', action: 'ON', time, order: 2 },
+  ];
+  assert.deepEqual([...app.sortedEvents(events).map((e) => e.id)], ['first', 'second', 'third']);
+  assert.match(indexHtml, /id="mTime" type="datetime-local" step="1"/);
+  assert.match(indexHtml, /id="mOverrideReason"/);
+});
+
+test('legacy flat allowances migrate to baseline history', () => {
+  const app = loadAppFunctions();
+  const migrated = app.normalizeFeederAllowances({ '11a': 7, '11b': 16 });
+  assert.equal(migrated.version, 2);
+  assert.equal(migrated.current['11a'], 7);
+  assert.equal(migrated.history.find((x) => x.feeder === '11a').effectiveAt, 0);
+  assert.equal(app.allowanceAt('11a', new Date(2026, 0, 1).getTime(), migrated.history, migrated.current), 7);
+});
+
+test('backup validation accepts allowance history and override events', () => {
+  const app = loadAppFunctions();
+  const backup = structuredClone(sampleBackup);
+  backup.version = 2;
+  backup.records.feederAllowances = {
+    version: 2,
+    current: { '11a': 8, '11b': 16, '11c': 5, '11d': 5 },
+    history: [
+      { id: 'base-11a', feeder: '11a', allowance: 5, effectiveAt: 0, order: 1 },
+      { id: 'increase-11a', feeder: '11a', allowance: 8, effectiveAt: 123456, order: 2 },
+    ],
+  };
+  backup.records.operations.events.push({
+    id: 'override-event', feeder: '11a', action: 'ON', time: 123457, source: 'manual', order: 99,
+    override: true, overrideReason: 'Approved emergency supply', overrideReasons: ['allowance-exhausted'],
+  });
+  assert.equal(app.validateBackup(backup), true);
+
+  const invalidReason = structuredClone(backup);
+  invalidReason.records.operations.events.at(-1).overrideReason = '';
+  assert.throws(() => app.validateBackup(invalidReason), /invalid event/);
+
+  const duplicateHistory = structuredClone(backup);
+  duplicateHistory.records.feederAllowances.history[1].id = 'base-11a';
+  assert.throws(() => app.validateBackup(duplicateHistory), /allowance history contains duplicate/);
+});
+
+test('daily report and CSV mark override events with reasons', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const data = {
+    start,
+    operationalDate: '2026-12-14',
+    events: [{
+      id: 'override', feeder: '11a', action: 'ON', time: new Date(2026, 11, 14, 1).getTime(),
+      source: 'manual', order: 1, override: true,
+      overrideReason: 'Breaker indication confirmed', overrideReasons: ['33kv-off'],
+    }],
+  };
+  const app = loadAppFunctions({}, {
+    data,
+    selectedLoadDate: '2026-12-14',
+    now: () => new Date(2026, 11, 14, 2).getTime(),
+  });
+  const report = app.buildDailyReport('2026-12-14');
+  assert.match(report, /\*Overrides\*/);
+  assert.match(report, /11a ON \(33kV supply OFF\): Breaker indication confirmed/);
+  assert.match(indexHtml, /\['Date and Time','Feeder','Action','Event Source','Override','Override Reason'\]/);
+  assert.match(indexHtml, /Override: \$\{feederEscape\(overrideReasonLabels\(e\.overrideReasons\)\)\}/);
+});
+
 test('operational day controls and overdue warning are present', () => {
   assert.match(indexHtml, /id="loadDateInput"/);
   assert.match(indexHtml, /id="assignUndatedReadingsBtn"/);
@@ -663,7 +910,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v19/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v20/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -714,7 +961,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive',
-    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'blankConsumption', 'loadConsumption', 'durationSeconds', 'durationText', 'monthlyReportEnergy', 'monthlyReportValues', 'buildBackup', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'blankConsumption', 'loadConsumption', 'durationSeconds', 'durationText', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'buildBackup', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -735,7 +982,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'let consumptionData;',
     'let data={start:1,events:[]}; let storageAvailable=true; const KEY=\'bedc_injection_logbook_v1\'; const loadData={version:2,days:{},undated:{}}; const faultRecords=[]; const equipmentRecords=[];',
     "const alertSettings={}; const substationName='Example Substation'; const feederNames={};",
-    'const feederAllowances={}; const topology={};',
+    'const LEGACY_ALLOWANCES={\'11a\':5,\'11b\':16}; const SLOT_DEFS=[{id:\'11a\',defaultAllowance:5},{id:\'11b\',defaultAllowance:16},{id:\'11c\',defaultAllowance:5},{id:\'11d\',defaultAllowance:5}]; const feederAllowances={}; let feederAllowanceHistory=[]; const topology={};',
     'const storageBlocked=new Map();',
     'const storageKnownRaw=new Map();',
     'const storageStale=new Map();',
@@ -1271,7 +1518,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v19/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v20/);
 });
 
 
@@ -1363,18 +1610,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v19': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v20': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v19').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v20').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v19': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v20': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -1386,12 +1633,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v19': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v20': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v19').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v20').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -1408,19 +1655,19 @@ test('service worker waits for user update and deletes only old app caches', asy
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('unused'),
     initialCaches: {
-      'bedc-substation-logbook-pwa-v17': {},
+      'bedc-substation-logbook-pwa-v18': {},
       'bedc-substation-logbook-pwa-v19': {},
       'another-app-cache': {},
     },
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v19').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v20').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v19',
+    'bedc-substation-logbook-pwa-v20',
   ]);
   assert.equal(sw.self.claimed, true);
 

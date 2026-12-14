@@ -30,6 +30,12 @@ Hourly readings are stored by operational date. The 00:00 row is midnight at the
 
 New backups use backup version 2 for dated readings. Version 1 backups remain restorable and their flat hourly readings migrate after restore.
 
+## Switching and supply allowances
+
+Control-panel and manual switching use the same validation. An outgoing feeder recorded ON while the 33kV supply is OFF or its daily supply allowance is exhausted is an override: a reason is required, and the event is marked in the operations log, availability reports and CSV export. Duplicate or impossible ON/OFF sequences are rejected, including retroactive entries that would create a duplicate or make a later ON an override without a reason.
+
+Each allowance change is stored with its effective time. Calculations use the allowance in force at each moment, so changing an allowance does not rewrite earlier hours. If an allowance is increased after exhaustion, the feeder stays OFF until an explicit ON event. Legacy flat allowance settings and version 1/version 2 backups remain restorable; legacy allowances are treated as the baseline until the first recorded change.
+
 ## Important
 
 - GitHub Pages must serve the app over HTTPS for PWA installation and service-worker features.
