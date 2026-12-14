@@ -22,6 +22,14 @@
 
 The application continues to use the browser's local storage as implemented in the original HTML. Records remain on the device/browser profile. Use the app's Backup and Restore page before changing devices or clearing browser data.
 
+## Operational days and hourly readings
+
+Operational days run from local midnight to local midnight. Feeder and 33kV ON state carries across midnight, while each outgoing feeder's used supply allowance resets for the new day. If rollover is late, the app warns that completed days are overdue for archiving. **Start New Day** downloads a backup, archives a daily report for each completed day, preserves events and readings already recorded for today, and clears only the archived days from the current session.
+
+Hourly readings are stored by operational date. The 00:00 row is midnight at the end of the selected date. Future time slots cannot be entered and future-dated readings are not counted as current. Legacy undated readings are assigned to the stored operational date when that date is reliable. If no reliable date exists, they are preserved separately as undated until the user assigns them to a selected date without overwriting existing values.
+
+New backups use backup version 2 for dated readings. Version 1 backups remain restorable and their flat hourly readings migrate after restore.
+
 ## Important
 
 - GitHub Pages must serve the app over HTTPS for PWA installation and service-worker features.
