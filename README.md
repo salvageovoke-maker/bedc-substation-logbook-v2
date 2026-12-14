@@ -1,5 +1,11 @@
 # BEDC Substation Logbook PWA
 
+## Release 1.1.0
+
+Android version name **1.1.0**, version code **2**. This release prepares the completed safety, operational-day, switching and allowance, readings and calculations, archive and backup protection, and performance/mobile updates for a signed Android APK and AAB build. Existing version 1 and version 2 backups remain restorable, and new plain backups use backup version 3 with optional password encryption.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
+
 ## Deploy to GitHub Pages
 
 1. Create or open a GitHub repository.
