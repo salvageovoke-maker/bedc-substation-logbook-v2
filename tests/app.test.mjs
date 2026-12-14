@@ -149,7 +149,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     selectedLoadDate,
     operationsDateReliable: options.operationsDateReliable ?? true,
     data: options.data || { start: new Date(2026, 0, 1).getTime(), operationalDate: '2026-01-01', events: [] },
-    BACKUP_VERSION: 2,
+    BACKUP_VERSION: 3,
     LOAD_FIELD_POOL: vm.runInNewContext(poolMatch[1]),
     isPlainObject: (v) => !!v && typeof v === 'object' && !Array.isArray(v),
     now: options.now || (() => Date.now()),
@@ -199,7 +199,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'countLoadReadings', 'assignUndatedReadings',
     'loadSlotTimestamp', 'loadSlotFeederStatus', 'loadFieldFeederId', 'loadSlotInService', 'effectiveLoadValues', 'readingValueError', 'formatReadingNumber', 'planMissingReadings', 'trendRows', 'trendHas', 'trendNum', 'phaseImbalance', 'imbalanceStats', 'feederLoadSummary', 'latestLoadValue', 'dashboardEnergy', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'faultDuration', 'equipmentDueDateLabel',
     'buildDailyReport', 'planOperationalDayRollover',
-    'validateBackup', 'feederEscape', 'csvCell', 'csvText', 'backupDownloadMessage',
+    'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'isEncryptedBackup', 'validateBackup', 'feederEscape', 'csvCell', 'csvText', 'backupDownloadMessage',
   ];
   const code = names.map((name) => extractFunction(indexHtml, name)).join('\n');
   vm.runInContext(code, sandbox, { filename: 'extracted-index-functions.js' });
@@ -282,7 +282,7 @@ test('validateBackup rejects unsupported or invalid backups', () => {
   const app = loadAppFunctions();
 
   const wrongVersion = structuredClone(sampleBackup);
-  wrongVersion.version = 3;
+  wrongVersion.version = 4;
   assert.throws(() => app.validateBackup(wrongVersion), /not a supported/);
 
   const invalidEvent = structuredClone(sampleBackup);
@@ -924,7 +924,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v21/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v22/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -966,6 +966,8 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     console, localStorage, document,
     confirm: () => confirmResult,
     navigator: {},
+    crypto: globalThis.crypto,
+    TextEncoder, TextDecoder, btoa, atob,
     location: { reload() { reloadCount += 1; } },
     window: { addEventListener: (type, fn) => { listeners[type] = fn; } },
   };
@@ -974,8 +976,8 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'storageLabel', 'snapshotKnownStorage', 'markStorageStale', 'checkStoredCurrent',
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
-    'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive',
-    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDuration', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'buildBackup', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive', 'saveReportToArchive',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDuration', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -992,11 +994,14 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     "const LOAD_FIELD_POOL=['incomer','incomer2','orhoR','orhoY','orhoB','orhoEnergy','fedR','fedY','fedB','fedEnergy','out2aR','out2aY','out2aB','out2aEnergy','out2bR','out2bY','out2bB','out2bEnergy'];",
     'let restoreWriteLock=false;',
     'let backupRestoreReloadPending=false;',
-    'const BACKUP_VERSION=2;',
+    'const BACKUP_VERSION=3;',
+    "const APP_VERSION='1.0.0';",
+    "const BACKUP_META_KEY='bedc_substation_backup_meta_v1';",
+    'const BACKUP_REMINDER_DAYS=7;',
     'let consumptionData;',
     'let data={start:1,events:[]}; let storageAvailable=true; const KEY=\'bedc_injection_logbook_v1\'; const loadData={version:2,days:{},undated:{}}; const faultRecords=[]; const equipmentRecords=[];',
-    "const alertSettings={}; const substationName='Example Substation'; const feederNames={};",
-    'const LEGACY_ALLOWANCES={\'11a\':5,\'11b\':16}; const SLOT_DEFS=[{id:\'11a\',defaultAllowance:5},{id:\'11b\',defaultAllowance:16},{id:\'11c\',defaultAllowance:5},{id:\'11d\',defaultAllowance:5}]; const feederAllowances={}; let feederAllowanceHistory=[]; const topology={};',
+    "const alertSettings={lowAllowanceMinutes:60,phaseImbalancePercent:20}; const substationName='Example Substation'; const feederNames={};",
+    'const LEGACY_ALLOWANCES={\'11a\':5,\'11b\':16}; const SLOT_DEFS=[{id:\'11a\',defaultAllowance:5},{id:\'11b\',defaultAllowance:16},{id:\'11c\',defaultAllowance:5},{id:\'11d\',defaultAllowance:5}]; const feederAllowances={}; let feederAllowanceHistory=[]; const topology={incomerCount:1,incomers:[{id:\'inc1\',name:\'11kV Incomer 1\',outgoingCount:2}]};',
     'const storageBlocked=new Map();',
     'const storageKnownRaw=new Map();',
     'const storageStale=new Map();',
@@ -1702,7 +1707,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v21/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v22/);
 });
 
 
@@ -1794,18 +1799,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v21': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v22': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v21').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v22').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v21': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v22': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -1817,12 +1822,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v21': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v22': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v21').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v22').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -1846,12 +1851,12 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v21').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v22').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v21',
+    'bedc-substation-logbook-pwa-v22',
   ]);
   assert.equal(sw.self.claimed, true);
 
@@ -2085,4 +2090,95 @@ test('Android configure script injects version and env-based release signing', (
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
+});
+
+test('backup version 3 includes counts and checksum and rejects tampering', () => {
+  const { sandbox } = loadStorageFunctions();
+  sandbox.__setConsumption(sandbox.blankConsumption());
+  const backup = plain(sandbox.buildBackup());
+  assert.equal(backup.version, 3);
+  assert.equal(backup.appVersion, '1.0.0');
+  assert.equal(backup.counts.operationsEvents, 0);
+  assert.equal(backup.counts.archiveReports, 0);
+  assert.match(backup.checksum, /^cyrb53:[0-9a-f]{16}$/);
+  assert.equal(sandbox.validateBackup(structuredClone(backup)), true);
+
+  const tampered = structuredClone(backup);
+  tampered.records.substationName = 'Changed after export';
+  assert.throws(() => sandbox.validateBackup(tampered), /checksum does not match/);
+
+  const wrongCounts = structuredClone(backup);
+  wrongCounts.counts.archiveReports = 99;
+  assert.throws(() => sandbox.validateBackup(wrongCounts), /record counts do not match/);
+
+  // Older plain backups remain valid without counts or checksum.
+  assert.equal(loadAppFunctions().validateBackup(structuredClone(sampleBackup)), true);
+  const v2 = structuredClone(sampleBackup);
+  v2.version = 2;
+  assert.equal(loadAppFunctions().validateBackup(v2), true);
+});
+
+test('optional encrypted backup round-trips and wrong password fails safely', async () => {
+  const { sandbox } = loadStorageFunctions();
+  sandbox.__setConsumption(sandbox.blankConsumption());
+  const backup = plain(sandbox.buildBackup());
+  const encrypted = plain(await sandbox.encryptBackup(backup, 'correct horse battery'));
+  assert.equal(encrypted.encrypted, true);
+  assert.equal(encrypted.encryption.algorithm, 'AES-GCM');
+  assert.equal(encrypted.encryption.kdf, 'PBKDF2');
+  assert.equal(encrypted.records, undefined, 'plaintext records are not present');
+  assert.equal(sandbox.isEncryptedBackup(encrypted), true);
+
+  const decrypted = plain(await sandbox.decryptBackup(encrypted, 'correct horse battery'));
+  assert.deepEqual(decrypted, backup);
+  assert.equal(sandbox.validateBackup(decrypted), true);
+  await assert.rejects(
+    () => sandbox.decryptBackup(encrypted, 'wrong password'),
+    /password is incorrect or the encrypted backup file is damaged/,
+  );
+  await assert.rejects(() => sandbox.encryptBackup(backup, 'short'), /at least 8 characters/);
+  assert.match(indexHtml, /leave the password blank for a plain backup/i);
+  assert.match(indexHtml, /decryptBackup\(parsed,password\)/);
+  assert.match(indexHtml, /id="restoreBackupPassword" type="password"/);
+});
+
+test('archived reports are immutable snapshots under later renames', () => {
+  const { sandbox, store } = loadStorageFunctions();
+  const result = sandbox.saveReportToArchive(
+    'daily',
+    'Daily Availability Report · 14 Dec 2026',
+    '*Example Substation Daily Report*\nExample feeder availability = 1:00',
+  );
+  assert.equal(result.duplicate, false);
+  assert.equal(result.record.snapshot.substationName, 'Example Substation');
+  assert.equal(result.record.snapshot.appVersion, '1.0.0');
+  const saved = JSON.parse(store.get('bedc_substation_report_archive_v1'));
+  assert.equal(saved[0].body.includes('Example Substation'), true);
+  // Renaming settings must not rewrite archived title/body.
+  assert.doesNotMatch(indexHtml, /renameArchivedReport/);
+  assert.match(indexHtml, /Archived reports keep the substation and feeder names used when they were saved/);
+});
+
+test('storage protection summary and backup reminder are clear', () => {
+  const { sandbox } = loadStorageFunctions();
+  const nowMs = new Date(2026, 11, 14, 12).getTime();
+  assert.match(sandbox.backupReminderText(null, nowMs), /No backup download has been recorded/);
+  assert.match(
+    sandbox.backupReminderText(nowMs - 8 * 86400000, nowMs),
+    /last recorded backup download was 8 day\(s\) ago/,
+  );
+  assert.match(sandbox.backupReminderText(nowMs - 86400000, nowMs), /Last recorded backup download/);
+  const lines = [...sandbox.storageProtectionSummary({
+    localBytes: 2048,
+    estimate: { usage: 90, quota: 100 },
+    persisted: false,
+    lastBackupAt: null,
+    nowMs,
+  })];
+  assert.match(lines.join('\n'), /2\.0 KB/);
+  assert.match(lines.join('\n'), /90%/);
+  assert.match(lines.join('\n'), /Storage is nearly full/);
+  assert.match(lines.join('\n'), /Persistent storage is not granted/);
+  assert.match(indexHtml, /requestPersistentStorageBtn/);
+  assert.match(indexHtml, /navigator\.storage\.persist\(\)/);
 });
