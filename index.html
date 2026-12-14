@@ -2484,6 +2484,86 @@ render({preserveLoad:true});}catch(e){console.error(e);}},1000);
 }
 })();
 </script>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(console.warn));}</script>
+<script>
+function isNativeCapacitorApp(){
+ try{
+  const capacitor=window.Capacitor;
+  return !!(capacitor&&((typeof capacitor.isNativePlatform==='function'&&capacitor.isNativePlatform())||(typeof capacitor.getPlatform==='function'&&capacitor.getPlatform()!=='web')));
+ }catch(e){return false;}
+}
+let pwaWaitingWorker=null;
+let pwaUpdateReloadRequested=false;
+let pwaReloading=false;
+function showPwaUpdateNotice(worker){
+ if(worker)pwaWaitingWorker=worker;
+ if(typeof document==='undefined'||document.getElementById('pwaUpdateBanner'))return;
+ const banner=document.createElement('div');
+ banner.id='pwaUpdateBanner';banner.setAttribute('role','alert');
+ banner.style.cssText='margin:0 0 14px;padding:12px 13px;border-radius:11px;background:#e0f2fe;border:1px solid #7dd3fc;color:#0c4a6e;font-size:13px;line-height:1.45';
+ const text=document.createElement('div');
+ text.textContent='A newer version of the logbook is ready. Update when you have finished entering records.';
+ banner.appendChild(text);
+ const updateBtn=document.createElement('button');
+ updateBtn.type='button';updateBtn.id='pwaUpdateBtn';updateBtn.textContent='Update now';
+ updateBtn.style.cssText='margin-top:9px;padding:8px 12px;border:1px solid #0284c7;border-radius:8px;background:#fff;color:#075985;font-weight:600';
+ updateBtn.onclick=applyPwaUpdate;banner.appendChild(updateBtn);
+ const laterBtn=document.createElement('button');
+ laterBtn.type='button';laterBtn.textContent='Later';
+ laterBtn.style.cssText='margin-top:9px;margin-left:8px;padding:8px 12px;border:1px solid #7dd3fc;border-radius:8px;background:#fff;color:#075985;font-weight:600';
+ laterBtn.onclick=()=>banner.remove();banner.appendChild(laterBtn);
+ const main=document.querySelector('main');
+ if(main)main.prepend(banner);else document.body.prepend(banner);
+}
+function applyPwaUpdate(){
+ if(pwaReloading)return;
+ if(!confirm('Update the logbook now?\n\nThe app will reload. Unsaved edits in this view may be lost, so finish or save your current entry first. Saved records will not be deleted.'))return;
+ pwaUpdateReloadRequested=true;
+ if(pwaWaitingWorker)pwaWaitingWorker.postMessage({type:'SKIP_WAITING'});
+ else{ pwaReloading=true;location.reload(); }
+}
+function watchPwaRegistration(registration){
+ if(registration.waiting&&navigator.serviceWorker.controller)showPwaUpdateNotice(registration.waiting);
+ registration.addEventListener('updatefound',()=>{
+  const worker=registration.installing;
+  if(!worker)return;
+  worker.addEventListener('statechange',()=>{
+   if(worker.state==='installed'&&navigator.serviceWorker.controller)showPwaUpdateNotice(registration.waiting||worker);
+  });
+ });
+ const checkForUpdate=()=>{registration.update().catch(()=>{});};
+ checkForUpdate();
+ setInterval(checkForUpdate,60*60*1000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForUpdate();});
+ window.addEventListener('online',checkForUpdate);
+}
+async function clearNativeWebCache(){
+ // The Android app already contains its files. A leftover web service
+ // worker could keep serving an old page after an Android update.
+ try{
+  if('serviceWorker' in navigator){
+   const registrations=await navigator.serviceWorker.getRegistrations();
+   await Promise.all(registrations.map(registration=>registration.unregister()));
+  }
+ }catch(e){console.warn(e);}
+ try{
+  if('caches' in window){
+   const keys=await caches.keys();
+   await Promise.all(keys.filter(key=>key.startsWith('bedc-substation-logbook-pwa-')).map(key=>caches.delete(key)));
+  }
+ }catch(e){console.warn(e);}
+}
+function registerPwaServiceWorker(){
+ if(isNativeCapacitorApp()){clearNativeWebCache();return;}
+ if(!('serviceWorker' in navigator))return;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(!pwaUpdateReloadRequested||pwaReloading)return;
+  pwaReloading=true;location.reload();
+ });
+ const start=()=>navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).then(watchPwaRegistration).catch(console.warn);
+ if(document.readyState==='complete')start();
+ else window.addEventListener('load',start,{once:true});
+}
+registerPwaServiceWorker();
+</script>
 </body>
 </html>
