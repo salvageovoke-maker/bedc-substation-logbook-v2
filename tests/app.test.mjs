@@ -431,5 +431,141 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v12/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v13/);
+});
+
+// Storage protection harness: run the storage guard functions against a
+// synthetic localStorage and a minimal fake DOM for the warning banner.
+function loadStorageFunctions(initial = {}, { failSetFor = null } = {}) {
+  const store = new Map(Object.entries(initial));
+  const localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => {
+      if (failSetFor && failSetFor(key)) throw new Error('QuotaExceededError');
+      store.set(key, String(value));
+    },
+    removeItem: (key) => store.delete(key),
+  };
+  const makeElement = () => ({
+    id: '', textContent: '', hidden: false, style: {}, children: [],
+    setAttribute() {},
+    appendChild(child) { this.children.push(child); return child; },
+    prepend(child) { this.children.unshift(child); },
+    remove() { this.removed = true; },
+  });
+  const main = makeElement();
+  const findById = (el, id) => {
+    if (!el || el.removed) return null;
+    if (el.id === id) return el;
+    for (const child of el.children) { const hit = findById(child, id); if (hit) return hit; }
+    return null;
+  };
+  const document = {
+    querySelector: (sel) => (sel === 'main' ? main : null),
+    getElementById: (id) => findById(main, id),
+    createElement: () => makeElement(),
+  };
+  const labelsMatch = indexHtml.match(/const STORAGE_LABELS=(\{[\s\S]*?\n\});/);
+  assert.ok(labelsMatch, 'STORAGE_LABELS declaration not found');
+  const sandbox = { console, localStorage, document, confirm: () => false, location: { reload() {} } };
+  vm.createContext(sandbox);
+  const names = [
+    'storageLabel', 'renderStorageWarning', 'preserveDamagedStorage',
+    'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored',
+    'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive',
+  ];
+  const code = [
+    `const STORAGE_LABELS=${labelsMatch[1]};`,
+    "const ARCHIVE_KEY='bedc_substation_report_archive_v1';",
+    'const storageBlocked=new Map();',
+    'let storageSaveError=null;',
+    ...names.map((name) => extractFunction(indexHtml, name)),
+    'globalThis.__storageState=()=>({blocked:[...storageBlocked.keys()],saveError:storageSaveError});',
+  ].join('\n');
+  vm.runInContext(code, sandbox, { filename: 'extracted-storage-functions.js' });
+  return { sandbox, store, main, state: () => { const st = sandbox.__storageState(); return { blocked: [...st.blocked], saveError: st.saveError }; } };
+}
+
+const OPS_KEY = 'bedc_injection_logbook_v1';
+
+test('corrupt JSON is preserved in a recovery copy and blocked from overwrite', () => {
+  const { sandbox, store, main, state } = loadStorageFunctions({ [OPS_KEY]: '{broken json' });
+  const stored = sandbox.readStoredJson(OPS_KEY);
+  assert.equal(stored.ok, false);
+  assert.equal(store.get(`${OPS_KEY}__recovery`), '{broken json');
+  assert.deepEqual(state().blocked, [OPS_KEY]);
+  assert.equal(sandbox.writeStored(OPS_KEY, { start: 1, events: [] }), false);
+  assert.equal(store.get(OPS_KEY), '{broken json', 'damaged original must not be overwritten');
+  const bannerText = main.children[0].children[0].textContent;
+  assert.match(bannerText, /feeder operations/);
+  assert.match(bannerText, /recovery copy/);
+  assert.match(bannerText, /restore a known-good backup/);
+});
+
+test('wrong-shape stored data is preserved and blocked', () => {
+  const key = 'bedc_substation_outage_fault_register_v1';
+  const { sandbox, store, state } = loadStorageFunctions({ [key]: '{"not":"an array"}' });
+  const stored = sandbox.readStoredJson(key);
+  assert.equal(stored.ok, true);
+  sandbox.rejectStoredShape(key, stored.raw);
+  assert.equal(store.get(`${key}__recovery`), '{"not":"an array"}');
+  assert.deepEqual(state().blocked, [key]);
+  assert.equal(sandbox.writeStored(key, []), false);
+  assert.equal(store.get(key), '{"not":"an array"}');
+});
+
+test('an existing different recovery copy is never overwritten', () => {
+  const { sandbox, store } = loadStorageFunctions({
+    [OPS_KEY]: '{newer damage',
+    [`${OPS_KEY}__recovery`]: '{older damage',
+  });
+  sandbox.readStoredJson(OPS_KEY);
+  assert.equal(store.get(`${OPS_KEY}__recovery`), '{older damage');
+  const recoveryValues = [...store.entries()]
+    .filter(([key]) => key.startsWith(`${OPS_KEY}__recovery`))
+    .map(([, value]) => value);
+  assert.ok(recoveryValues.includes('{newer damage'), 'new damaged value kept under another recovery key');
+});
+
+test('archive cleanup write failure still returns the parsed archive', () => {
+  const archiveKey = 'bedc_substation_report_archive_v1';
+  const item = { id: 'r1', type: 'daily', title: 'Example report', body: 'Example body' };
+  const { sandbox, state } = loadStorageFunctions(
+    { [archiveKey]: JSON.stringify([item, { ...item, id: 'r2' }]) },
+    { failSetFor: (key) => key === archiveKey },
+  );
+  const archive = sandbox.readReportArchive();
+  assert.equal(archive.length, 1, 'duplicate removed in memory, archive not hidden');
+  assert.equal(archive[0].title, 'Example report');
+  assert.match(state().saveError, /could not be saved/);
+});
+
+test('save failure is reported in the persistent warning', () => {
+  const { sandbox, main, state } = loadStorageFunctions({}, { failSetFor: () => true });
+  assert.equal(sandbox.writeStored(OPS_KEY, { start: 1, events: [] }), false);
+  assert.match(state().saveError, /could not be saved/);
+  assert.match(state().saveError, /Export a backup/);
+  assert.match(main.children[0].children[0].textContent, /could not be saved/);
+});
+
+test('valid stored data loads and saves normally', () => {
+  const { sandbox, store, state } = loadStorageFunctions({ [OPS_KEY]: '{"start":1,"events":[]}' });
+  const stored = sandbox.readStoredJson(OPS_KEY);
+  assert.equal(stored.ok, true);
+  assert.equal(stored.value.start, 1);
+  assert.equal(sandbox.writeStored(OPS_KEY, { start: 2, events: [] }), true);
+  assert.equal(JSON.parse(store.get(OPS_KEY)).start, 2);
+  assert.deepEqual(state().blocked, []);
+  assert.equal(state().saveError, null);
+});
+
+test('clearing blocks after a restore allows saving again', () => {
+  const { sandbox, store, state } = loadStorageFunctions({ [OPS_KEY]: '{broken' });
+  sandbox.readStoredJson(OPS_KEY);
+  assert.equal(sandbox.writeStored(OPS_KEY, { start: 1, events: [] }), false);
+  sandbox.clearStorageBlocks();
+  assert.deepEqual(state().blocked, []);
+  assert.equal(sandbox.writeStored(OPS_KEY, { start: 1, events: [] }), true);
+  assert.equal(JSON.parse(store.get(OPS_KEY)).start, 1);
+  assert.equal(store.get(`${OPS_KEY}__recovery`), '{broken', 'recovery copy retained');
 });

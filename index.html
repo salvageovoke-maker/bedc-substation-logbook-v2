@@ -763,6 +763,100 @@ const FEEDER_ALLOWANCES_KEY='bedc_substation_feeder_allowances_v1';
 const TOPOLOGY_KEY='bedc_substation_feeder_topology_v1';
 const LEGACY_ALLOWANCES={'11a':5,'11b':16};
 const LEGACY_NAME_IDS=['11a','11b'];
+// Storage protection: damaged saved data is copied to a recovery key and the
+// original dataset is blocked from being overwritten until the user restores a
+// known-good backup or explicitly discards the damaged data.
+const STORAGE_LABELS={
+ 'bedc_injection_logbook_v1':'feeder operations',
+ 'bedc_injection_load_records_v1':'hourly load readings',
+ 'bedc_injection_consumption_records_v1':'monthly consumption',
+ 'bedc_substation_report_archive_v1':'historical report archive',
+ 'bedc_substation_outage_fault_register_v1':'outage and fault register',
+ 'bedc_substation_equipment_inspections_v1':'equipment inspections',
+ 'bedc_substation_alert_settings_v1':'alert settings',
+ 'bedc_substation_identity_v1':'substation name',
+ 'bedc_substation_feeder_names_v1':'feeder names',
+ 'bedc_substation_feeder_allowances_v1':'feeder allowances',
+ 'bedc_substation_feeder_topology_v1':'feeder configuration'
+};
+const storageBlocked=new Map();
+let storageSaveError=null;
+function storageLabel(key){return STORAGE_LABELS[key]||'saved records';}
+function renderStorageWarning(){
+ if(typeof document==='undefined')return;
+ const main=document.querySelector('main');if(!main)return;
+ let banner=document.getElementById('storageWarningBanner');
+ if(!storageBlocked.size&&!storageSaveError){if(banner)banner.remove();return;}
+ if(!banner){
+  banner=document.createElement('div');banner.id='storageWarningBanner';banner.setAttribute('role','alert');
+  banner.style.cssText='margin:0 0 14px;padding:12px 13px;border-radius:11px;background:#fee2e2;border:1px solid #fca5a5;color:#7f1d1d;font-size:13px;line-height:1.45';
+  const text=document.createElement('div');text.id='storageWarningText';banner.appendChild(text);
+  const btn=document.createElement('button');btn.type='button';btn.id='storageDiscardBtn';btn.textContent='Discard damaged data and continue';
+  btn.style.cssText='margin-top:9px;padding:8px 12px;border:1px solid #b91c1c;border-radius:8px;background:#fff;color:#991b1b;font-weight:600';
+  btn.onclick=discardDamagedStorage;banner.appendChild(btn);
+  main.prepend(banner);
+ }
+ const parts=[];
+ if(storageBlocked.size){
+  const areas=[...storageBlocked.values()].map(x=>x.label).join(', ');
+  const failed=[...storageBlocked.values()].some(x=>!x.recoveryKey);
+  parts.push('Damaged saved data was found in: '+areas+'. '+(failed?'A recovery copy could not be saved because device storage may be full. ':'A recovery copy of the damaged data has been kept on this device. ')+'The damaged data will not be overwritten. Export a backup, then restore a known-good backup to continue saving. If you have no good backup, use the button below to discard only the damaged data; the recovery copy is kept.');
+ }
+ if(storageSaveError)parts.push(storageSaveError);
+ document.getElementById('storageWarningText').textContent=parts.join(' ');
+ document.getElementById('storageDiscardBtn').hidden=!storageBlocked.size;
+}
+function preserveDamagedStorage(key,raw){
+ if(raw===null||raw===undefined)return null;
+ if(storageBlocked.has(key)&&storageBlocked.get(key).raw===raw)return storageBlocked.get(key).recoveryKey;
+ let recoveryKey=null;
+ try{
+  const base=key+'__recovery';
+  if(localStorage.getItem(base)===raw)recoveryKey=base;
+  else if(localStorage.getItem(base)===null){localStorage.setItem(base,raw);recoveryKey=base;}
+  else{
+   for(let i=0;i<1000&&!recoveryKey;i++){
+    const candidate=base+'_'+Date.now()+(i?'_'+i:'');
+    const existing=localStorage.getItem(candidate);
+    if(existing===raw)recoveryKey=candidate;
+    else if(existing===null){localStorage.setItem(candidate,raw);recoveryKey=candidate;}
+   }
+  }
+ }catch(e){recoveryKey=null;}
+ storageBlocked.set(key,{label:storageLabel(key),raw,recoveryKey});
+ renderStorageWarning();
+ return recoveryKey;
+}
+function readStoredJson(key){
+ let raw=null;
+ try{raw=localStorage.getItem(key);}catch(e){storageSaveError='Saved '+storageLabel(key)+' could not be read from device storage. Export a backup and check available browser storage.';renderStorageWarning();return {raw:null,value:null,missing:true,ok:false};}
+ if(raw===null)return {raw,value:null,missing:true,ok:true};
+ try{return {raw,value:JSON.parse(raw),missing:false,ok:true};}
+ catch(e){preserveDamagedStorage(key,raw);return {raw,value:null,missing:false,ok:false};}
+}
+function rejectStoredShape(key,raw){preserveDamagedStorage(key,raw);return false;}
+function isPlainObject(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
+function writeStored(key,value){
+ if(storageBlocked.has(key)){renderStorageWarning();return false;}
+ try{
+  localStorage.setItem(key,typeof value==='string'?value:JSON.stringify(value));
+  if(storageSaveError&&storageSaveError.includes(storageLabel(key))){storageSaveError=null;renderStorageWarning();}
+  return true;
+ }catch(e){
+  storageSaveError='The latest change to '+storageLabel(key)+' could not be saved and may be lost if the app closes. Export a backup now and free up device or browser storage.';
+  renderStorageWarning();return false;
+ }
+}
+function clearStorageBlocks(){storageBlocked.clear();storageSaveError=null;renderStorageWarning();}
+function discardDamagedStorage(){
+ if(!storageBlocked.size)return;
+ const areas=[...storageBlocked.values()].map(x=>x.label).join(', ');
+ if(!confirm('Discard the damaged saved data in: '+areas+'?\n\nA recovery copy will be kept on this device, but the app will restart with empty/default data for those areas. Restore a known-good backup instead if you have one.'))return;
+ for(const key of [...storageBlocked.keys()]){try{localStorage.removeItem(key);}catch(e){}}
+ clearStorageBlocks();
+ location.reload();
+}
+
 const SLOT_DEFS=[
  {id:'11a',incomer:1,slot:1,legacyPrefix:'orho',defaultName:'Orhoerha/Emonu feeder',defaultAllowance:5},
  {id:'11b',incomer:1,slot:2,legacyPrefix:'fed',defaultName:'Fed. Polytechnic feeder',defaultAllowance:16},
@@ -775,17 +869,16 @@ const LEGACY_LOAD_MAP={
  '11c':{R:'out2aR',Y:'out2aY',B:'out2aB',energy:'out2aEnergy'},
  '11d':{R:'out2bR',Y:'out2bY',B:'out2bB',energy:'out2bEnergy'}
 };
-function loadFeederNames(){const result={...DEFAULT_FEEDER_NAMES,...Object.fromEntries(SLOT_DEFS.map(d=>[d.id,d.defaultName]))};try{const v=JSON.parse(localStorage.getItem(FEEDER_NAMES_KEY)||'null');if(v&&typeof v==='object')for(const id of ['33','11a','11b','11c','11d'])if(typeof v[id]==='string'&&v[id].trim()&&v[id].length<=100)result[id]=v[id].trim();}catch(e){}return result;}
-function loadFeederAllowances(){const result={...LEGACY_ALLOWANCES,'11c':5,'11d':5};try{const v=JSON.parse(localStorage.getItem(FEEDER_ALLOWANCES_KEY)||'null');if(v&&typeof v==='object')for(const id of ['11a','11b','11c','11d']){const n=Number(v[id]);if(Number.isFinite(n)&&n>=0.25&&n<=744)result[id]=n;}}catch(e){}return result;}
+function loadFeederNames(){const result={...DEFAULT_FEEDER_NAMES,...Object.fromEntries(SLOT_DEFS.map(d=>[d.id,d.defaultName]))};const stored=readStoredJson(FEEDER_NAMES_KEY);if(stored.missing)return result;if(!stored.ok)return result;const v=stored.value;if(!isPlainObject(v)){rejectStoredShape(FEEDER_NAMES_KEY,stored.raw);return result;}for(const id of ['33','11a','11b','11c','11d'])if(typeof v[id]==='string'&&v[id].trim()&&v[id].length<=100)result[id]=v[id].trim();return result;}
+function loadFeederAllowances(){const result={...LEGACY_ALLOWANCES,'11c':5,'11d':5};const stored=readStoredJson(FEEDER_ALLOWANCES_KEY);if(stored.missing||!stored.ok)return result;const v=stored.value;if(!isPlainObject(v)){rejectStoredShape(FEEDER_ALLOWANCES_KEY,stored.raw);return result;}for(const id of ['11a','11b','11c','11d']){const n=Number(v[id]);if(Number.isFinite(n)&&n>=0.25&&n<=744)result[id]=n;}return result;}
 function defaultTopology(){return {incomerCount:1,incomers:[{id:'inc1',name:'11kV Incomer 1',outgoingCount:2},{id:'inc2',name:'11kV Incomer 2',outgoingCount:2}]};}
 function loadTopology(){
  const base=defaultTopology();
- try{
-  const v=JSON.parse(localStorage.getItem(TOPOLOGY_KEY)||'null');
-  if(!v||![1,2].includes(Number(v.incomerCount))||!Array.isArray(v.incomers))return base;
-  const result={incomerCount:Number(v.incomerCount),incomers:base.incomers.map((d,i)=>{const x=v.incomers.find(z=>z.id===d.id)||{};return {id:d.id,name:typeof x.name==='string'&&x.name.trim()?x.name.trim():d.name,outgoingCount:Number(x.outgoingCount)===1?1:2};})};
-  return result;
- }catch(e){return base;}
+ const stored=readStoredJson(TOPOLOGY_KEY);
+ if(stored.missing||!stored.ok)return base;
+ const v=stored.value;
+ if(!isPlainObject(v)||![1,2].includes(Number(v.incomerCount))||!Array.isArray(v.incomers)){rejectStoredShape(TOPOLOGY_KEY,stored.raw);return base;}
+ return {incomerCount:Number(v.incomerCount),incomers:base.incomers.map((d)=>{const x=v.incomers.find(z=>z&&z.id===d.id)||{};return {id:d.id,name:typeof x.name==='string'&&x.name.trim()?x.name.trim():d.name,outgoingCount:Number(x.outgoingCount)===1?1:2};})};
 }
 let topology=loadTopology();
 let feederNames=loadFeederNames();
@@ -844,9 +937,8 @@ function saveTopologySettings(){
  try{
   const oldNames={...feederNames};
   data.events.forEach(event=>{if(event.source==='automatic-exhaustion')event.source='automatic-exhaustion-lock';});
-  localStorage.setItem(TOPOLOGY_KEY,JSON.stringify(next));
-  localStorage.setItem(FEEDER_NAMES_KEY,JSON.stringify(nextNames));
-  localStorage.setItem(FEEDER_ALLOWANCES_KEY,JSON.stringify(nextAllowances));
+  if([TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].some(k=>storageBlocked.has(k)))throw new Error('Damaged saved feeder configuration data is protected from being overwritten. Restore a known-good backup or discard the damaged data using the warning at the top of the page.');
+  if(!writeStored(TOPOLOGY_KEY,next)||!writeStored(FEEDER_NAMES_KEY,nextNames)||!writeStored(FEEDER_ALLOWANCES_KEY,nextAllowances))throw new Error('Feeder configuration could not be saved. Export a backup and free up device storage.');
   topology=next;feederNames=nextNames;feederAllowances=nextAllowances;refreshFeederModel();
   renameArchivedReportFeeders(oldNames,nextNames);applyFeederNames();syncFeederSelects();
   normalizeTimeline();save();render();renderLoadRows();renderLoadTrends();renderConsumption();renderTopologySettings();
@@ -861,7 +953,7 @@ let faultRecords=[],editingFaultId=null;
 let equipmentRecords=[],editingEquipmentId=null;
 const $=id=>document.getElementById(id);
 const SUBSTATION_SETTINGS_KEY='bedc_substation_identity_v1';
-function loadSubstationName(){try{const v=JSON.parse(localStorage.getItem(SUBSTATION_SETTINGS_KEY)||'null');if(v&&typeof v.name==='string'&&v.name.trim())return v.name.trim();}catch(e){}return 'Orogun Injection Substation';}
+function loadSubstationName(){const stored=readStoredJson(SUBSTATION_SETTINGS_KEY);if(stored.missing||!stored.ok)return 'Orogun Injection Substation';const v=stored.value;if(isPlainObject(v)&&typeof v.name==='string'&&v.name.trim())return v.name.trim();rejectStoredShape(SUBSTATION_SETTINGS_KEY,stored.raw);return 'Orogun Injection Substation';}
 let substationName=loadSubstationName();
 function substationShortName(){let base=substationName.trim().replace(/\s+(?:injection\s+)?substation$/i,'').trim();return (base||substationName.trim())+' ISS';}
 function renameArchivedReportSubstation(oldFull,newFull){
@@ -883,13 +975,16 @@ const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 function fresh(){return {start:now(),events:[],created:now()};}
 let storageAvailable=true;
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify(data));storageAvailable=true;}
-  catch(e){storageAvailable=false;}
+  storageAvailable=writeStored(KEY,data);
+  return storageAvailable;
 }
 function load(){
-  try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Number.isFinite(x.start)&&Array.isArray(x.events))return x;}
-  catch(e){storageAvailable=false;}
-  return fresh();
+  const stored=readStoredJson(KEY);
+  if(stored.missing)return fresh();
+  if(!stored.ok){storageAvailable=false;return fresh();}
+  const x=stored.value;
+  if(isPlainObject(x)&&Number.isFinite(x.start)&&Array.isArray(x.events))return x;
+  rejectStoredShape(KEY,stored.raw);storageAvailable=false;return fresh();
 }
 data=load();
 function fmtDuration(ms){ms=Math.max(0,Math.floor(ms/60000)*60000);const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);return `${h}hrs ${m}mins`;}
@@ -1076,8 +1171,8 @@ window.addEventListener('error',e=>{
 const LOAD_KEY='bedc_injection_load_records_v1';
 const LOAD_FIELD_POOL=['incomer','incomer2','fedR','fedY','fedB','fedEnergy','orhoR','orhoY','orhoB','orhoEnergy','out2aR','out2aY','out2aB','out2aEnergy','out2bR','out2bY','out2bB','out2bEnergy'];
 let loadData={};
-function loadReadings(){try{const v=JSON.parse(localStorage.getItem(LOAD_KEY)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch(e){return {};}}
-function saveReadings(){try{localStorage.setItem(LOAD_KEY,JSON.stringify(loadData));$('loadSaveStatus').textContent='Saved automatically on this device.';}catch(e){$('loadSaveStatus').textContent='Could not save. Check available browser storage.';}}
+function loadReadings(){const stored=readStoredJson(LOAD_KEY);if(stored.missing||!stored.ok)return {};if(isPlainObject(stored.value))return stored.value;rejectStoredShape(LOAD_KEY,stored.raw);return {};}
+function saveReadings(){const ok=writeStored(LOAD_KEY,loadData);$('loadSaveStatus').textContent=ok?'Saved automatically on this device.':(storageBlocked.has(LOAD_KEY)?'Damaged saved load readings are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');return ok;}
 function activeLoadColumns(){
  const cols=[];
  activeIncomers().forEach((inc,i)=>{
@@ -1488,8 +1583,7 @@ async function startNewOperationalDay(){
   loadData={};
   save();
   if(!storageAvailable)throw new Error('The feeder session could not be saved to device storage.');
-  saveReadings();
-  if(!localStorage.getItem(LOAD_KEY)||JSON.parse(localStorage.getItem(LOAD_KEY)||'null')===null)throw new Error('The hourly load table could not be saved.');
+  if(!saveReadings())throw new Error('The hourly load table could not be saved.');
   reportVisible=false;
   $('reports').innerHTML='<div class="empty">Press “Calculate availability” to generate the report.</div>';
   render();
@@ -1500,7 +1594,7 @@ async function startNewOperationalDay(){
   alert('New operational day started. The session backup was downloaded, the previous daily report is saved in Historical Archive, and the new session start time is 00:00.');
  }catch(error){
   data=oldData;loadData=oldLoad;
-  try{localStorage.setItem(KEY,JSON.stringify(oldData));localStorage.setItem(LOAD_KEY,JSON.stringify(oldLoad));if(oldArchive===null)localStorage.removeItem(ARCHIVE_KEY);else localStorage.setItem(ARCHIVE_KEY,oldArchive);}catch(rollbackError){}
+  try{if(!storageBlocked.has(KEY))localStorage.setItem(KEY,JSON.stringify(oldData));if(!storageBlocked.has(LOAD_KEY))localStorage.setItem(LOAD_KEY,JSON.stringify(oldLoad));if(oldArchive===null){if(!storageBlocked.has(ARCHIVE_KEY))localStorage.removeItem(ARCHIVE_KEY);}else localStorage.setItem(ARCHIVE_KEY,oldArchive);}catch(rollbackError){}
   render();renderLoadRows();
   alert('The new day could not be started. Existing records have been restored. Details: '+error.message);
  }
@@ -1518,7 +1612,7 @@ $('equipmentTab').onclick=()=>showPage('equipment');
 $('alertsTab').onclick=()=>showPage('alerts');
 $('dashboardDailyReport').onclick=()=>{showPage('load');renderDailyReport();};
 $('logTab').onclick=()=>showPage('log');$('loadTab').onclick=()=>showPage('load');$('consumptionTab').onclick=()=>showPage('consumption');$('backupTab').onclick=()=>showPage('backup');
-$('saveSubstationNameBtn').onclick=()=>{const value=$('settingSubstationName').value.trim();if(!value){$('substationNameStatus').textContent='Enter a substation name before saving.';return;}if(value.length>100){$('substationNameStatus').textContent='The substation name must not exceed 100 characters.';return;}try{const previousName=substationName;localStorage.setItem(SUBSTATION_SETTINGS_KEY,JSON.stringify({name:value}));if(previousName!==value)renameArchivedReportSubstation(previousName,value);substationName=value;applySubstationName();$('substationNameStatus').textContent='Substation name saved successfully.';if($('dailyReportContent').textContent.trim())renderDailyReport();if($('monthlyReportContent').textContent.trim())renderMonthlyReport();}catch(e){$('substationNameStatus').textContent='Could not save the substation name. Check available browser storage.';}};
+$('saveSubstationNameBtn').onclick=()=>{const value=$('settingSubstationName').value.trim();if(!value){$('substationNameStatus').textContent='Enter a substation name before saving.';return;}if(value.length>100){$('substationNameStatus').textContent='The substation name must not exceed 100 characters.';return;}try{const previousName=substationName;if(!writeStored(SUBSTATION_SETTINGS_KEY,{name:value}))throw new Error('save failed');if(previousName!==value)renameArchivedReportSubstation(previousName,value);substationName=value;applySubstationName();$('substationNameStatus').textContent='Substation name saved successfully.';if($('dailyReportContent').textContent.trim())renderDailyReport();if($('monthlyReportContent').textContent.trim())renderMonthlyReport();}catch(e){$('substationNameStatus').textContent='Could not save the substation name. Check available browser storage.';}};
 $('clearLoadBtn').onclick=()=>{if(!confirm('Clear all hourly feeder load readings? This cannot be undone.'))return;loadData={};saveReadings();renderLoadRows();renderLoadTrends();};
 $('refreshTrendsBtn').onclick=renderLoadTrends;
 loadData=loadReadings();renderLoadRows();
@@ -1533,8 +1627,8 @@ const SAMPLE_CONSUMPTION={
 let consumptionData;
 const CONS_COL_IDS=['33','11b','11a','11c','11d'];
 function cloneSample(){const x=JSON.parse(JSON.stringify(SAMPLE_CONSUMPTION));x.durations=x.durations.map(r=>[...r,'','']);x.previous=[...x.previous,'',''];x.present=[...x.present,'',''];return x;}
-function loadConsumption(){try{const raw=localStorage.getItem(CONSUMPTION_KEY);if(raw){const parsed=JSON.parse(raw);if(parsed&&Array.isArray(parsed.durations)&&parsed.durations.length===31){parsed.durations=parsed.durations.map(r=>[...(r||[]),'','',''].slice(0,5));parsed.previous=[...(parsed.previous||[]),'',''].slice(0,5);parsed.present=[...(parsed.present||[]),'',''].slice(0,5);return parsed;}}}catch(e){}return cloneSample();}
-function saveConsumption(){try{localStorage.setItem(CONSUMPTION_KEY,JSON.stringify(consumptionData));$('consumptionSaveStatus').textContent='Saved automatically on this device.';}catch(e){$('consumptionSaveStatus').textContent='Could not save. Check available browser storage.';}}
+function loadConsumption(){const stored=readStoredJson(CONSUMPTION_KEY);if(stored.missing||!stored.ok)return cloneSample();const parsed=stored.value;if(isPlainObject(parsed)&&Array.isArray(parsed.durations)&&parsed.durations.length===31&&parsed.durations.every(r=>Array.isArray(r))&&(parsed.previous===undefined||Array.isArray(parsed.previous))&&(parsed.present===undefined||Array.isArray(parsed.present))){parsed.durations=parsed.durations.map(r=>[...r,'','',''].slice(0,5));parsed.previous=[...(parsed.previous||[]),'',''].slice(0,5);parsed.present=[...(parsed.present||[]),'',''].slice(0,5);return parsed;}rejectStoredShape(CONSUMPTION_KEY,stored.raw);return cloneSample();}
+function saveConsumption(){const ok=writeStored(CONSUMPTION_KEY,consumptionData);$('consumptionSaveStatus').textContent=ok?'Saved automatically on this device.':(storageBlocked.has(CONSUMPTION_KEY)?'Damaged saved consumption data is protected and was not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');return ok;}
 function durationSeconds(value){if(value===null||value===undefined||String(value).trim()==='')return null;const text=String(value).trim();let match=text.match(/^(\d+):(\d{1,2})$/);if(match){const h=Number(match[1]),m=Number(match[2]);if(m>59)return null;return h*3600+m*60;}match=text.match(/^(\d+):(\d{1,2}):(\d{1,2})$/);if(!match)return null;const h=Number(match[1]),m=Number(match[2]),sec=Number(match[3]);if(m>59||sec>59)return null;return h*3600+m*60+sec;}
 function normalizeDurationEntry(value){if(value===null||value===undefined||String(value).trim()==='')return '';const seconds=durationSeconds(value);if(seconds===null)return String(value).trim();const totalMinutes=Math.floor(seconds/60),h=Math.floor(totalMinutes/60),m=totalMinutes%60;return `${h}:${String(m).padStart(2,'0')}`;}
 function durationText(total){const rounded=Math.round(total),h=Math.floor(rounded/3600),m=Math.floor(rounded%3600/60),sec=rounded%60;return `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;}
@@ -1740,6 +1834,7 @@ Restoring will REPLACE the current logbook records with the selected backup. Con
    }
    throw new Error('The browser could not save the restored data. Existing records were rolled back. '+writeError.message);
   }
+  clearStorageBlocks();
   $('backupStatus').textContent='Restore completed successfully. The selected backup has replaced the current records. Reloading the logbook…';
   setTimeout(()=>location.reload(),900);
  }catch(error){
@@ -1796,22 +1891,26 @@ function archiveSignature(item){
  return [String(item.type||''),String(item.title||'').trim().toLowerCase(),String(item.body||'').trim()].join('\\u241f');
 }
 function readReportArchive(){
- try{
-  const raw=JSON.parse(localStorage.getItem(ARCHIVE_KEY)||'[]');
-  if(!Array.isArray(raw))return [];
-  // Migrate old archive data by keeping the newest copy of each identical report.
-  const seen=new Set(),clean=[];
-  for(const item of raw){
-   if(!item||typeof item!=='object'||!['daily','monthly'].includes(item.type)||typeof item.body!=='string')continue;
-   const sig=archiveSignature(item);
-   if(seen.has(sig))continue;
-   seen.add(sig);clean.push(item);
-  }
-  if(clean.length!==raw.length)localStorage.setItem(ARCHIVE_KEY,JSON.stringify(clean));
-  return clean;
- }catch(e){return [];}
+ const stored=readStoredJson(ARCHIVE_KEY);
+ if(stored.missing||!stored.ok)return [];
+ const raw=stored.value;
+ if(!Array.isArray(raw)){rejectStoredShape(ARCHIVE_KEY,stored.raw);return [];}
+ // Migrate old archive data by keeping the newest copy of each identical report.
+ const seen=new Set(),clean=[];
+ for(const item of raw){
+  if(!item||typeof item!=='object'||!['daily','monthly'].includes(item.type)||typeof item.body!=='string')continue;
+  const sig=archiveSignature(item);
+  if(seen.has(sig))continue;
+  seen.add(sig);clean.push(item);
+ }
+ // A failed cleanup write must never hide the reports that were read.
+ if(clean.length!==raw.length)writeStored(ARCHIVE_KEY,clean);
+ return clean;
 }
-function writeReportArchive(items){localStorage.setItem(ARCHIVE_KEY,JSON.stringify(items));}
+function writeReportArchive(items){
+ if(storageBlocked.has(ARCHIVE_KEY))throw new Error('Damaged saved report archive data is protected from being overwritten. Restore a known-good backup or discard the damaged data using the warning at the top of the page.');
+ if(!writeStored(ARCHIVE_KEY,items))throw new Error('The report archive could not be saved. Export a backup and free up device storage.');
+}
 function saveReportToArchive(type,title,body){
  const content=String(body||'').trim();if(!content)throw new Error('Generate the report before saving it.');
  const candidate={type,title:String(title||'').trim(),body:content};
@@ -1954,11 +2053,15 @@ $('refreshArchiveBtn').onclick=renderArchive;
 const FAULT_KEY='bedc_substation_outage_fault_register_v1';
 faultRecords=faultRecords||[];editingFaultId=null;
 function loadFaultRecords(){
- try{const v=JSON.parse(localStorage.getItem(FAULT_KEY)||'[]');return Array.isArray(v)?v:[];}catch(e){return [];}
+ const stored=readStoredJson(FAULT_KEY);
+ if(stored.missing||!stored.ok)return [];
+ if(Array.isArray(stored.value))return stored.value;
+ rejectStoredShape(FAULT_KEY,stored.raw);return [];
 }
 function saveFaultRecords(){
- localStorage.setItem(FAULT_KEY,JSON.stringify(faultRecords));
- $('faultFormStatus').textContent='Outage register saved on this device.';
+ const ok=writeStored(FAULT_KEY,faultRecords);
+ $('faultFormStatus').textContent=ok?'Outage register saved on this device.':(storageBlocked.has(FAULT_KEY)?'Damaged saved outage records are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
+ return ok;
 }
 function faultEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function faultFeederName(id){return feederName(id);}
@@ -2042,11 +2145,15 @@ faultRecords=loadFaultRecords();
 const EQUIPMENT_KEY='bedc_substation_equipment_inspections_v1';
 equipmentRecords=equipmentRecords||[];editingEquipmentId=null;
 function loadEquipmentRecords(){
- try{const v=JSON.parse(localStorage.getItem(EQUIPMENT_KEY)||'[]');return Array.isArray(v)?v:[];}catch(e){return [];}
+ const stored=readStoredJson(EQUIPMENT_KEY);
+ if(stored.missing||!stored.ok)return [];
+ if(Array.isArray(stored.value))return stored.value;
+ rejectStoredShape(EQUIPMENT_KEY,stored.raw);return [];
 }
 function saveEquipmentRecords(){
- localStorage.setItem(EQUIPMENT_KEY,JSON.stringify(equipmentRecords));
- $('equipmentFormStatus').textContent='Inspection record saved on this device.';
+ const ok=writeStored(EQUIPMENT_KEY,equipmentRecords);
+ $('equipmentFormStatus').textContent=ok?'Inspection record saved on this device.':(storageBlocked.has(EQUIPMENT_KEY)?'Damaged saved equipment records are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
+ return ok;
 }
 function equipmentEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function equipmentDateInput(ms){
@@ -2120,12 +2227,15 @@ equipmentRecords=loadEquipmentRecords();
 const ALERT_SETTINGS_KEY='bedc_substation_alert_settings_v1';
 let alertSettings={lowAllowanceMinutes:60,phaseImbalancePercent:20};
 function loadAlertSettings(){
- try{const v=JSON.parse(localStorage.getItem(ALERT_SETTINGS_KEY)||'null');if(v&&typeof v==='object')return {...alertSettings,...v};}catch(e){}return alertSettings;
+ const stored=readStoredJson(ALERT_SETTINGS_KEY);
+ if(stored.missing||!stored.ok)return alertSettings;
+ if(isPlainObject(stored.value))return {...alertSettings,...stored.value};
+ rejectStoredShape(ALERT_SETTINGS_KEY,stored.raw);return alertSettings;
 }
 function saveAlertSettings(){
  alertSettings={lowAllowanceMinutes:Number($('lowAllowanceThreshold').value)||60,phaseImbalancePercent:Number($('phaseImbalanceThreshold').value)||20};
- localStorage.setItem(ALERT_SETTINGS_KEY,JSON.stringify(alertSettings));
- $('alertSettingsStatus').textContent='Alert settings saved on this device.';
+ const ok=writeStored(ALERT_SETTINGS_KEY,alertSettings);
+ $('alertSettingsStatus').textContent=ok?'Alert settings saved on this device.':(storageBlocked.has(ALERT_SETTINGS_KEY)?'Damaged saved alert settings are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
  renderOperationalAlerts();
 }
 function alertEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
