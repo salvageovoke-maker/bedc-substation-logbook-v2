@@ -1093,6 +1093,16 @@ function eventSourceLabel(source){
  if(source==='manual')return 'Manual entry';
  return 'Control panel';
 }
+function csvCell(value){
+ if(typeof value==='number'&&Number.isFinite(value))return '"'+String(value)+'"';
+ const text=String(value??'');
+ const trimmed=text.trim();
+ const isNumber=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed);
+ const formulaRisk=!isNumber&&(/^[\t\r]/.test(text)||/^[ \t\r\n]*[=+\-@]/.test(text));
+ const safe=formulaRisk?"'"+text:text;
+ return '"'+safe.replace(/"/g,'""')+'"';
+}
+function csvText(rows){return rows.map(row=>row.map(csvCell).join(',')).join('\r\n');}
 function exportOperationsLogCsv(){
  const rows=[['Date and Time','Feeder','Action','Event Source']];
  for(const e of sorted()){
@@ -1100,7 +1110,7 @@ function exportOperationsLogCsv(){
   const source=eventSourceLabel(e.source);
   rows.push([dateTime(e.time),feeder?feeder.name:feederName(e.feeder),e.action,source]);
  }
- const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const csv=csvText(rows);
  const blob=new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'});
  const url=URL.createObjectURL(blob);
  const link=document.createElement('a');
@@ -1687,7 +1697,7 @@ async function startNewOperationalDay(){
   renderDashboard();
   if(typeof renderLoadTrends==='function')renderLoadTrends();
   $('dailyReportBox').classList.remove('show');
-  alert('New operational day started. The session backup was downloaded, the previous daily report is saved in Historical Archive, and the new session start time is 00:00.');
+  alert('New operational day started. The session backup download was started; check that the JSON backup file has been saved. The previous daily report is saved in Historical Archive, and the new session start time is 00:00.');
  }catch(error){
   data=oldData;loadData=oldLoad;
   try{writeStored(KEY,oldData);writeStored(LOAD_KEY,oldLoad);if(oldArchive===null)removeStored(ARCHIVE_KEY);else writeStored(ARCHIVE_KEY,oldArchive);}catch(rollbackError){}
@@ -1768,13 +1778,17 @@ function backupTimestamp(){const d=new Date();const pad=n=>String(n).padStart(2,
 function buildBackup(){
  return {format:'BEDC_SUBSTATION_LOGBOOK_BACKUP',version:BACKUP_VERSION,createdAt:new Date().toISOString(),appVersion:'9',records:{operations:JSON.parse(JSON.stringify(data)),load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowances)),topology:JSON.parse(JSON.stringify(topology))}};
 }
+function backupDownloadMessage(filename,kind='Backup'){
+ return kind+' download started: '+filename+'. Check your Downloads folder or file manager to confirm the file was saved.';
+}
 function downloadBackup(suffix=''){
  const backup=buildBackup();
+ const filename=`BEDC_Substation_Logbook_Backup_${backupTimestamp()}${suffix}.json`;
  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
  const url=URL.createObjectURL(blob);const a=document.createElement('a');
- a.href=url;a.download=`BEDC_Substation_Logbook_Backup_${backupTimestamp()}${suffix}.json`;
+ a.href=url;a.download=filename;
  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
- return backup;
+ return {backup,filename};
 }
 function validateBackup(b){
  if(!b||typeof b!=='object'||Array.isArray(b)||b.format!=='BEDC_SUBSTATION_LOGBOOK_BACKUP'||b.version!==BACKUP_VERSION||!b.records||typeof b.records!=='object'||Array.isArray(b.records))throw new Error('This is not a supported BEDC Substation Logbook backup file.');
@@ -1945,7 +1959,7 @@ function performRestore(parsed,options){
  clearStorageBlocks();
  return {status:'restored',plan,snapshot,affected:[],locked:true,message:'Restore completed successfully. The selected backup has replaced the current records. Reloading the logbook…'};
 }
-$('exportBackupBtn').onclick=()=>{try{downloadBackup();$('backupStatus').textContent='Full backup downloaded successfully.';}catch(e){$('backupStatus').textContent='Backup failed: '+e.message;}};
+$('exportBackupBtn').onclick=()=>{try{const result=downloadBackup();$('backupStatus').textContent=backupDownloadMessage(result.filename);}catch(e){$('backupStatus').textContent='Backup failed: '+e.message;}};
 $('restoreBackupFile').addEventListener('change',async event=>{
  const file=event.target.files&&event.target.files[0];
  if(!file){$('backupFileStatus').textContent='No backup file selected.';return;}
@@ -1975,8 +1989,8 @@ $('restoreBackupFile').addEventListener('change',async event=>{
   const makeSafetyBackup=confirm('Would you like to download a safety backup of your CURRENT records before restoring?\\n\\nOK = Download safety backup\\nCancel = Continue without downloading a safety backup');
   if(makeSafetyBackup){
    try{
-    downloadBackup('_SAFETY_BEFORE_RESTORE');
-    $('backupStatus').textContent='Safety backup download requested. Restoring selected backup…';
+    const safetyBackup=downloadBackup('_SAFETY_BEFORE_RESTORE');
+    $('backupStatus').textContent=backupDownloadMessage(safetyBackup.filename,'Safety backup')+' Restoring selected backup…';
    }catch(downloadError){
     if(!confirm('The safety backup could not be downloaded. Do you want to continue restoring without it?')){
      event.target.value='';
@@ -2287,8 +2301,7 @@ $('faultSearch').addEventListener('input',renderFaultRegister);
 $('exportFaultCsvBtn').onclick=()=>{
  const header=['Feeder','Outage Start','Restoration','Duration','Cause','Description','Action Taken','Reference','Recorded By','Status'];
  const rows=faultRecords.slice().sort((a,b)=>a.startAt-b.startAt).map(x=>[faultFeederName(x.feeder),new Date(x.startAt).toISOString(),x.restoredAt===null?'':new Date(x.restoredAt).toISOString(),faultDuration(x.startAt,x.restoredAt),x.cause,x.description,x.action,x.reference,x.operator,x.restoredAt===null?'ONGOING':'RESTORED']);
- const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const csv=[header,...rows].map(row=>row.map(quote).join(',')).join('\r\n');
+ const csv=csvText([header,...rows]);
  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=`BEDC_Outage_Fault_Register_${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
 };
@@ -2369,8 +2382,7 @@ $('equipmentSearch').addEventListener('input',renderEquipmentRegister);
 $('exportEquipmentCsvBtn').onclick=()=>{
  const header=['Inspection Date','Equipment Category','Equipment Name','Condition','Follow-up Status','Next Inspection Due','Readings','Findings','Action / Recommendation','Inspector','Reference'];
  const rows=equipmentRecords.slice().sort((a,b)=>a.inspectedAt-b.inspectedAt).map(x=>[new Date(x.inspectedAt).toISOString(),x.category,x.name,x.condition,x.status,x.nextDue,x.readings,x.observations,x.action,x.inspector,x.reference]);
- const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const csv=[header,...rows].map(row=>row.map(quote).join(',')).join('\r\n');
+ const csv=csvText([header,...rows]);
  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=`BEDC_Equipment_Inspection_Register_${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
 };

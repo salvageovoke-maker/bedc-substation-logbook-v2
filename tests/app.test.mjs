@@ -155,6 +155,9 @@ function loadAppFunctions(loadData = {}) {
     'feederLoadSummary',
     'validateBackup',
     'feederEscape',
+    'csvCell',
+    'csvText',
+    'backupDownloadMessage',
   ];
   const code = names.map((name) => extractFunction(indexHtml, name)).join('\n');
   vm.runInContext(code, sandbox, { filename: 'extracted-index-functions.js' });
@@ -432,7 +435,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v16/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v17/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -981,4 +984,64 @@ test('restore stops before writing if another view changed records after preview
   assert.match(result.message, /No restore writes were attempted/);
   assert.equal(store.get(OPS_KEY), '{"newer":"other view"}');
   assert.equal(store.get(RESTORE_KEYS.archive), initial[RESTORE_KEYS.archive]);
+});
+
+
+test('CSV cells neutralise spreadsheet formula triggers', () => {
+  const app = loadAppFunctions();
+  for (const value of [
+    '=2+2',
+    '+2+2',
+    '-2+2',
+    '@SUM(A1:A2)',
+    '\t=2+2',
+    '\r=2+2',
+    '\tplain text',
+    '\rplain text',
+    ' =2+2',
+    '  +2+2',
+    '\t-2+2',
+    '\r@SUM(A1:A2)',
+    '\n=2+2',
+  ]) {
+    assert.equal(app.csvCell(value), `"'${value}"`, JSON.stringify(value));
+  }
+});
+
+test('CSV cells preserve normal text, genuine numbers, and quoting', () => {
+  const app = loadAppFunctions();
+  assert.equal(app.csvCell('Example Feeder'), '"Example Feeder"');
+  assert.equal(app.csvCell('ON'), '"ON"');
+  assert.equal(app.csvCell('2026-12-14 17:00'), '"2026-12-14 17:00"');
+  assert.equal(app.csvCell(-12.5), '"-12.5"');
+  assert.equal(app.csvCell('-12.5'), '"-12.5"');
+  assert.equal(app.csvCell('+3'), '"+3"');
+  assert.equal(app.csvCell(' -2e3 '), '" -2e3 "');
+  assert.equal(app.csvCell('Say "hi", then continue'), '"Say ""hi"", then continue"');
+  assert.equal(app.csvCell('="quoted"'), `"'=""quoted"""`);
+  assert.equal(
+    app.csvText([['Feeder', '=cmd'], ['Example', -1]]),
+    '"Feeder","\'=cmd"\r\n"Example","-1"',
+  );
+  assert.equal((indexHtml.match(/csvText\(\[header,\.\.\.rows\]\)/g) || []).length, 2,
+    'fault and equipment CSV exports use the safe CSV builder');
+  assert.match(indexHtml, /const csv=csvText\(rows\);/,
+    'operations CSV export uses the safe CSV builder');
+});
+
+test('backup export wording says download started, not saved', () => {
+  const app = loadAppFunctions();
+  assert.equal(
+    app.backupDownloadMessage('BEDC_Substation_Logbook_Backup_example.json'),
+    'Backup download started: BEDC_Substation_Logbook_Backup_example.json. Check your Downloads folder or file manager to confirm the file was saved.',
+  );
+  assert.equal(
+    app.backupDownloadMessage('safety.json', 'Safety backup'),
+    'Safety backup download started: safety.json. Check your Downloads folder or file manager to confirm the file was saved.',
+  );
+  assert.doesNotMatch(indexHtml, /Full backup downloaded successfully/);
+  assert.doesNotMatch(indexHtml, /session backup was downloaded/);
+  assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
+  assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v17/);
 });
