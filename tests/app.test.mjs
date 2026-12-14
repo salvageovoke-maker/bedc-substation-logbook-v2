@@ -153,6 +153,7 @@ function loadAppFunctions(loadData = {}) {
     'effectiveLoadValues',
     'feederLoadSummary',
     'validateBackup',
+    'feederEscape',
   ];
   const code = names.map((name) => extractFunction(indexHtml, name)).join('\n');
   vm.runInContext(code, sandbox, { filename: 'extracted-index-functions.js' });
@@ -312,4 +313,123 @@ test('total load picks the highest phase independently each hour', () => {
   assert.match(summary, /Total Load = 195A/);
   assert.match(summary, /Megawatts = 3\.3MW/);
   assert.match(summary, /Max Load @03:00hrs = 70A/);
+});
+
+
+test('validateBackup rejects markup and invalid numeric readings', () => {
+  const app = loadAppFunctions();
+  const payload = '"><img src=x onerror=alert(1)>';
+
+  const loadMarkup = structuredClone(sampleBackup);
+  loadMarkup.records.load['00'].incomer = payload;
+  assert.throws(() => app.validateBackup(loadMarkup), /invalid reading/);
+
+  const consumptionMarkup = structuredClone(sampleBackup);
+  consumptionMarkup.records.consumption.previous[0] = payload;
+  assert.throws(() => app.validateBackup(consumptionMarkup), /invalid energy reading/);
+
+  const negativeLoad = structuredClone(sampleBackup);
+  negativeLoad.records.load['00'].orhoR = -1;
+  assert.throws(() => app.validateBackup(negativeLoad), /invalid reading/);
+
+  const textEnergy = structuredClone(sampleBackup);
+  textEnergy.records.consumption.present[0] = '12 MWh';
+  assert.throws(() => app.validateBackup(textEnergy), /invalid energy reading/);
+
+  const numericStrings = structuredClone(sampleBackup);
+  numericStrings.records.load['00'].incomer = '12.5';
+  numericStrings.records.consumption.previous[0] = '';
+  numericStrings.records.consumption.present[0] = '36.25';
+  assert.equal(app.validateBackup(numericStrings), true);
+});
+
+test('validateBackup rejects duplicate record IDs', () => {
+  const app = loadAppFunctions();
+
+  const duplicateEvent = structuredClone(sampleBackup);
+  duplicateEvent.records.operations.events[1].id =
+    duplicateEvent.records.operations.events[0].id;
+  assert.throws(() => app.validateBackup(duplicateEvent), /duplicate event IDs/);
+
+  const duplicateArchive = structuredClone(sampleBackup);
+  duplicateArchive.records.archive.push(structuredClone(duplicateArchive.records.archive[0]));
+  assert.throws(() => app.validateBackup(duplicateArchive), /duplicate record IDs/);
+
+  const duplicateOutage = structuredClone(sampleBackup);
+  duplicateOutage.records.outages.push(structuredClone(duplicateOutage.records.outages[0]));
+  assert.throws(() => app.validateBackup(duplicateOutage), /duplicate record IDs/);
+
+  const duplicateEquipment = structuredClone(sampleBackup);
+  duplicateEquipment.records.equipment.push(
+    structuredClone(duplicateEquipment.records.equipment[0]),
+  );
+  assert.throws(() => app.validateBackup(duplicateEquipment), /duplicate record IDs/);
+
+  const blankId = structuredClone(sampleBackup);
+  blankId.records.operations.events[0].id = '   ';
+  assert.throws(() => app.validateBackup(blankId), /invalid event/);
+
+  const longId = structuredClone(sampleBackup);
+  longId.records.archive[0].id = 'x'.repeat(129);
+  assert.throws(() => app.validateBackup(longId), /archive section is invalid/);
+});
+
+test('validateBackup type-checks restored text while allowing legitimate names', () => {
+  const app = loadAppFunctions();
+
+  const legitimateNames = structuredClone(sampleBackup);
+  legitimateNames.records.feederNames['11a'] = 'Example North/South feeder (main)';
+  legitimateNames.records.topology.incomers[0].name = 'Example Incomer 1 (main)';
+  assert.equal(app.validateBackup(legitimateNames), true);
+
+  const invalidIncomerName = structuredClone(sampleBackup);
+  invalidIncomerName.records.topology.incomers[0].name = { text: 'Example' };
+  assert.throws(() => app.validateBackup(invalidIncomerName), /feeder configuration/);
+
+  const longIncomerName = structuredClone(sampleBackup);
+  longIncomerName.records.topology.incomers[0].name = 'x'.repeat(101);
+  assert.throws(() => app.validateBackup(longIncomerName), /feeder configuration/);
+
+  const invalidFaultReference = structuredClone(sampleBackup);
+  invalidFaultReference.records.outages[0].reference = ['EXAMPLE'];
+  assert.throws(() => app.validateBackup(invalidFaultReference), /outage\/fault/);
+
+  const invalidEquipmentInspector = structuredClone(sampleBackup);
+  invalidEquipmentInspector.records.equipment[0].inspector = 123;
+  assert.throws(() => app.validateBackup(invalidEquipmentInspector), /equipment inspection/);
+
+  const invalidDuration = structuredClone(sampleBackup);
+  invalidDuration.records.consumption.durations[0][0] = '"><svg onload=alert(1)>';
+  assert.throws(() => app.validateBackup(invalidDuration), /invalid duration/);
+});
+
+test('restored markup-like text is escaped in rendering paths', () => {
+  const app = loadAppFunctions();
+  const payload = 'x"><img src=x onerror=alert(1)>';
+  assert.equal(
+    app.feederEscape(payload),
+    'x&quot;&gt;&lt;img src=x onerror=alert(1)&gt;',
+  );
+  assert.equal(
+    app.feederEscape('</title><svg onload=alert(1)>'),
+    '&lt;/title&gt;&lt;svg onload=alert(1)&gt;',
+  );
+
+  // Rendering is embedded in the single-file app, so lock down the escaped
+  // interpolation points that handle restored IDs, readings, and labels.
+  for (const escapedSink of [
+    'data-edit="${feederEscape(e.id)}"',
+    'data-delete="${feederEscape(e.id)}"',
+    'value="${feederEscape(displayValue)}"',
+    'aria-label="${feederEscape(c.label)} day ${label}"',
+    'aria-label="${feederEscape(c.label)} ${label}"',
+    'value="${feederEscape(values[c.col]??\'\')}"',
+    '<title>${feederEscape(s.label)}',
+  ]) {
+    assert.ok(indexHtml.includes(escapedSink), `missing escaped sink: ${escapedSink}`);
+  }
+  assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
+  assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
+  assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v12/);
 });
