@@ -3694,9 +3694,14 @@ function isNativeCapacitorApp(){
  }catch(e){return false;}
 }
 let pwaWaitingWorker=null;
+let pwaRegistration=null;
+let pwaUpdateDismissedWorker=null;
 let pwaUpdateReloadRequested=false;
 let pwaReloading=false;
+let pwaUpdateFallbackTimer=null;
 function showPwaUpdateNotice(worker){
+ if(worker&&(worker.state==='redundant'||worker.state==='activated'))return;
+ if(worker&&worker===pwaUpdateDismissedWorker)return;
  if(worker)pwaWaitingWorker=worker;
  if(typeof document==='undefined'||document.getElementById('pwaUpdateBanner'))return;
  const banner=document.createElement('div');
@@ -3712,27 +3717,65 @@ function showPwaUpdateNotice(worker){
  const laterBtn=document.createElement('button');
  laterBtn.type='button';laterBtn.id='pwaUpdateLaterBtn';laterBtn.textContent='Later';
  laterBtn.style.cssText='margin-top:9px;margin-left:8px;padding:8px 12px;border:1px solid #7dd3fc;border-radius:8px;background:#fff;color:#075985;font-weight:600';
- laterBtn.onclick=()=>banner.remove();banner.appendChild(laterBtn);
+ laterBtn.onclick=()=>{pwaUpdateDismissedWorker=pwaWaitingWorker;banner.remove();};banner.appendChild(laterBtn);
  const main=document.querySelector('main');
  if(main)main.prepend(banner);else document.body.prepend(banner);
 }
-function applyPwaUpdate(){
+function reloadPwaOnce(){
  if(pwaReloading)return;
+ pwaReloading=true;
+ if(pwaUpdateFallbackTimer!==null&&typeof clearTimeout==='function')clearTimeout(pwaUpdateFallbackTimer);
+ pwaUpdateFallbackTimer=null;
+ const banner=document.getElementById('pwaUpdateBanner');
+ if(banner)banner.remove();
+ location.reload();
+}
+function applyPwaUpdate(){
+ if(pwaReloading||pwaUpdateReloadRequested)return;
  if(!confirm('Update the logbook now?\n\nThe app will reload. Unsaved edits in this view may be lost, so finish or save your current entry first. Saved records will not be deleted.'))return;
  pwaUpdateReloadRequested=true;
- if(pwaWaitingWorker)pwaWaitingWorker.postMessage({type:'SKIP_WAITING'});
- else{ pwaReloading=true;location.reload(); }
+ const banner=document.getElementById('pwaUpdateBanner');
+ if(banner){
+  const updateBtn=banner.children?Array.from(banner.children).find(child=>child.id==='pwaUpdateBtn'):document.getElementById('pwaUpdateBtn');
+  const laterBtn=banner.children?Array.from(banner.children).find(child=>child.id==='pwaUpdateLaterBtn'):document.getElementById('pwaUpdateLaterBtn');
+  if(updateBtn){updateBtn.disabled=true;updateBtn.textContent='Updating...';}
+  if(laterBtn)laterBtn.disabled=true;
+ }
+ // Use the registration's current waiting worker, not the reference captured
+ // when the banner first appeared: that worker may since have activated or
+ // become redundant, in which case messaging it does nothing and the prompt
+ // would stay on screen through every reload.
+ const worker=pwaRegistration?pwaRegistration.waiting:pwaWaitingWorker;
+ if(worker&&worker.state!=='redundant'&&worker.state!=='activated'){
+  pwaWaitingWorker=worker;
+  worker.postMessage({type:'SKIP_WAITING'});
+  // If controllerchange is missed, reload once anyway so the prompt cannot
+  // repeat forever. reloadPwaOnce guards against reload loops.
+  if(typeof setTimeout==='function')pwaUpdateFallbackTimer=setTimeout(reloadPwaOnce,4000);
+ }else{
+  // No worker is waiting: the update has already activated, so a single
+  // reload puts this view on the newest version and clears the prompt.
+  reloadPwaOnce();
+ }
 }
 function watchPwaRegistration(registration){
- if(registration.waiting&&navigator.serviceWorker.controller)showPwaUpdateNotice(registration.waiting);
+ pwaRegistration=registration;
+ if(registration.waiting&&navigator.serviceWorker.controller&&registration.waiting!==navigator.serviceWorker.controller)showPwaUpdateNotice(registration.waiting);
  registration.addEventListener('updatefound',()=>{
   const worker=registration.installing;
   if(!worker)return;
   worker.addEventListener('statechange',()=>{
    if(worker.state==='installed'&&navigator.serviceWorker.controller)showPwaUpdateNotice(registration.waiting||worker);
+   if(worker.state==='redundant'&&pwaWaitingWorker===worker){
+    pwaWaitingWorker=null;
+    const banner=document.getElementById('pwaUpdateBanner');
+    if(banner)banner.remove();
+   }
   });
  });
- const checkForUpdate=()=>{registration.update().catch(()=>{});};
+ const checkForUpdate=()=>{registration.update().then(()=>{
+  if(registration.waiting&&navigator.serviceWorker.controller&&registration.waiting!==navigator.serviceWorker.controller)showPwaUpdateNotice(registration.waiting);
+ }).catch(()=>{});};
  checkForUpdate();
  setInterval(checkForUpdate,60*60*1000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForUpdate();});
@@ -3758,8 +3801,8 @@ function registerPwaServiceWorker(){
  if(isNativeCapacitorApp()){clearNativeWebCache();return;}
  if(!('serviceWorker' in navigator))return;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-  if(!pwaUpdateReloadRequested||pwaReloading)return;
-  pwaReloading=true;location.reload();
+  if(!pwaUpdateReloadRequested)return;
+  reloadPwaOnce();
  });
  const start=()=>navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).then(watchPwaRegistration).catch(console.warn);
  if(document.readyState==='complete')start();
