@@ -1,18 +1,24 @@
 {
-  "name": "bedc-substation-logbook",
-  "version": "1.0.0",
-  "private": true,
-  "description": "BEDC Substation Logbook Android application",
-  "scripts": {
-    "build": "echo \"Web app files are copied into www during the Android build\""
-  },
   "dependencies": {
-    "@capacitor/android": "^7.0.0",
-    "@capacitor/core": "^7.0.0"
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11"
   },
+  "description": "BEDC Substation Logbook Android application",
   "devDependencies": {
-    "@capacitor/cli": "^7.0.0",
-    "@capacitor/assets": "^3.0.5",
-    "typescript": "^5.7.3"
-  }
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "7.6.11",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20 <23",
+    "npm": ">=10 <11"
+  },
+  "name": "bedc-substation-logbook",
+  "packageManager": "npm@10.9.2",
+  "private": true,
+  "scripts": {
+    "build": "echo \"Web app files are copied into www during the Android build\"",
+    "test": "node --test tests/app.test.mjs"
+  },
+  "version": "1.0.0"
 }

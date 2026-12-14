@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -1321,4 +1323,109 @@ test('Capacitor Android skips service worker and clears leftover web cache', asy
   assert.equal(unregisterCalls, 1);
   assert.deepEqual(deletedCaches, ['bedc-substation-logbook-pwa-v17']);
   assert.doesNotMatch(indexHtml, /localStorage\.clear\(\)/);
+});
+
+test('Android dependencies are exact and locked for npm ci', () => {
+  const packageJson = JSON.parse(read('package.json'));
+  const packageLock = JSON.parse(read('package-lock.json'));
+  const declared = { ...packageJson.dependencies, ...packageJson.devDependencies };
+
+  for (const [name, version] of Object.entries(declared)) {
+    assert.match(version, /^\d+\.\d+\.\d+$/, `${name} must use an exact version`);
+    assert.equal(packageLock.packages[''].dependencies?.[name] || packageLock.packages[''].devDependencies?.[name], version);
+    assert.equal(packageLock.packages[`node_modules/${name}`].version, version);
+  }
+  assert.equal(declared['@capacitor/android'], declared['@capacitor/core']);
+  assert.equal(declared['@capacitor/android'], declared['@capacitor/cli']);
+});
+
+test('Android workflow is pinned, read-only, and signing-ready', () => {
+  const workflow = read('.github/workflows/build-android.yml');
+  const uses = [...workflow.matchAll(/uses:\s*([^\s#]+)(?:\s*#\s*(v[^\s]+))?/g)];
+
+  assert.ok(uses.length >= 5);
+  for (const [, action, versionComment] of uses) {
+    assert.match(action, /@[0-9a-f]{40}$/, `${action} must be pinned to a full commit SHA`);
+    assert.ok(versionComment, `${action} must keep a version comment`);
+  }
+  assert.match(workflow, /permissions:\s*\n\s+contents: read/);
+  assert.match(workflow, /run: npm ci/);
+  assert.doesNotMatch(workflow, /run: npm install/);
+  assert.match(workflow, /node-version: 22\.14\.0/);
+  assert.match(workflow, /java-version: 21\.0\.5/);
+  assert.match(workflow, /platforms;android-35 build-tools;35\.0\.0/);
+  for (const secret of [
+    'ANDROID_KEYSTORE_BASE64',
+    'ANDROID_KEYSTORE_PASSWORD',
+    'ANDROID_KEY_ALIAS',
+    'ANDROID_KEY_PASSWORD',
+  ]) {
+    assert.match(workflow, new RegExp(`secrets\\.${secret}`));
+  }
+  assert.match(workflow, /assembleRelease bundleRelease/);
+  assert.match(workflow, /debug-apk-not-update-safe/);
+  assert.match(workflow, /RUNNER_TEMP\/bedc-release\.keystore/);
+});
+
+test('Android version source and ignore rules protect releases and secrets', () => {
+  const version = JSON.parse(read('android-version.json'));
+  const gitignore = read('.gitignore');
+
+  assert.match(version.versionName, /^\d+\.\d+\.\d+$/);
+  assert.ok(Number.isInteger(version.versionCode) && version.versionCode >= 1);
+  for (const pattern of ['node_modules/', 'www/', 'android/', '*.jks', '*.keystore', '.env']) {
+    assert.ok(gitignore.split(/\r?\n/).includes(pattern), `.gitignore must include ${pattern}`);
+  }
+  assert.equal(existsSync(join(root, 'android')), false, 'generated Android project must not be committed');
+});
+
+test('Android configure script injects version and env-based release signing', () => {
+  const temp = mkdtempSync(join(tmpdir(), 'bedc-android-config-'));
+  const gradlePath = join(temp, 'build.gradle');
+  const template = `android {
+    defaultConfig {
+        versionCode 1
+        versionName "1.0"
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+`;
+  try {
+    writeFileSync(gradlePath, template);
+    execFileSync(process.execPath, [join(root, 'scripts/configure-android.mjs'), gradlePath], {
+      env: {
+        ...process.env,
+        BUILD_TYPE: 'release',
+        ANDROID_KEYSTORE_PATH: '/tmp/example.keystore',
+        ANDROID_KEYSTORE_PASSWORD: 'not-a-real-password',
+        ANDROID_KEY_ALIAS: 'example',
+        ANDROID_KEY_PASSWORD: 'not-a-real-key-password',
+      },
+      encoding: 'utf8',
+    });
+    const configured = readFileSync(gradlePath, 'utf8');
+    const version = JSON.parse(read('android-version.json'));
+    assert.match(configured, new RegExp(`versionCode ${version.versionCode}`));
+    assert.match(configured, new RegExp(`versionName "${version.versionName.replaceAll('.', '\\.')}"`));
+    assert.match(configured, /signingConfigs \{/);
+    assert.match(configured, /System\.getenv\('ANDROID_KEYSTORE_PATH'\)/);
+    assert.match(configured, /signingConfig signingConfigs\.release/);
+    assert.doesNotMatch(configured, /not-a-real-password/);
+
+    writeFileSync(gradlePath, template);
+    assert.throws(
+      () => execFileSync(process.execPath, [join(root, 'scripts/configure-android.mjs'), gradlePath], {
+        env: { ...process.env, BUILD_TYPE: 'release', ANDROID_KEYSTORE_PATH: '', ANDROID_KEYSTORE_PASSWORD: '', ANDROID_KEY_ALIAS: '', ANDROID_KEY_PASSWORD: '' },
+        encoding: 'utf8',
+        stdio: 'pipe',
+      }),
+      /Release signing is not configured/,
+    );
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
 });
