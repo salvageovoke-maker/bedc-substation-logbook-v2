@@ -786,6 +786,7 @@ const storageBlocked=new Map();
 const storageKnownRaw=new Map();
 const storageStale=new Map();
 let storageSaveError=null;
+let restoreWriteLock=false;
 function snapshotKnownStorage(){
  for(const key of Object.keys(STORAGE_LABELS)){
   try{storageKnownRaw.set(key,localStorage.getItem(key));}
@@ -815,6 +816,7 @@ function checkStoredCurrent(key){
  return false;
 }
 function handleStorageEvent(event){
+ if(restoreWriteLock)return;
  if(!event||!event.key||!(event.key in STORAGE_LABELS))return;
  if(event.newValue===storageKnownRaw.get(event.key)){
   if(storageStale.delete(event.key))renderStorageWarning();
@@ -896,6 +898,7 @@ function readStoredJson(key){
 function rejectStoredShape(key,raw){preserveDamagedStorage(key,raw);return false;}
 function isPlainObject(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
 function writeStored(key,value){
+ if(restoreWriteLock)return false;
  if(storageBlocked.has(key)){renderStorageWarning();return false;}
  const raw=typeof value==='string'?value:JSON.stringify(value);
  let current=null;
@@ -927,6 +930,7 @@ function writeStored(key,value){
  }
 }
 function removeStored(key){
+ if(restoreWriteLock)return false;
  if(storageBlocked.has(key)){renderStorageWarning();return false;}
  if(!checkStoredCurrent(key))return false;
  try{
@@ -1815,6 +1819,132 @@ function validateBackup(b){
  for(const arr of [cd.previous,cd.present])if(arr.some(v=>!validReading(v)))throw new Error('The Consumption sheet contains an invalid energy reading.');
  return true;
 }
+
+function restoreDatasetPlan(parsed){
+ const r=parsed.records;
+ const present=id=>Object.prototype.hasOwnProperty.call(r,id)&&r[id]!==undefined;
+ const filledConsumption=present('consumption')?r.consumption.durations.flat().filter(v=>String(v).trim()!=='').length+r.consumption.previous.filter(v=>String(v).trim()!=='').length+r.consumption.present.filter(v=>String(v).trim()!=='').length:0;
+ const loadReadings=present('load')?Object.values(r.load).reduce((n,row)=>n+Object.keys(row).filter(k=>k!=='_estimated').length,0):0;
+ const entry=(id,label,key,value,countText,missingText)=>({
+  id,label,key,present:present(id),countText,
+  raw:present(id)?JSON.stringify(value):(missingText&&missingText.raw!==undefined?missingText.raw:null),
+  action:present(id)?'REPLACE current records':'CLEAR current records'+(missingText&&missingText.text?' ('+missingText.text+')':'')
+ });
+ return [
+  entry('operations','Feeder operations',KEY,r.operations,present('operations')?r.operations.events.length+' event(s)':'missing'),
+  entry('load','Hourly load readings',LOAD_KEY,r.load,present('load')?Object.keys(r.load).length+' hour row(s), '+loadReadings+' reading(s)':'missing'),
+  entry('consumption','Monthly consumption',CONSUMPTION_KEY,r.consumption,present('consumption')?r.consumption.durations.length+' duration row(s), '+filledConsumption+' filled value(s)':'missing'),
+  entry('archive','Historical report archive',ARCHIVE_KEY,r.archive,present('archive')?r.archive.length+' archived report(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; archive will be emptied'}),
+  entry('outages','Outage and fault register',FAULT_KEY,r.outages,present('outages')?r.outages.length+' record(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; register will be emptied'}),
+  entry('equipment','Equipment inspections',EQUIPMENT_KEY,r.equipment,present('equipment')?r.equipment.length+' record(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; inspections will be emptied'}),
+  entry('alertSettings','Alert settings',ALERT_SETTINGS_KEY,r.alertSettings,present('alertSettings')?'low allowance '+r.alertSettings.lowAllowanceMinutes+' min, imbalance '+r.alertSettings.phaseImbalancePercent+'%':'missing',{raw:JSON.stringify({lowAllowanceMinutes:60,phaseImbalancePercent:20}),text:'missing from backup; default settings will be used'}),
+  entry('substationName','Substation name',SUBSTATION_SETTINGS_KEY,present('substationName')?{name:r.substationName}:undefined,present('substationName')?r.substationName:'missing',{text:'missing from backup; default name will be used'}),
+  entry('feederNames','Feeder names',FEEDER_NAMES_KEY,r.feederNames,present('feederNames')?Object.keys(r.feederNames).length+' name(s)':'missing',{text:'missing from backup; default names will be used'}),
+  entry('feederAllowances','Feeder allowances',FEEDER_ALLOWANCES_KEY,r.feederAllowances,present('feederAllowances')?Object.keys(r.feederAllowances).length+' allowance(s)':'missing',{text:'missing from backup; default allowances will be used'}),
+  entry('topology','Feeder configuration',TOPOLOGY_KEY,r.topology,present('topology')?r.topology.incomerCount+' incomer(s)':'missing',{text:'missing from backup; default configuration will be used'})
+ ];
+}
+function restoreByteLength(raw){
+ if(raw===null||raw===undefined)return 0;
+ try{return unescape(encodeURIComponent(raw)).length;}catch(e){return raw.length*2;}
+}
+function restoreStoragePreflight(plan,snapshot,estimate){
+ let newBytes=0,additionalBytes=0;
+ for(const item of plan){
+  const next=restoreByteLength(item.raw);
+  const current=restoreByteLength(snapshot?snapshot.get(item.key):null);
+  newBytes+=next;
+  additionalBytes+=Math.max(0,next-current);
+ }
+ const usage=estimate&&Number.isFinite(estimate.usage)?estimate.usage:null;
+ const quota=estimate&&Number.isFinite(estimate.quota)?estimate.quota:null;
+ const available=usage!==null&&quota!==null?Math.max(0,quota-usage):null;
+ // Keep a small margin for browser bookkeeping and recovery copies.
+ const requiredBytes=additionalBytes+(additionalBytes?65536:0);
+ return {newBytes,additionalBytes,requiredBytes,usage,quota,available,
+  status:available===null?'unknown':(available>=requiredBytes?'ok':'insufficient')};
+}
+async function restoreStorageEstimate(){
+ try{
+  if(typeof navigator!=='undefined'&&navigator.storage&&typeof navigator.storage.estimate==='function')return await navigator.storage.estimate();
+ }catch(e){}
+ return null;
+}
+function restorePreviewText(parsed,plan,preflight){
+ const lines=['Backup date: '+(parsed.createdAt?new Date(parsed.createdAt).toLocaleString():'not recorded'),'','Restore preview. Every section below will be changed:'];
+ for(const item of plan){
+  lines.push('- '+item.label+': '+(item.present?'present in backup, '+item.countText:'MISSING from backup')+' — '+item.action+'.');
+ }
+ const missing=plan.filter(x=>!x.present);
+ lines.push('');
+ if(missing.length)lines.push('WARNING: This older backup is missing '+missing.length+' section(s): '+missing.map(x=>x.label).join(', ')+'. Those current records/settings will be cleared or returned to defaults if you continue.');
+ lines.push('Storage check: restored data is about '+Math.ceil(preflight.newBytes/1024)+' KB and needs about '+Math.ceil(preflight.requiredBytes/1024)+' KB of additional space.');
+ if(preflight.status==='ok')lines.push('Estimated available storage: about '+Math.floor(preflight.available/1024)+' KB.');
+ else if(preflight.status==='unknown')lines.push('Available storage could not be estimated on this device, so the restore may still fail if storage is full.');
+ else lines.push('Estimated available storage is only about '+Math.floor(preflight.available/1024)+' KB, which is not enough. Free up storage before restoring.');
+ lines.push('','Restoring will REPLACE the current logbook records with the selected backup. Continue?');
+ return lines.join('\n');
+}
+function performRestore(parsed,options){
+ options=options||{};
+ const plan=restoreDatasetPlan(parsed);
+ const snapshot=new Map();
+ try{
+  for(const item of plan)snapshot.set(item.key,localStorage.getItem(item.key));
+ }catch(e){
+  return {status:'failed-before-write',plan,snapshot,affected:[],message:'Restore did not start because current records could not be read for a rollback snapshot. No restore writes were attempted. Details: '+e.message};
+ }
+ // If another view changed records after the preview, stop before writing so
+ // the user can reload and review the newer records first.
+ const expected=options.expectedSnapshot;
+ const changedBefore=expected?plan.filter(item=>{
+  try{return localStorage.getItem(item.key)!==expected.get(item.key);}catch(e){return true;}
+ }):[];
+ if(changedBefore.length){
+  return {status:'failed-before-write',plan,snapshot,affected:changedBefore.map(x=>x.label),message:'Restore did not start because records changed in another tab or view: '+changedBefore.map(x=>x.label).join(', ')+'. Reload the latest records and try again. No restore writes were attempted.'};
+ }
+ restoreWriteLock=true;
+ backupRestoreReloadPending=true;
+ const attempted=[];
+ try{
+  if(typeof options.onLocked==='function')options.onLocked();
+  for(const item of plan){
+   attempted.push(item);
+   if(item.raw===null)localStorage.removeItem(item.key);
+   else localStorage.setItem(item.key,item.raw);
+   if(localStorage.getItem(item.key)!==item.raw)throw new Error(item.label+' did not pass the save verification check.');
+  }
+ }catch(writeError){
+  const rollbackFailures=[];
+  for(const item of [...attempted].reverse()){
+   try{
+    const old=snapshot.get(item.key);
+    if(old===null)localStorage.removeItem(item.key);
+    else localStorage.setItem(item.key,old);
+    if(localStorage.getItem(item.key)!==old)throw new Error('rollback verification failed');
+   }catch(e){rollbackFailures.push(item.label);}
+  }
+  const mixed=[];
+  for(const item of plan){
+   let current;
+   try{current=localStorage.getItem(item.key);}catch(e){current=undefined;}
+   if(current===snapshot.get(item.key))storageKnownRaw.set(item.key,current);
+   else mixed.push(item.label);
+  }
+  if(!mixed.length&&!rollbackFailures.length){
+   restoreWriteLock=false;
+   backupRestoreReloadPending=false;
+   return {status:'failed-rolled-back',plan,snapshot,affected:[],message:'Restore failed, and the previous records were restored and verified. Details: '+writeError.message};
+  }
+  const affected=[...new Set([...mixed,...rollbackFailures])];
+  storageSaveError='Restore was only partly completed. Mixed old and restored records remain in: '+affected.join(', ')+'. Saving is paused in this view. Reload the page, then restore your safety backup.';
+  renderStorageWarning();
+  return {status:'partial',plan,snapshot,affected,locked:true,message:'Restore was only partly completed. Mixed old and restored records remain in: '+affected.join(', ')+'. Saving is paused in this view. Reload the page, then restore your safety backup. Details: '+writeError.message};
+ }
+ for(const item of plan)storageKnownRaw.set(item.key,item.raw);
+ clearStorageBlocks();
+ return {status:'restored',plan,snapshot,affected:[],locked:true,message:'Restore completed successfully. The selected backup has replaced the current records. Reloading the logbook…'};
+}
 $('exportBackupBtn').onclick=()=>{try{downloadBackup();$('backupStatus').textContent='Full backup downloaded successfully.';}catch(e){$('backupStatus').textContent='Backup failed: '+e.message;}};
 $('restoreBackupFile').addEventListener('change',async event=>{
  const file=event.target.files&&event.target.files[0];
@@ -1824,26 +1954,24 @@ $('restoreBackupFile').addEventListener('change',async event=>{
   if(file.size>10*1024*1024)throw new Error('The selected file is larger than the 10 MB limit.');
   const parsed=JSON.parse(await file.text());
   validateBackup(parsed);
-  const op=parsed.records.operations,ld=parsed.records.load,cd=parsed.records.consumption;
-  const archive=Array.isArray(parsed.records.archive)?parsed.records.archive:[];
-  const outages=Array.isArray(parsed.records.outages)?parsed.records.outages:[];
-  const equipment=Array.isArray(parsed.records.equipment)?parsed.records.equipment:[];
-  const restoredAlertSettings=parsed.records.alertSettings||{lowAllowanceMinutes:60,phaseImbalancePercent:20};
-  const summary=`Backup date: ${new Date(parsed.createdAt).toLocaleString()}
-Operations events: ${op.events.length}
-Hourly load rows: ${Object.keys(ld).length}
-Consumption duration rows: ${cd.durations.length}
-Archived reports: ${archive.length}
-
-Restoring will REPLACE the current logbook records with the selected backup. Continue?`;
-  if(!confirm(summary)){
+  if(storageStale.size){
    event.target.value='';
-   $('backupStatus').textContent='Restore cancelled. Your current records were not changed.';
+   $('backupStatus').textContent='Restore stopped. Records changed in another tab or view: '+[...storageStale.values()].map(x=>x.label).join(', ')+'. Reload the latest records using the warning at the top of the page, then choose the backup again. No restore writes were attempted.';
    return;
   }
-
-  // The user decides whether to download a safety copy. Cancel here means
-  // skip the safety download and continue with the restore.
+  const plan=restoreDatasetPlan(parsed);
+  const snapshot=new Map(plan.map(item=>[item.key,localStorage.getItem(item.key)]));
+  const preflight=restoreStoragePreflight(plan,snapshot,await restoreStorageEstimate());
+  if(preflight.status==='insufficient'){
+   event.target.value='';
+   $('backupStatus').textContent='Restore stopped before writing. Estimated available storage is about '+Math.floor(preflight.available/1024)+' KB, but about '+Math.ceil(preflight.requiredBytes/1024)+' KB of additional space is needed. Free up storage and try again. No restore writes were attempted.';
+   return;
+  }
+  if(!confirm(restorePreviewText(parsed,plan,preflight))){
+   event.target.value='';
+   $('backupStatus').textContent='Restore cancelled before writing. No restore writes were attempted.';
+   return;
+  }
   const makeSafetyBackup=confirm('Would you like to download a safety backup of your CURRENT records before restoring?\\n\\nOK = Download safety backup\\nCancel = Continue without downloading a safety backup');
   if(makeSafetyBackup){
    try{
@@ -1852,80 +1980,19 @@ Restoring will REPLACE the current logbook records with the selected backup. Con
    }catch(downloadError){
     if(!confirm('The safety backup could not be downloaded. Do you want to continue restoring without it?')){
      event.target.value='';
-     $('backupStatus').textContent='Restore cancelled. Your current records were not changed.';
+     $('backupStatus').textContent='Restore cancelled before writing. No restore writes were attempted.';
      return;
     }
    }
   }else{
    $('backupStatus').textContent='Continuing without a safety backup…';
   }
-
-  const old={
-   operations:localStorage.getItem(KEY),
-   load:localStorage.getItem(LOAD_KEY),
-   consumption:localStorage.getItem(CONSUMPTION_KEY),
-   archive:localStorage.getItem(ARCHIVE_KEY),
-   outages:localStorage.getItem(FAULT_KEY),
-   equipment:localStorage.getItem(EQUIPMENT_KEY),
-   alertSettings:localStorage.getItem(ALERT_SETTINGS_KEY),
-   substationName:localStorage.getItem(SUBSTATION_SETTINGS_KEY),
-   feederNames:localStorage.getItem(FEEDER_NAMES_KEY),
-   feederAllowances:localStorage.getItem(FEEDER_ALLOWANCES_KEY),
-   topology:localStorage.getItem(TOPOLOGY_KEY)
-  };
-  try{
-   // Suspend periodic autosave while restored data is committed and the page reloads.
-   backupRestoreReloadPending=true;
-   // Write all restored datasets, including the archive, before reloading.
-   localStorage.setItem(KEY,JSON.stringify(op));
-   localStorage.setItem(LOAD_KEY,JSON.stringify(ld));
-   localStorage.setItem(CONSUMPTION_KEY,JSON.stringify(cd));
-   localStorage.setItem(ARCHIVE_KEY,JSON.stringify(archive));
-   localStorage.setItem(FAULT_KEY,JSON.stringify(outages));
-   localStorage.setItem(EQUIPMENT_KEY,JSON.stringify(equipment));
-   localStorage.setItem(ALERT_SETTINGS_KEY,JSON.stringify(restoredAlertSettings));
-   if(parsed.records.substationName!==undefined)localStorage.setItem(SUBSTATION_SETTINGS_KEY,JSON.stringify({name:parsed.records.substationName}));else localStorage.removeItem(SUBSTATION_SETTINGS_KEY);
-   if(parsed.records.feederNames!==undefined)localStorage.setItem(FEEDER_NAMES_KEY,JSON.stringify(parsed.records.feederNames));else localStorage.removeItem(FEEDER_NAMES_KEY);
-   if(parsed.records.feederAllowances!==undefined)localStorage.setItem(FEEDER_ALLOWANCES_KEY,JSON.stringify(parsed.records.feederAllowances));else localStorage.removeItem(FEEDER_ALLOWANCES_KEY);
-   if(parsed.records.topology!==undefined)localStorage.setItem(TOPOLOGY_KEY,JSON.stringify(parsed.records.topology));else localStorage.removeItem(TOPOLOGY_KEY);
-   // Verify that the browser actually persisted the selected backup values.
-   const savedOps=JSON.parse(localStorage.getItem(KEY)||'null');
-   const savedLoad=JSON.parse(localStorage.getItem(LOAD_KEY)||'null');
-   const savedConsumption=JSON.parse(localStorage.getItem(CONSUMPTION_KEY)||'null');
-   const savedArchive=JSON.parse(localStorage.getItem(ARCHIVE_KEY)||'null');
-   const savedOutages=JSON.parse(localStorage.getItem(FAULT_KEY)||'null');
-   const savedEquipment=JSON.parse(localStorage.getItem(EQUIPMENT_KEY)||'null');
-   const savedAlertSettings=JSON.parse(localStorage.getItem(ALERT_SETTINGS_KEY)||'null');
-   const savedSubstationName=JSON.parse(localStorage.getItem(SUBSTATION_SETTINGS_KEY)||'null');
-   const savedFeederNames=JSON.parse(localStorage.getItem(FEEDER_NAMES_KEY)||'null');
-   const savedFeederAllowances=JSON.parse(localStorage.getItem(FEEDER_ALLOWANCES_KEY)||'null');
-   const savedTopology=JSON.parse(localStorage.getItem(TOPOLOGY_KEY)||'null');
-   if(!savedOps||savedOps.events.length!==op.events.length||
-      JSON.stringify(savedOps)!==JSON.stringify(op)||
-      JSON.stringify(savedLoad)!==JSON.stringify(ld)||
-      JSON.stringify(savedConsumption)!==JSON.stringify(cd)||
-      JSON.stringify(savedArchive)!==JSON.stringify(archive)||
-      JSON.stringify(savedOutages)!==JSON.stringify(outages)||
-      JSON.stringify(savedEquipment)!==JSON.stringify(equipment)||
-      JSON.stringify(savedAlertSettings)!==JSON.stringify(restoredAlertSettings)||
-      (parsed.records.substationName!==undefined&&savedSubstationName?.name!==parsed.records.substationName)||
-      (parsed.records.feederNames!==undefined&&JSON.stringify(savedFeederNames)!==JSON.stringify(parsed.records.feederNames))||
-      (parsed.records.feederAllowances!==undefined&&JSON.stringify(savedFeederAllowances)!==JSON.stringify(parsed.records.feederAllowances))||
-      (parsed.records.topology!==undefined&&JSON.stringify(savedTopology)!==JSON.stringify(parsed.records.topology))){
-    throw new Error('The restored data did not pass the save verification check.');
-   }
-  }catch(writeError){
-   backupRestoreReloadPending=false;
-   for(const [key,value] of [[KEY,old.operations],[LOAD_KEY,old.load],[CONSUMPTION_KEY,old.consumption],[ARCHIVE_KEY,old.archive],[FAULT_KEY,old.outages],[EQUIPMENT_KEY,old.equipment],[ALERT_SETTINGS_KEY,old.alertSettings],[SUBSTATION_SETTINGS_KEY,old.substationName],[FEEDER_NAMES_KEY,old.feederNames],[FEEDER_ALLOWANCES_KEY,old.feederAllowances],[TOPOLOGY_KEY,old.topology]]){
-    if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);
-   }
-   throw new Error('The browser could not save the restored data. Existing records were rolled back. '+writeError.message);
-  }
-  clearStorageBlocks();
-  $('backupStatus').textContent='Restore completed successfully. The selected backup has replaced the current records. Reloading the logbook…';
-  setTimeout(()=>location.reload(),900);
+  const result=performRestore(parsed,{expectedSnapshot:snapshot});
+  $('backupStatus').textContent=result.message;
+  if(result.status==='restored')setTimeout(()=>location.reload(),900);
+  else event.target.value='';
  }catch(error){
-  $('backupStatus').textContent='Restore failed: '+error.message+' Your existing records have not been changed.';
+  $('backupStatus').textContent='Restore failed before writing: '+error.message+' No restore writes were attempted.';
   event.target.value='';
  }
 });

@@ -16,7 +16,8 @@ const sampleBackup = JSON.parse(sampleBackupText);
 // This avoids changing app structure while locking down current behaviour.
 function extractFunction(source, name) {
   const marker = `function ${name}(`;
-  const start = source.indexOf(marker);
+  let start = source.indexOf(marker);
+  if (start >= 6 && source.slice(start - 6, start) === 'async ') start -= 6;
   assert.notEqual(start, -1, `missing function ${name}`);
 
   let depth = 0;
@@ -431,7 +432,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v15/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v16/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -441,7 +442,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
   const localStorage = {
     getItem: (key) => (store.has(key) ? store.get(key) : null),
     setItem: (key, value) => {
-      if (failSetFor && failSetFor(key)) throw new Error('QuotaExceededError');
+      if (failSetFor && failSetFor(key, value)) throw new Error('QuotaExceededError');
       store.set(key, String(value));
     },
     removeItem: (key) => store.delete(key),
@@ -472,6 +473,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
   const sandbox = {
     console, localStorage, document,
     confirm: () => confirmResult,
+    navigator: {},
     location: { reload() { reloadCount += 1; } },
     window: { addEventListener: (type, fn) => { listeners[type] = fn; } },
   };
@@ -481,12 +483,23 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive',
-    'blankConsumption', 'loadConsumption', 'durationSeconds', 'durationText', 'monthlyReportEnergy', 'monthlyReportValues', 'buildBackup',
+    'blankConsumption', 'loadConsumption', 'durationSeconds', 'durationText', 'monthlyReportEnergy', 'monthlyReportValues', 'buildBackup', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
     "const ARCHIVE_KEY='bedc_substation_report_archive_v1';",
     "const CONSUMPTION_KEY='bedc_injection_consumption_records_v1';",
+    "const LOAD_KEY='bedc_injection_load_records_v1';",
+    "const FAULT_KEY='bedc_substation_outage_fault_register_v1';",
+    "const EQUIPMENT_KEY='bedc_substation_equipment_inspections_v1';",
+    "const ALERT_SETTINGS_KEY='bedc_substation_alert_settings_v1';",
+    "const SUBSTATION_SETTINGS_KEY='bedc_substation_identity_v1';",
+    "const FEEDER_NAMES_KEY='bedc_substation_feeder_names_v1';",
+    "const FEEDER_ALLOWANCES_KEY='bedc_substation_feeder_allowances_v1';",
+    "const TOPOLOGY_KEY='bedc_substation_feeder_topology_v1';",
+    "const LOAD_FIELD_POOL=['incomer','incomer2','orhoR','orhoY','orhoB','orhoEnergy','fedR','fedY','fedB','fedEnergy','out2aR','out2aY','out2aB','out2aEnergy','out2bR','out2bY','out2bB','out2bEnergy'];",
+    'let restoreWriteLock=false;',
+    'let backupRestoreReloadPending=false;',
     'const BACKUP_VERSION=1;',
     'let consumptionData;',
     'let data={start:1,events:[]}; let storageAvailable=true; const KEY=\'bedc_injection_logbook_v1\'; const loadData={}; const faultRecords=[]; const equipmentRecords=[];',
@@ -499,13 +512,13 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     ...names.map((name) => extractFunction(indexHtml, name)),
     'snapshotKnownStorage();',
     "if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',handleStorageEvent);",
-    'globalThis.__storageState=()=>({blocked:[...storageBlocked.keys()],stale:[...storageStale.keys()],saveError:storageSaveError});',
+    'globalThis.__storageState=()=>({blocked:[...storageBlocked.keys()],stale:[...storageStale.keys()],saveError:storageSaveError,restoreLocked:restoreWriteLock,reloadPending:backupRestoreReloadPending});',
     'globalThis.__setConsumption=(value)=>{consumptionData=value;};',
   ].join('\n');
   vm.runInContext(code, sandbox, { filename: 'extracted-storage-functions.js' });
   return {
     sandbox, store, main, listeners, reloads: () => reloadCount,
-    state: () => { const st = sandbox.__storageState(); return { blocked: [...st.blocked], stale: [...st.stale], saveError: st.saveError }; },
+    state: () => { const st = sandbox.__storageState(); return { blocked: [...st.blocked], stale: [...st.stale], saveError: st.saveError, restoreLocked: st.restoreLocked, reloadPending: st.reloadPending }; },
   };
 }
 
@@ -784,4 +797,188 @@ test('guarded removal cannot delete externally changed records', () => {
   assert.equal(sandbox.removeStored(OPS_KEY), false);
   assert.equal(store.get(OPS_KEY), '{"start":2,"events":[]}');
   assert.deepEqual(state().stale, [OPS_KEY]);
+});
+
+
+// Restore clarity and safety: complete preview, storage preflight, locked
+// writes, verified rollback, and accurate partial-failure reporting.
+const RESTORE_KEYS = {
+  operations: OPS_KEY,
+  load: 'bedc_injection_load_records_v1',
+  consumption: CONSUMPTION_KEY,
+  archive: 'bedc_substation_report_archive_v1',
+  outages: 'bedc_substation_outage_fault_register_v1',
+  equipment: 'bedc_substation_equipment_inspections_v1',
+  alertSettings: 'bedc_substation_alert_settings_v1',
+  substationName: 'bedc_substation_identity_v1',
+  feederNames: 'bedc_substation_feeder_names_v1',
+  feederAllowances: 'bedc_substation_feeder_allowances_v1',
+  topology: 'bedc_substation_feeder_topology_v1',
+};
+const oldRestoreStore = () => Object.fromEntries(
+  Object.entries(RESTORE_KEYS).map(([id, key]) => [key, JSON.stringify({ old: id })]),
+);
+const olderBackup = () => {
+  const backup = structuredClone(sampleBackup);
+  for (const id of ['archive', 'outages', 'equipment', 'alertSettings', 'substationName', 'feederNames', 'feederAllowances', 'topology']) {
+    delete backup.records[id];
+  }
+  return backup;
+};
+
+test('restore preview lists every section, counts, and missing sections to clear', () => {
+  const { sandbox, store } = loadStorageFunctions(oldRestoreStore());
+  const backup = olderBackup();
+  assert.equal(sandbox.validateBackup(structuredClone(backup)), true,
+    'older missing-section backup remains valid after explicit confirmation');
+  const plan = sandbox.restoreDatasetPlan(backup);
+  assert.equal(plan.length, 11);
+  assert.deepEqual([...plan.map((x) => x.id)], [
+    'operations', 'load', 'consumption', 'archive', 'outages', 'equipment',
+    'alertSettings', 'substationName', 'feederNames', 'feederAllowances', 'topology',
+  ]);
+  const snapshot = new Map(plan.map((item) => [item.key, store.get(item.key) ?? null]));
+  const preflight = sandbox.restoreStoragePreflight(plan, snapshot, null);
+  const preview = sandbox.restorePreviewText(backup, plan, preflight);
+  for (const label of [
+    'Feeder operations', 'Hourly load readings', 'Monthly consumption',
+    'Historical report archive', 'Outage and fault register', 'Equipment inspections',
+    'Alert settings', 'Substation name', 'Feeder names', 'Feeder allowances',
+    'Feeder configuration',
+  ]) assert.match(preview, new RegExp(label));
+  assert.match(preview, /Feeder operations: present in backup, 3 event\(s\) — REPLACE/);
+  assert.match(preview, /Hourly load readings: present in backup, 3 hour row\(s\), 27 reading\(s\)/);
+  assert.match(preview, /Historical report archive: MISSING from backup — CLEAR.*archive will be emptied/);
+  assert.match(preview, /Alert settings: MISSING from backup — CLEAR.*default settings/);
+  assert.match(preview, /WARNING: This older backup is missing 8 section\(s\)/);
+  assert.match(preview, /Available storage could not be estimated/);
+  assert.match(indexHtml, /confirm\(restorePreviewText\(parsed,plan,preflight\)\)/);
+  assert.match(indexHtml, /downloadBackup\('_SAFETY_BEFORE_RESTORE'\)/,
+    'safety backup offer is preserved');
+});
+
+test('restore storage preflight blocks clearly insufficient storage and handles unknown estimates', () => {
+  const { sandbox, store } = loadStorageFunctions(oldRestoreStore());
+  const plan = sandbox.restoreDatasetPlan(structuredClone(sampleBackup));
+  const snapshot = new Map(plan.map((item) => [item.key, store.get(item.key) ?? null]));
+  const unknown = sandbox.restoreStoragePreflight(plan, snapshot, null);
+  assert.equal(unknown.status, 'unknown');
+  assert.equal(unknown.available, null);
+  assert.ok(unknown.newBytes > 0);
+  assert.ok(unknown.requiredBytes >= unknown.additionalBytes);
+  const insufficient = sandbox.restoreStoragePreflight(plan, snapshot, { usage: 999, quota: 1000 });
+  assert.equal(insufficient.status, 'insufficient');
+  assert.equal(insufficient.available, 1);
+  const enough = sandbox.restoreStoragePreflight(plan, snapshot, { usage: 0, quota: 100 * 1024 * 1024 });
+  assert.equal(enough.status, 'ok');
+  assert.match(indexHtml, /navigator\.storage\.estimate/);
+  assert.match(indexHtml, /Restore stopped before writing\. Estimated available storage/);
+});
+
+test('successful restore writes and verifies every dataset and clears damaged blocks', () => {
+  const initial = oldRestoreStore();
+  initial[OPS_KEY] = '{broken operations';
+  initial[`${OPS_KEY}__recovery`] = '{broken operations';
+  const { sandbox, store, state } = loadStorageFunctions(initial);
+  sandbox.readStoredJson(OPS_KEY);
+  assert.deepEqual(state().blocked, [OPS_KEY]);
+  const result = sandbox.performRestore(structuredClone(sampleBackup));
+  assert.equal(result.status, 'restored');
+  assert.match(result.message, /Restore completed successfully/);
+  for (const item of result.plan) assert.equal(store.get(item.key), item.raw, item.label);
+  assert.deepEqual(state().blocked, []);
+  assert.deepEqual(state().stale, []);
+  assert.equal(state().restoreLocked, true, 'saving stays locked until reload');
+  assert.equal(store.get(`${OPS_KEY}__recovery`), '{broken operations',
+    'damaged-data recovery copy is preserved');
+});
+
+test('older backup restore clears missing sections only through the explicit plan', () => {
+  const { sandbox, store } = loadStorageFunctions(oldRestoreStore());
+  const result = sandbox.performRestore(olderBackup());
+  assert.equal(result.status, 'restored');
+  assert.equal(store.get(RESTORE_KEYS.archive), '[]');
+  assert.equal(store.get(RESTORE_KEYS.outages), '[]');
+  assert.equal(store.get(RESTORE_KEYS.equipment), '[]');
+  assert.deepEqual(JSON.parse(store.get(RESTORE_KEYS.alertSettings)),
+    { lowAllowanceMinutes: 60, phaseImbalancePercent: 20 });
+  for (const id of ['substationName', 'feederNames', 'feederAllowances', 'topology']) {
+    assert.equal(store.has(RESTORE_KEYS[id]), false, `${id} cleared to default`);
+  }
+});
+
+test('restore write failure rolls back previous records and verifies them', () => {
+  const initial = oldRestoreStore();
+  let failedOnce = false;
+  const { sandbox, store, state } = loadStorageFunctions(initial, {
+    failSetFor: (key, value) => {
+      if (!failedOnce && key === RESTORE_KEYS.archive && value.includes('example-archive-1')) {
+        failedOnce = true;
+        return true;
+      }
+      return false;
+    },
+  });
+  const result = sandbox.performRestore(structuredClone(sampleBackup));
+  assert.equal(result.status, 'failed-rolled-back');
+  assert.match(result.message, /previous records were restored and verified/);
+  assert.doesNotMatch(result.message, /partly completed/);
+  for (const [key, value] of Object.entries(initial)) assert.equal(store.get(key), value, key);
+  assert.equal(state().restoreLocked, false, 'lock released after verified rollback');
+  assert.equal(state().reloadPending, false);
+});
+
+test('rollback failure reports partial restore with affected sections and stays locked', () => {
+  const initial = oldRestoreStore();
+  const { sandbox, store, state } = loadStorageFunctions(initial, {
+    failSetFor: (key, value) => (
+      (key === RESTORE_KEYS.archive && value.includes('example-archive-1')) ||
+      (key === OPS_KEY && value === initial[OPS_KEY])
+    ),
+  });
+  const result = sandbox.performRestore(structuredClone(sampleBackup));
+  assert.equal(result.status, 'partial');
+  assert.deepEqual([...result.affected], ['Feeder operations']);
+  assert.match(result.message, /only partly completed/);
+  assert.match(result.message, /Mixed old and restored records remain in: Feeder operations/);
+  assert.doesNotMatch(result.message, /have not been changed/);
+  assert.match(store.get(OPS_KEY), /example-event-1/, 'operations remain restored');
+  assert.equal(store.get(RESTORE_KEYS.archive), initial[RESTORE_KEYS.archive]);
+  assert.equal(state().restoreLocked, true, 'saving paused after partial restore');
+  assert.match(state().saveError, /only partly completed/);
+  assert.equal(sandbox.save(), false, 'autosave cannot overwrite mixed records');
+});
+
+test('autosave and other saves are locked during restore', () => {
+  const initial = oldRestoreStore();
+  const { sandbox, store } = loadStorageFunctions(initial);
+  sandbox.readStoredJson(OPS_KEY);
+  let autosaveResult;
+  let removeResult;
+  const result = sandbox.performRestore(structuredClone(sampleBackup), {
+    onLocked: () => {
+      autosaveResult = sandbox.save();
+      removeResult = sandbox.removeStored(RESTORE_KEYS.archive);
+      assert.equal(store.get(OPS_KEY), initial[OPS_KEY],
+        'locked autosave did not write before restore commit');
+    },
+  });
+  assert.equal(autosaveResult, false);
+  assert.equal(removeResult, false);
+  assert.equal(result.status, 'restored');
+  assert.match(indexHtml, /if\(backupRestoreReloadPending\)return;try\{normalizeTimeline\(\);save\(\);/);
+});
+
+test('restore stops before writing if another view changed records after preview', () => {
+  const initial = oldRestoreStore();
+  const { sandbox, store } = loadStorageFunctions(initial);
+  const plan = sandbox.restoreDatasetPlan(structuredClone(sampleBackup));
+  const expectedSnapshot = new Map(plan.map((item) => [item.key, store.get(item.key) ?? null]));
+  store.set(OPS_KEY, '{"newer":"other view"}');
+  const result = sandbox.performRestore(structuredClone(sampleBackup), { expectedSnapshot });
+  assert.equal(result.status, 'failed-before-write');
+  assert.deepEqual([...result.affected], ['Feeder operations']);
+  assert.match(result.message, /No restore writes were attempted/);
+  assert.equal(store.get(OPS_KEY), '{"newer":"other view"}');
+  assert.equal(store.get(RESTORE_KEYS.archive), initial[RESTORE_KEYS.archive]);
 });
