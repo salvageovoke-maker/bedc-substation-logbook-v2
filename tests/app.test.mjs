@@ -435,7 +435,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v17/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v18/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1043,5 +1043,282 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v17/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v18/);
+});
+
+
+// PWA update harness: run service-worker.js against synthetic Cache Storage
+// and fetch responses. No real records or network are involved.
+function loadServiceWorker({ fetchImpl, initialCaches = {} } = {}) {
+  const listeners = {};
+  const cacheStore = new Map();
+  const makeResponse = (body) => ({
+    body,
+    ok: true,
+    type: 'basic',
+    clone() { return makeResponse(body); },
+  });
+  const keyOf = (request) => typeof request === 'string' ? request : request.url;
+  const openCache = async (name) => {
+    if (!cacheStore.has(name)) cacheStore.set(name, new Map());
+    const entries = cacheStore.get(name);
+    return {
+      async addAll(requests) {
+        for (const request of requests) entries.set(keyOf(request), makeResponse(`shell:${keyOf(request)}`));
+      },
+      async put(request, response) { entries.set(keyOf(request), response); },
+      async match(request) { return entries.get(keyOf(request)); },
+    };
+  };
+  for (const [name, entries] of Object.entries(initialCaches)) {
+    cacheStore.set(name, new Map(Object.entries(entries).map(([key, body]) => [key, makeResponse(body)])));
+  }
+  const caches = {
+    open: openCache,
+    async keys() { return [...cacheStore.keys()]; },
+    async delete(name) { return cacheStore.delete(name); },
+    async match(request, options = {}) {
+      let key = keyOf(request);
+      for (const entries of cacheStore.values()) {
+        if (entries.has(key)) return entries.get(key);
+        if (options.ignoreSearch) {
+          const bare = key.split('?')[0];
+          for (const [candidate, response] of entries) {
+            if (candidate.split('?')[0] === bare) return response;
+          }
+        }
+      }
+      return undefined;
+    },
+  };
+  class FakeRequest {
+    constructor(url, options = {}) {
+      this.url = typeof url === 'string' ? url : url.url;
+      this.method = options.method || 'GET';
+      this.mode = options.mode || 'cors';
+      this.cache = options.cache;
+    }
+  }
+  const self = {
+    location: { origin: 'https://example.test', href: 'https://example.test/app/service-worker.js' },
+    registration: { scope: 'https://example.test/app/' },
+    clients: { async claim() { self.claimed = true; } },
+    skipWaitingCalls: 0,
+    async skipWaiting() { self.skipWaitingCalls += 1; },
+    addEventListener(type, handler) { listeners[type] = handler; },
+  };
+  const sandbox = { self, caches, fetch: fetchImpl, Request: FakeRequest, URL, console };
+  vm.createContext(sandbox);
+  vm.runInContext(read('service-worker.js'), sandbox, { filename: 'service-worker.js' });
+
+  async function dispatchFetch(request) {
+    let responsePromise = null;
+    const waits = [];
+    listeners.fetch({
+      request,
+      respondWith(promise) { responsePromise = Promise.resolve(promise); },
+      waitUntil(promise) { waits.push(Promise.resolve(promise)); },
+    });
+    const response = responsePromise ? await responsePromise : null;
+    await Promise.all(waits);
+    return response;
+  }
+  async function dispatchLifecycle(type, event = {}) {
+    const waits = [];
+    listeners[type]({ ...event, waitUntil(promise) { waits.push(Promise.resolve(promise)); } });
+    await Promise.all(waits);
+  }
+  return { listeners, cacheStore, makeResponse, self, dispatchFetch, dispatchLifecycle };
+}
+
+test('service worker serves newest page online and cached page offline', async () => {
+  const indexUrl = 'https://example.test/app/index.html';
+  const online = loadServiceWorker({
+    fetchImpl: async () => online.makeResponse('new page'),
+    initialCaches: { 'bedc-substation-logbook-pwa-v18': { [indexUrl]: 'old page' } },
+  });
+  const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
+  assert.equal(fresh.body, 'new page');
+  assert.equal(
+    online.cacheStore.get('bedc-substation-logbook-pwa-v18').get(indexUrl).body,
+    'new page',
+  );
+
+  const offline = loadServiceWorker({
+    fetchImpl: async () => { throw new Error('offline'); },
+    initialCaches: { 'bedc-substation-logbook-pwa-v18': { [indexUrl]: 'cached page' } },
+  });
+  const fallback = await offline.dispatchFetch({
+    url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
+  });
+  assert.equal(fallback.body, 'cached page');
+});
+
+test('service worker refreshes static assets in background and guards requests', async () => {
+  const iconUrl = 'https://example.test/app/icon-192.png';
+  const sw = loadServiceWorker({
+    fetchImpl: async () => sw.makeResponse('new icon'),
+    initialCaches: { 'bedc-substation-logbook-pwa-v18': { [iconUrl]: 'old icon' } },
+  });
+  const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
+  assert.equal(response.body, 'old icon', 'cached asset is served immediately');
+  assert.equal(
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v18').get(iconUrl).body,
+    'new icon',
+    'background refresh updates the cache',
+  );
+
+  assert.equal(await sw.dispatchFetch({
+    url: 'https://other.example.test/app/index.html', method: 'GET', mode: 'navigate',
+  }), null, 'cross-origin requests are left alone');
+  assert.equal(await sw.dispatchFetch({
+    url: 'https://example.test/app/index.html', method: 'POST', mode: 'navigate',
+  }), null, 'non-GET requests are left alone');
+});
+
+test('service worker waits for user update and deletes only old app caches', async () => {
+  const sw = loadServiceWorker({
+    fetchImpl: async () => sw.makeResponse('unused'),
+    initialCaches: {
+      'bedc-substation-logbook-pwa-v17': {},
+      'bedc-substation-logbook-pwa-v18': {},
+      'another-app-cache': {},
+    },
+  });
+  await sw.dispatchLifecycle('install');
+  assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v18').size >= 6);
+
+  await sw.dispatchLifecycle('activate');
+  assert.deepEqual([...sw.cacheStore.keys()].sort(), [
+    'another-app-cache',
+    'bedc-substation-logbook-pwa-v18',
+  ]);
+  assert.equal(sw.self.claimed, true);
+
+  await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
+  assert.equal(sw.self.skipWaitingCalls, 1);
+});
+
+function loadPwaFunctions({ capacitor = null, confirmResult = true } = {}) {
+  const makeElement = () => ({
+    id: '', textContent: '', style: {}, children: [], removed: false,
+    setAttribute() {},
+    appendChild(child) { this.children.push(child); return child; },
+    prepend(child) { this.children.unshift(child); },
+    remove() { this.removed = true; },
+  });
+  const main = makeElement();
+  const documentListeners = {};
+  const windowListeners = {};
+  const intervals = [];
+  const document = {
+    readyState: 'complete',
+    visibilityState: 'visible',
+    body: makeElement(),
+    createElement: makeElement,
+    querySelector: (selector) => selector === 'main' ? main : null,
+    getElementById: (id) => main.children.find((child) => child.id === id) || null,
+    addEventListener(type, handler) { documentListeners[type] = handler; },
+  };
+  const window = {
+    Capacitor: capacitor,
+    addEventListener(type, handler) { windowListeners[type] = handler; },
+  };
+  const sandbox = {
+    console,
+    window,
+    document,
+    navigator: {},
+    location: { reloadCalls: 0, reload() { this.reloadCalls += 1; } },
+    confirm: () => confirmResult,
+    setInterval(handler, delay) { intervals.push({ handler, delay }); return intervals.length; },
+  };
+  vm.createContext(sandbox);
+  const names = [
+    'isNativeCapacitorApp',
+    'showPwaUpdateNotice',
+    'applyPwaUpdate',
+    'watchPwaRegistration',
+    'clearNativeWebCache',
+    'registerPwaServiceWorker',
+  ];
+  const code = 'let pwaWaitingWorker=null;let pwaUpdateReloadRequested=false;let pwaReloading=false;\n' +
+    names.map((name) => extractFunction(indexHtml, name)).join('\n');
+  vm.runInContext(code, sandbox, { filename: 'extracted-pwa-functions.js' });
+  return { sandbox, main, documentListeners, windowListeners, intervals };
+}
+
+test('PWA update notice activates waiting worker and reloads only once', async () => {
+  const pwa = loadPwaFunctions();
+  const messages = [];
+  const waitingWorker = { postMessage(message) { messages.push(message); } };
+  let updateCalls = 0;
+  const registrationListeners = {};
+  const registration = {
+    waiting: waitingWorker,
+    installing: null,
+    async update() { updateCalls += 1; },
+    addEventListener(type, handler) { registrationListeners[type] = handler; },
+  };
+  const serviceWorkerListeners = {};
+  pwa.sandbox.navigator.serviceWorker = {
+    controller: {},
+    addEventListener(type, handler) { serviceWorkerListeners[type] = handler; },
+    async register(url, options) {
+      assert.equal(url, './service-worker.js');
+      assert.equal(options.updateViaCache, 'none');
+      return registration;
+    },
+  };
+
+  pwa.sandbox.registerPwaServiceWorker();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
+  assert.ok(banner, 'waiting worker shows an update notice');
+  assert.match(banner.children[0].textContent, /newer version/);
+  assert.equal(updateCalls, 1, 'checks for updates on load');
+  assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
+  pwa.documentListeners.visibilitychange();
+  pwa.windowListeners.online();
+  assert.equal(updateCalls, 3, 'checks when visible again and when back online');
+
+  const updateButton = banner.children.find((child) => child.id === 'pwaUpdateBtn');
+  updateButton.onclick();
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].type, 'SKIP_WAITING');
+  serviceWorkerListeners.controllerchange();
+  serviceWorkerListeners.controllerchange();
+  assert.equal(pwa.sandbox.location.reloadCalls, 1, 'reloads once after activation');
+});
+
+test('Capacitor Android skips service worker and clears leftover web cache', async () => {
+  const pwa = loadPwaFunctions({
+    capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
+  });
+  let registerCalls = 0;
+  let unregisterCalls = 0;
+  const deletedCaches = [];
+  pwa.sandbox.navigator.serviceWorker = {
+    async register() { registerCalls += 1; },
+    async getRegistrations() {
+      return [{ async unregister() { unregisterCalls += 1; return true; } }];
+    },
+  };
+  pwa.sandbox.caches = {
+    async keys() { return ['bedc-substation-logbook-pwa-v17', 'another-app-cache']; },
+    async delete(key) { deletedCaches.push(key); return true; },
+  };
+  pwa.sandbox.window.caches = pwa.sandbox.caches;
+
+  assert.equal(pwa.sandbox.isNativeCapacitorApp(), true);
+  pwa.sandbox.registerPwaServiceWorker();
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(registerCalls, 0);
+  assert.equal(unregisterCalls, 1);
+  assert.deepEqual(deletedCaches, ['bedc-substation-logbook-pwa-v17']);
+  assert.doesNotMatch(indexHtml, /localStorage\.clear\(\)/);
 });
