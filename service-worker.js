@@ -1,13 +1,16 @@
-const CACHE_NAME = "bedc-substation-logbook-pwa-v24";
+const CACHE_NAME = "bedc-substation-logbook-pwa-v25";
 const CACHE_PREFIX = "bedc-substation-logbook-pwa-";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon-192.png",
+  "./icon-192.svg",
   "./icon-512.png",
+  "./icon-512.svg",
   "./icon-maskable-512.svg",
-  "./apple-touch-icon.png"
+  "./apple-touch-icon.png",
+  "./apple-touch-icon.svg"
 ];
 
 function appUrl(path) {
