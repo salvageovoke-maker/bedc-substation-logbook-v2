@@ -2012,7 +2012,7 @@ function loadSlotTimestamp(index,dateKey=selectedLoadDate){
  d.setHours(index+1,0,0,0);
  return d.getTime();
 }
-function loadSlotFeederStatus(index,feederId,dateKey=selectedLoadDate){
+function loadSlotFeederStatus(index,feederId,dateKey=selectedLoadDate,events=sorted()){
  const slotTime=loadSlotTimestamp(index,dateKey);
  let incomerOn=false;
  const feederOn={'11a':false,'11b':false,'11c':false,'11d':false};
