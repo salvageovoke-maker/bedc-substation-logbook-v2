@@ -1,0 +1,379 @@
+{
+  "format": "BEDC_SUBSTATION_LOGBOOK_BACKUP",
+  "version": 1,
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "appVersion": "9",
+  "records": {
+    "operations": {
+      "start": 1767225600000,
+      "created": 1767225600000,
+      "events": [
+        {
+          "id": "example-event-1",
+          "feeder": "33",
+          "action": "ON",
+          "time": 1767225600000,
+          "order": 1,
+          "source": "example"
+        },
+        {
+          "id": "example-event-2",
+          "feeder": "11a",
+          "action": "ON",
+          "time": 1767225660000,
+          "order": 2,
+          "source": "example"
+        },
+        {
+          "id": "example-event-3",
+          "feeder": "11a",
+          "action": "OFF",
+          "time": 1767240000000,
+          "order": 3,
+          "source": "example"
+        }
+      ]
+    },
+    "load": {
+      "00": {
+        "incomer": 10.5,
+        "orhoR": 60,
+        "orhoY": 50,
+        "orhoB": 40,
+        "orhoEnergy": 100.5,
+        "fedR": 30,
+        "fedY": 25,
+        "fedB": 20,
+        "fedEnergy": 50.5
+      },
+      "01": {
+        "incomer": 11.5,
+        "orhoR": 55,
+        "orhoY": 65,
+        "orhoB": 45,
+        "orhoEnergy": 101.5,
+        "fedR": 28,
+        "fedY": 32,
+        "fedB": 22,
+        "fedEnergy": 51.5
+      },
+      "02": {
+        "incomer": 12.5,
+        "orhoR": 50,
+        "orhoY": 45,
+        "orhoB": 70,
+        "orhoEnergy": 102.5,
+        "fedR": 26,
+        "fedY": 24,
+        "fedB": 35,
+        "fedEnergy": 52.5
+      }
+    },
+    "consumption": {
+      "durations": [
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ],
+        [
+          "1:00",
+          "2:00",
+          "3:00",
+          "",
+          ""
+        ]
+      ],
+      "previous": [
+        10,
+        20,
+        30,
+        "",
+        ""
+      ],
+      "present": [
+        12,
+        24,
+        36,
+        "",
+        ""
+      ]
+    },
+    "archive": [
+      {
+        "id": "example-archive-1",
+        "type": "daily",
+        "title": "Example daily report",
+        "body": "Example report body for tests only.",
+        "createdAt": "2026-01-01T00:00:00.000Z"
+      }
+    ],
+    "outages": [
+      {
+        "id": "example-outage-1",
+        "feeder": "11a",
+        "cause": "Example cause",
+        "startAt": 1767225600000,
+        "restoredAt": 1767229200000,
+        "description": "Example outage description.",
+        "action": "Example action.",
+        "reference": "EXAMPLE-REF-1",
+        "operator": "Example Operator"
+      }
+    ],
+    "equipment": [
+      {
+        "id": "example-equipment-1",
+        "category": "Example category",
+        "name": "Example equipment",
+        "inspectedAt": 1767225600000,
+        "condition": "normal",
+        "status": "closed",
+        "observations": "Example observation.",
+        "readings": "Example reading",
+        "action": "Example action",
+        "inspector": "Example Inspector",
+        "reference": "EXAMPLE-REF-2",
+        "nextDue": "2026-02-01"
+      }
+    ],
+    "alertSettings": {
+      "lowAllowanceMinutes": 60,
+      "phaseImbalancePercent": 20
+    },
+    "substationName": "Example Substation",
+    "feederNames": {
+      "33": "Example 33kV feeder",
+      "11a": "Example Feeder A",
+      "11b": "Example Feeder B",
+      "11c": "Example Feeder C",
+      "11d": "Example Feeder D"
+    },
+    "feederAllowances": {
+      "11a": 5,
+      "11b": 16,
+      "11c": 5,
+      "11d": 5
+    },
+    "topology": {
+      "incomerCount": 1,
+      "incomers": [
+        {
+          "id": "inc1",
+          "name": "Example Incomer 1",
+          "outgoingCount": 2
+        },
+        {
+          "id": "inc2",
+          "name": "Example Incomer 2",
+          "outgoingCount": 2
+        }
+      ]
+    }
+  }
+}
