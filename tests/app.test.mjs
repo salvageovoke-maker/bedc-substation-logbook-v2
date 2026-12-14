@@ -135,31 +135,61 @@ function extractFunction(source, name) {
   assert.fail(`unterminated function ${name}`);
 }
 
-function loadAppFunctions(loadData = {}) {
+function loadAppFunctions(loadData = {}, options = {}) {
   const poolMatch = indexHtml.match(/const LOAD_FIELD_POOL=(\[[^\]]+\]);/);
   assert.ok(poolMatch, 'LOAD_FIELD_POOL declaration not found');
+  const selectedLoadDate = options.selectedLoadDate || '2026-01-01';
+  const datedLoadData = loadData && loadData.version === 2
+    ? loadData
+    : { version: 2, days: { [selectedLoadDate]: loadData }, undated: {} };
 
   const sandbox = {
     console,
-    loadData,
-    BACKUP_VERSION: 1,
+    loadData: datedLoadData,
+    selectedLoadDate,
+    operationsDateReliable: options.operationsDateReliable ?? true,
+    data: options.data || { start: new Date(2026, 0, 1).getTime(), operationalDate: '2026-01-01', events: [] },
+    BACKUP_VERSION: 2,
     LOAD_FIELD_POOL: vm.runInNewContext(poolMatch[1]),
+    isPlainObject: (v) => !!v && typeof v === 'object' && !Array.isArray(v),
+    now: options.now || (() => Date.now()),
+    uid: () => 'test-carry-id',
+    SLOT_DEFS: [
+      { id: '11a', defaultAllowance: 5 }, { id: '11b', defaultAllowance: 16 },
+      { id: '11c', defaultAllowance: 5 }, { id: '11d', defaultAllowance: 5 },
+    ],
+    feederAllowances: options.feederAllowances || { '11a': 5, '11b': 16, '11c': 5, '11d': 5 },
+    LEGACY_LOAD_MAP: {
+      '11a': { R: 'orhoR', Y: 'orhoY', B: 'orhoB', energy: 'orhoEnergy' },
+      '11b': { R: 'fedR', Y: 'fedY', B: 'fedB', energy: 'fedEnergy' },
+      '11c': { R: 'out2aR', Y: 'out2aY', B: 'out2aB', energy: 'out2aEnergy' },
+      '11d': { R: 'out2bR', Y: 'out2bY', B: 'out2bB', energy: 'out2bEnergy' },
+    },
+    topology: { incomerCount: 1 },
+    outgoingTableOrder: () => [{ id: '11b' }, { id: '11a' }],
+    activeIncomers: () => [{ name: '11kV Incomer 1' }],
+    feederBaseName: (id) => id === '11a' ? 'Orhoerha/Emonu' : 'Fed. Polytechnic',
+    feederName: (id) => id === '33' ? 'Abraka 33kV feeder' : id,
+    substationShortName: () => 'Orogun ISS',
+  };
+  sandbox.addEvent = (feeder, action, time, source = 'manual') => {
+    sandbox.data.events.push({ id: `auto-${sandbox.data.events.length}`, feeder, action, time, source, order: time });
+    sandbox.data.events.sort((a, b) => a.time - b.time || a.order - b.order);
   };
   vm.createContext(sandbox);
 
   const names = [
-    'fmtDuration',
-    'durationSeconds',
-    'normalizeDurationEntry',
-    'numericReading',
-    'nilIfZero',
-    'effectiveLoadValues',
-    'feederLoadSummary',
-    'validateBackup',
-    'feederEscape',
-    'csvCell',
-    'csvText',
-    'backupDownloadMessage',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey',
+    'localMidnightTimestamp', 'nextLocalMidnightTimestamp', 'formatDateKey',
+    'operationalDateForData', 'completedOperationalDates',
+    'fmtDuration', 'durationSeconds', 'normalizeDurationEntry', 'numericReading', 'nilIfZero',
+    'sorted', 'replayRange', 'replay', 'operationalDayRange', 'replayOperationalDay',
+    'normalizeTimeline',
+    'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'loadDayRows', 'loadRow',
+    'countLoadReadings', 'assignUndatedReadings',
+    'loadSlotTimestamp', 'effectiveLoadValues', 'feederLoadSummary', 'latestLoadValue',
+    'buildDailyReport', 'planOperationalDayRollover',
+    'validateBackup', 'feederEscape', 'csvCell', 'csvText', 'backupDownloadMessage',
   ];
   const code = names.map((name) => extractFunction(indexHtml, name)).join('\n');
   vm.runInContext(code, sandbox, { filename: 'extracted-index-functions.js' });
@@ -242,7 +272,7 @@ test('validateBackup rejects unsupported or invalid backups', () => {
   const app = loadAppFunctions();
 
   const wrongVersion = structuredClone(sampleBackup);
-  wrongVersion.version = 2;
+  wrongVersion.version = 3;
   assert.throws(() => app.validateBackup(wrongVersion), /not a supported/);
 
   const invalidEvent = structuredClone(sampleBackup);
@@ -321,6 +351,202 @@ test('total load picks the highest phase independently each hour', () => {
   assert.match(summary, /Max Load @03:00hrs = 70A/);
 });
 
+
+test('legacy hourly readings migrate to the reliable operational date', () => {
+  const app = loadAppFunctions();
+  const legacy = { '00': { orhoR: '60', _estimated: { orhoR: true } }, '23': { incomer: 12 } };
+  const migrated = app.normalizeLoadData(structuredClone(legacy), '2026-12-13');
+  assert.equal(migrated.version, 2);
+  assert.deepEqual(structuredClone(migrated.days['2026-12-13']), legacy);
+  assert.deepEqual(structuredClone(migrated.undated), {});
+  assert.deepEqual(structuredClone(app.countLoadReadings(legacy, '2026-12-13')),
+    { days: 1, readings: 2, undated: 0 });
+});
+
+test('legacy readings without a reliable date are preserved as undated', () => {
+  const app = loadAppFunctions();
+  const legacy = { '00': { orhoR: 60, orhoY: 50 } };
+  const migrated = app.normalizeLoadData(structuredClone(legacy), null);
+  assert.deepEqual(structuredClone(migrated.days), {});
+  assert.deepEqual(structuredClone(migrated.undated), legacy);
+  assert.equal(app.countLoadReadings(migrated).undated, 2);
+});
+
+test('assigning undated readings does not overwrite dated values', () => {
+  const app = loadAppFunctions();
+  const value = {
+    version: 2,
+    days: { '2026-12-13': { '00': { orhoR: 61 } } },
+    undated: { '00': { orhoR: 60, orhoY: 50 }, '01': { incomer: 10 } },
+  };
+  const result = app.assignUndatedReadings(structuredClone(value), '2026-12-13');
+  assert.equal(result.moved, 2);
+  assert.equal(result.remaining, 1);
+  assert.equal(result.data.days['2026-12-13']['00'].orhoR, 61);
+  assert.equal(result.data.days['2026-12-13']['00'].orhoY, 50);
+  assert.equal(result.data.undated['00'].orhoR, 60);
+});
+
+test('availability and feeder state split at midnight', () => {
+  const start = new Date(2026, 11, 13, 20).getTime();
+  const data = {
+    start,
+    operationalDate: '2026-12-13',
+    events: [
+      { id: 'a', feeder: '33', action: 'ON', time: start, order: 1 },
+      { id: 'b', feeder: '11a', action: 'ON', time: new Date(2026, 11, 13, 22).getTime(), order: 2 },
+      { id: 'c', feeder: '11a', action: 'OFF', time: new Date(2026, 11, 14, 2).getTime(), order: 3 },
+    ],
+  };
+  const app = loadAppFunctions({}, { data });
+  const day13 = app.replayOperationalDay('2026-12-13', new Date(2026, 11, 14, 3).getTime());
+  const day14 = app.replayOperationalDay('2026-12-14', new Date(2026, 11, 14, 3).getTime());
+  assert.equal(day13.totals['11a'].on, 2 * 3600000);
+  assert.equal(day13.totals['33'].on, 4 * 3600000);
+  assert.equal(day14.totals['11a'].on, 2 * 3600000);
+  assert.equal(day14.totals['11a'].off, 3600000);
+  assert.equal(day14.states['33'], true);
+});
+
+test('allowance resets at midnight while ON state carries over', () => {
+  const start = new Date(2026, 11, 13, 20).getTime();
+  const data = {
+    start,
+    operationalDate: '2026-12-13',
+    events: [
+      { id: 'a', feeder: '33', action: 'ON', time: start, order: 1 },
+      { id: 'b', feeder: '11a', action: 'ON', time: new Date(2026, 11, 13, 22).getTime(), order: 2 },
+    ],
+  };
+  const app = loadAppFunctions({}, {
+    data,
+    now: () => new Date(2026, 11, 14, 6).getTime(),
+  });
+  app.normalizeTimeline();
+  const exhaustion = data.events.filter((e) => e.source === 'automatic-exhaustion');
+  assert.equal(exhaustion.length, 1);
+  assert.equal(exhaustion[0].time, new Date(2026, 11, 14, 5).getTime(),
+    'five-hour allowance starts again at midnight, not at 03:00');
+});
+
+test('multi-day rollover archives completed dates and preserves today', () => {
+  const app = loadAppFunctions();
+  const currentData = {
+    start: new Date(2026, 11, 12).getTime(),
+    operationalDate: '2026-12-12',
+    created: 123,
+    events: [
+      { id: 'old', feeder: '33', action: 'ON', time: new Date(2026, 11, 12, 1).getTime(), order: 1 },
+      { id: 'today', feeder: '11a', action: 'OFF', time: new Date(2026, 11, 14, 1).getTime(), order: 2 },
+    ],
+  };
+  const currentLoad = {
+    version: 2,
+    days: {
+      '2026-12-12': { '00': { orhoR: 10 } },
+      '2026-12-13': { '00': { orhoR: 20 } },
+      '2026-12-14': { '00': { orhoR: 30 } },
+    },
+    undated: { '01': { incomer: 5 } },
+  };
+  let nextId = 0;
+  const plan = app.planOperationalDayRollover(
+    structuredClone(currentData),
+    structuredClone(currentLoad),
+    { '33': true, '11a': true, '11b': false, '11c': false, '11d': false },
+    '2026-12-14',
+    () => `carry-${++nextId}`,
+  );
+  assert.deepEqual([...plan.completedDates], ['2026-12-12', '2026-12-13']);
+  assert.equal(plan.newData.start, new Date(2026, 11, 14).getTime());
+  assert.equal(plan.newData.operationalDate, '2026-12-14');
+  assert.deepEqual([...plan.newData.events.map((e) => e.id)], ['carry-1', 'carry-2', 'today']);
+  assert.equal(plan.newData.events[0].source, 'operational-day-carryover');
+  assert.deepEqual(Object.keys(plan.newLoad.days), ['2026-12-14']);
+  assert.equal(plan.newLoad.days['2026-12-14']['00'].orhoR, 30);
+  assert.equal(plan.newLoad.undated['01'].incomer, 5);
+});
+
+test('daily report uses the selected date for availability and readings', () => {
+  const start = new Date(2026, 11, 13).getTime();
+  const data = {
+    start,
+    operationalDate: '2026-12-13',
+    events: [
+      { id: 'a', feeder: '33', action: 'ON', time: start, order: 1 },
+      { id: 'b', feeder: '11a', action: 'ON', time: new Date(2026, 11, 13, 1).getTime(), order: 2 },
+      { id: 'c', feeder: '11a', action: 'OFF', time: new Date(2026, 11, 13, 3).getTime(), order: 3 },
+    ],
+  };
+  const loadData = {
+    version: 2,
+    days: {
+      '2026-12-13': { '00': { incomer: 10, orhoR: 60, orhoY: 50, orhoB: 40, orhoEnergy: 100 } },
+      '2026-12-14': { '00': { incomer: 99, orhoR: 999, orhoEnergy: 999 } },
+    },
+    undated: {},
+  };
+  const app = loadAppFunctions(loadData, {
+    data,
+    selectedLoadDate: '2026-12-13',
+    now: () => new Date(2026, 11, 14, 8).getTime(),
+  });
+  const report = app.buildDailyReport('2026-12-13');
+  assert.match(report, /\*13\/12\/2026\*/);
+  assert.match(report, /Orhoerha\/Emonu Feeder\*\nAvailability = 2hrs 0mins/);
+  assert.match(report, /Total Load = 60A/);
+  assert.match(report, /Incomer Energy = 10MWh/);
+  assert.doesNotMatch(report, /999/);
+});
+
+test('future dated readings are not counted as current', () => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const pad = (n) => String(n).padStart(2, '0');
+  const tomorrowKey = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}`;
+  const loadData = {
+    version: 2,
+    days: { [tomorrowKey]: { '00': { orhoR: 60, orhoEnergy: 100 } } },
+    undated: {},
+  };
+  const app = loadAppFunctions(loadData, { selectedLoadDate: tomorrowKey });
+  const summary = app.feederLoadSummary('Example', ['orhoR', 'orhoY', 'orhoB'], 'orhoEnergy', 0, tomorrowKey);
+  assert.match(summary, /Energy = NilMWh/);
+  assert.match(summary, /Total Load = NilA/);
+  assert.equal(app.latestLoadValue('orhoEnergy', tomorrowKey), null);
+  assert.throws(() => app.buildDailyReport(tomorrowKey), /today or an earlier date/);
+});
+
+test('backup version 2 accepts dated readings and version 1 remains valid', () => {
+  const app = loadAppFunctions();
+  assert.equal(app.validateBackup(structuredClone(sampleBackup)), true);
+  const dated = structuredClone(sampleBackup);
+  dated.version = 2;
+  dated.records.operations.operationalDate = '2026-01-01';
+  dated.records.load = {
+    version: 2,
+    days: { '2026-01-01': structuredClone(sampleBackup.records.load) },
+    undated: { '00': { incomer: 1 } },
+  };
+  assert.equal(app.validateBackup(dated), true);
+
+  const invalidDate = structuredClone(dated);
+  invalidDate.records.load.days['2026-02-31'] = { '00': { incomer: 1 } };
+  assert.throws(() => app.validateBackup(invalidDate), /invalid date/);
+
+  const invalidOperationalDate = structuredClone(dated);
+  invalidOperationalDate.records.operations.operationalDate = '2026-02-31';
+  assert.throws(() => app.validateBackup(invalidOperationalDate), /operational date is invalid/);
+});
+
+test('operational day controls and overdue warning are present', () => {
+  assert.match(indexHtml, /id="loadDateInput"/);
+  assert.match(indexHtml, /id="assignUndatedReadingsBtn"/);
+  assert.match(indexHtml, /id="operationalDayWarning"/);
+  assert.match(indexHtml, /Rollover overdue/);
+  assert.match(indexHtml, /planOperationalDayRollover/);
+  assert.match(indexHtml, /buildDailyReport\(dateKey\)/);
+});
 
 test('validateBackup rejects markup and invalid numeric readings', () => {
   const app = loadAppFunctions();
@@ -437,7 +663,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v18/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v19/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -488,7 +714,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive',
-    'blankConsumption', 'loadConsumption', 'durationSeconds', 'durationText', 'monthlyReportEnergy', 'monthlyReportValues', 'buildBackup', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'blankConsumption', 'loadConsumption', 'durationSeconds', 'durationText', 'monthlyReportEnergy', 'monthlyReportValues', 'buildBackup', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -505,9 +731,9 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     "const LOAD_FIELD_POOL=['incomer','incomer2','orhoR','orhoY','orhoB','orhoEnergy','fedR','fedY','fedB','fedEnergy','out2aR','out2aY','out2aB','out2aEnergy','out2bR','out2bY','out2bB','out2bEnergy'];",
     'let restoreWriteLock=false;',
     'let backupRestoreReloadPending=false;',
-    'const BACKUP_VERSION=1;',
+    'const BACKUP_VERSION=2;',
     'let consumptionData;',
-    'let data={start:1,events:[]}; let storageAvailable=true; const KEY=\'bedc_injection_logbook_v1\'; const loadData={}; const faultRecords=[]; const equipmentRecords=[];',
+    'let data={start:1,events:[]}; let storageAvailable=true; const KEY=\'bedc_injection_logbook_v1\'; const loadData={version:2,days:{},undated:{}}; const faultRecords=[]; const equipmentRecords=[];',
     "const alertSettings={}; const substationName='Example Substation'; const feederNames={};",
     'const feederAllowances={}; const topology={};',
     'const storageBlocked=new Map();',
@@ -852,7 +1078,7 @@ test('restore preview lists every section, counts, and missing sections to clear
     'Feeder configuration',
   ]) assert.match(preview, new RegExp(label));
   assert.match(preview, /Feeder operations: present in backup, 3 event\(s\) — REPLACE/);
-  assert.match(preview, /Hourly load readings: present in backup, 3 hour row\(s\), 27 reading\(s\)/);
+  assert.match(preview, /Hourly load readings: present in backup, 1 dated day\(s\), 27 reading\(s\)/);
   assert.match(preview, /Historical report archive: MISSING from backup — CLEAR.*archive will be emptied/);
   assert.match(preview, /Alert settings: MISSING from backup — CLEAR.*default settings/);
   assert.match(preview, /WARNING: This older backup is missing 8 section\(s\)/);
@@ -1045,7 +1271,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v18/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v19/);
 });
 
 
@@ -1137,18 +1363,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v18': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v19': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v18').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v19').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v18': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v19': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -1160,12 +1386,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v18': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v19': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v18').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v19').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -1183,18 +1409,18 @@ test('service worker waits for user update and deletes only old app caches', asy
     fetchImpl: async () => sw.makeResponse('unused'),
     initialCaches: {
       'bedc-substation-logbook-pwa-v17': {},
-      'bedc-substation-logbook-pwa-v18': {},
+      'bedc-substation-logbook-pwa-v19': {},
       'another-app-cache': {},
     },
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v18').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v19').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v18',
+    'bedc-substation-logbook-pwa-v19',
   ]);
   assert.equal(sw.self.claimed, true);
 
