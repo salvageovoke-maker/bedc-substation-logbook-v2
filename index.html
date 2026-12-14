@@ -1619,15 +1619,10 @@ loadData=loadReadings();renderLoadRows();
 
 // Consumption sheet: persistent editable daily durations and monthly energy values.
 const CONSUMPTION_KEY='bedc_injection_consumption_records_v1';
-const SAMPLE_CONSUMPTION={
- durations:[
- ['11:00:00','0:00:00','0:00:00'],['12:21:00','11:23:00','7:10:00'],['7:30:00','6:15:00','2:00:00'],['0:00:00','0:00:00','0:00:00'],['0:00:00','0:00:00','0:00:00'],['5:52:00','0:00:00','0:00:00'],['0:00:00','0:00:00','0:00:00'],['3:00:00','0:00:00','0:00:00'],['0:00:00','0:00:00','0:00:00'],['4:00:00','0:00:00','0:00:00'],['0:00:00','0:00:00','0:00:00'],['0:00:00','0:00:00','0:00:00'],['6:18:00','3:10:00','0:00:00'],['16:00:00','13:35:00','7:09:00'],['13:00:00','10:00:00','6:00:00'],['8:00:00','7:30:00','5:00:00'],['7:00:00','6:00:00','4:00:00'],['6:00:00','5:45:00','4:00:00'],['0:00:00','0:00:00','0:00:00'],['0:00:00','0:00:00','0:00:00'],['0:00:00','0:00:00','0:00:00'],['0:00:00','0:00:00','0:00:00'],['0:00:00','0:00:00','0:00:00'],['9:50:00','9:50:00','5:00:00'],['15:01:00','12:16:00','2:00:00'],['10:44:00','9:09:00','3:44:00'],['20:43:00','15:35:00','3:04:00'],['11:43:00','8:49:00','11:43:00'],['23:41:00','15:54:00','4:47:00'],['5:16:00','5:05:00','3:34:00'],['3:27:00','3:27:00','3:27:00']
- ],previous:[96,54,42],present:[130,68,63]
-};
 let consumptionData;
 const CONS_COL_IDS=['33','11b','11a','11c','11d'];
-function cloneSample(){const x=JSON.parse(JSON.stringify(SAMPLE_CONSUMPTION));x.durations=x.durations.map(r=>[...r,'','']);x.previous=[...x.previous,'',''];x.present=[...x.present,'',''];return x;}
-function loadConsumption(){const stored=readStoredJson(CONSUMPTION_KEY);if(stored.missing||!stored.ok)return cloneSample();const parsed=stored.value;if(isPlainObject(parsed)&&Array.isArray(parsed.durations)&&parsed.durations.length===31&&parsed.durations.every(r=>Array.isArray(r))&&(parsed.previous===undefined||Array.isArray(parsed.previous))&&(parsed.present===undefined||Array.isArray(parsed.present))){parsed.durations=parsed.durations.map(r=>[...r,'','',''].slice(0,5));parsed.previous=[...(parsed.previous||[]),'',''].slice(0,5);parsed.present=[...(parsed.present||[]),'',''].slice(0,5);return parsed;}rejectStoredShape(CONSUMPTION_KEY,stored.raw);return cloneSample();}
+function blankConsumption(){return {durations:Array.from({length:31},()=>['','','','','']),previous:['','','','',''],present:['','','','','']};}
+function loadConsumption(){const stored=readStoredJson(CONSUMPTION_KEY);if(stored.missing||!stored.ok)return blankConsumption();const parsed=stored.value;if(isPlainObject(parsed)&&Array.isArray(parsed.durations)&&parsed.durations.length===31&&parsed.durations.every(r=>Array.isArray(r))&&(parsed.previous===undefined||Array.isArray(parsed.previous))&&(parsed.present===undefined||Array.isArray(parsed.present))){parsed.durations=parsed.durations.map(r=>[...r,'','',''].slice(0,5));parsed.previous=[...(parsed.previous||[]),'',''].slice(0,5);parsed.present=[...(parsed.present||[]),'',''].slice(0,5);return parsed;}rejectStoredShape(CONSUMPTION_KEY,stored.raw);return blankConsumption();}
 function saveConsumption(){const ok=writeStored(CONSUMPTION_KEY,consumptionData);$('consumptionSaveStatus').textContent=ok?'Saved automatically on this device.':(storageBlocked.has(CONSUMPTION_KEY)?'Damaged saved consumption data is protected and was not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');return ok;}
 function durationSeconds(value){if(value===null||value===undefined||String(value).trim()==='')return null;const text=String(value).trim();let match=text.match(/^(\d+):(\d{1,2})$/);if(match){const h=Number(match[1]),m=Number(match[2]);if(m>59)return null;return h*3600+m*60;}match=text.match(/^(\d+):(\d{1,2}):(\d{1,2})$/);if(!match)return null;const h=Number(match[1]),m=Number(match[2]),sec=Number(match[3]);if(m>59||sec>59)return null;return h*3600+m*60+sec;}
 function normalizeDurationEntry(value){if(value===null||value===undefined||String(value).trim()==='')return '';const seconds=durationSeconds(value);if(seconds===null)return String(value).trim();const totalMinutes=Math.floor(seconds/60),h=Math.floor(totalMinutes/60),m=totalMinutes%60;return `${h}:${String(m).padStart(2,'0')}`;}
@@ -1884,7 +1879,7 @@ async function copyMonthlyReport(){
 }
 $('monthlyReportBtn').onclick=renderMonthlyReport;
 $('copyMonthlyReportBtn').onclick=copyMonthlyReport;
-$('clearConsumptionBtn').onclick=()=>{if(!confirm('Clear all consumption sheet entries? This cannot be undone.'))return;consumptionData={durations:Array.from({length:31},()=>['','','','','']),previous:['','','','',''],present:['','','','','']};saveConsumption();renderConsumption();$('monthlyReportBox').classList.remove('show');};
+$('clearConsumptionBtn').onclick=()=>{if(!confirm('Clear all consumption sheet entries? This cannot be undone.'))return;consumptionData=blankConsumption();saveConsumption();renderConsumption();$('monthlyReportBox').classList.remove('show');};
 
 const ARCHIVE_KEY='bedc_substation_report_archive_v1';
 function archiveSignature(item){
