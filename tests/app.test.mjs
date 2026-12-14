@@ -925,7 +925,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v26/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v27/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1708,7 +1708,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v26/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v27/);
 });
 
 
@@ -1800,18 +1800,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v26': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v27': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v26').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v27').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v26': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v27': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -1823,12 +1823,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v26': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v27': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v26').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v27').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -1852,12 +1852,12 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v26').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v27').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v26',
+    'bedc-substation-logbook-pwa-v27',
   ]);
   assert.equal(sw.self.claimed, true);
 
@@ -1877,13 +1877,14 @@ function loadPwaFunctions({ capacitor = null, confirmResult = true } = {}) {
   const documentListeners = {};
   const windowListeners = {};
   const intervals = [];
+  const timeouts = [];
   const document = {
     readyState: 'complete',
     visibilityState: 'visible',
     body: makeElement(),
     createElement: makeElement,
     querySelector: (selector) => selector === 'main' ? main : null,
-    getElementById: (id) => main.children.find((child) => child.id === id) || null,
+    getElementById: (id) => main.children.find((child) => child.id === id && !child.removed) || null,
     addEventListener(type, handler) { documentListeners[type] = handler; },
   };
   const window = {
@@ -1898,20 +1899,23 @@ function loadPwaFunctions({ capacitor = null, confirmResult = true } = {}) {
     location: { reloadCalls: 0, reload() { this.reloadCalls += 1; } },
     confirm: () => confirmResult,
     setInterval(handler, delay) { intervals.push({ handler, delay }); return intervals.length; },
+    setTimeout(handler, delay) { timeouts.push({ handler, delay }); return timeouts.length; },
+    clearTimeout() {},
   };
   vm.createContext(sandbox);
   const names = [
     'isNativeCapacitorApp',
     'showPwaUpdateNotice',
+    'reloadPwaOnce',
     'applyPwaUpdate',
     'watchPwaRegistration',
     'clearNativeWebCache',
     'registerPwaServiceWorker',
   ];
-  const code = 'let pwaWaitingWorker=null;let pwaUpdateReloadRequested=false;let pwaReloading=false;\n' +
+  const code = 'let pwaWaitingWorker=null;let pwaRegistration=null;let pwaUpdateDismissedWorker=null;let pwaUpdateReloadRequested=false;let pwaReloading=false;let pwaUpdateFallbackTimer=null;\n' +
     names.map((name) => extractFunction(indexHtml, name)).join('\n');
   vm.runInContext(code, sandbox, { filename: 'extracted-pwa-functions.js' });
-  return { sandbox, main, documentListeners, windowListeners, intervals };
+  return { sandbox, main, documentListeners, windowListeners, intervals, timeouts };
 }
 
 test('PWA update notice activates waiting worker and reloads only once', async () => {
@@ -1953,9 +1957,96 @@ test('PWA update notice activates waiting worker and reloads only once', async (
   updateButton.onclick();
   assert.equal(messages.length, 1);
   assert.equal(messages[0].type, 'SKIP_WAITING');
+  assert.equal(updateButton.disabled, true, 'update button disabled while updating');
   serviceWorkerListeners.controllerchange();
   serviceWorkerListeners.controllerchange();
   assert.equal(pwa.sandbox.location.reloadCalls, 1, 'reloads once after activation');
+  assert.equal(banner.removed, true, 'prompt is removed after activation');
+});
+
+async function setupPwaUpdate({ confirmResult = true } = {}) {
+  const pwa = loadPwaFunctions({ confirmResult });
+  const messages = [];
+  const waitingWorker = { state: 'installed', postMessage(message) { messages.push(message); } };
+  const registration = {
+    waiting: waitingWorker,
+    installing: null,
+    async update() {},
+    addEventListener() {},
+  };
+  const serviceWorkerListeners = {};
+  pwa.sandbox.navigator.serviceWorker = {
+    controller: {},
+    addEventListener(type, handler) { serviceWorkerListeners[type] = handler; },
+    async register() { return registration; },
+  };
+  pwa.sandbox.registerPwaServiceWorker();
+  await new Promise((resolve) => setImmediate(resolve));
+  const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner' && !child.removed);
+  assert.ok(banner, 'waiting worker shows an update notice');
+  return { pwa, messages, waitingWorker, registration, serviceWorkerListeners, banner };
+}
+
+test('PWA update prompt does not repeat when the waiting worker already activated', async () => {
+  const { pwa, messages, registration, banner } = await setupPwaUpdate();
+  // The worker captured when the banner appeared has since activated, so the
+  // registration no longer has a waiting worker. Messaging the stale worker
+  // would do nothing and leave the prompt up through every reload.
+  registration.waiting = null;
+  const updateButton = banner.children.find((child) => child.id === 'pwaUpdateBtn');
+  updateButton.onclick();
+  assert.equal(messages.length, 0, 'stale worker is not messaged');
+  assert.equal(pwa.sandbox.location.reloadCalls, 1, 'reloads once onto the activated version');
+  assert.equal(banner.removed, true, 'prompt is cleared');
+  updateButton.onclick();
+  assert.equal(pwa.sandbox.location.reloadCalls, 1, 'no reload loop');
+});
+
+test('PWA update prompt clears even if controllerchange is missed', async () => {
+  const { pwa, messages, serviceWorkerListeners, banner } = await setupPwaUpdate();
+  const updateButton = banner.children.find((child) => child.id === 'pwaUpdateBtn');
+  updateButton.onclick();
+  updateButton.onclick();
+  assert.equal(messages.length, 1, 'only one SKIP_WAITING is sent');
+  assert.equal(pwa.timeouts.length, 1, 'a fallback reload is armed');
+  pwa.timeouts[0].handler();
+  assert.equal(pwa.sandbox.location.reloadCalls, 1, 'fallback reloads once');
+  assert.equal(banner.removed, true, 'prompt is cleared');
+  serviceWorkerListeners.controllerchange();
+  pwa.timeouts[0].handler();
+  assert.equal(pwa.sandbox.location.reloadCalls, 1, 'no reload loop after fallback');
+});
+
+test('PWA update Later stays dismissed until a different worker waits', async () => {
+  const { pwa, registration, banner } = await setupPwaUpdate();
+  const laterButton = banner.children.find((child) => child.id === 'pwaUpdateLaterBtn');
+  laterButton.onclick();
+  assert.equal(banner.removed, true);
+  pwa.documentListeners.visibilitychange();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(
+    pwa.main.children.filter((child) => child.id === 'pwaUpdateBanner' && !child.removed).length,
+    0,
+    'periodic update check does not undo Later for the same worker',
+  );
+  registration.waiting = { state: 'installed', postMessage() {} };
+  pwa.documentListeners.visibilitychange();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(
+    pwa.main.children.filter((child) => child.id === 'pwaUpdateBanner' && !child.removed).length,
+    1,
+    'a newer waiting worker shows the prompt again',
+  );
+});
+
+test('PWA update keeps the prompt when the unsaved-edits warning is declined', async () => {
+  const { pwa, messages, banner } = await setupPwaUpdate({ confirmResult: false });
+  const updateButton = banner.children.find((child) => child.id === 'pwaUpdateBtn');
+  updateButton.onclick();
+  assert.equal(messages.length, 0);
+  assert.equal(pwa.sandbox.location.reloadCalls, 0);
+  assert.equal(banner.removed, false, 'prompt stays so the user can update later');
+  assert.notEqual(updateButton.disabled, true);
 });
 
 test('Capacitor Android skips service worker and clears leftover web cache', async () => {
@@ -2253,7 +2344,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v26/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v27/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -2297,7 +2388,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v26/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v27/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
