@@ -390,6 +390,12 @@ input,select,textarea{font-size:16px}
 .backup-file-label{display:inline-flex;align-items:center;min-height:44px}
 .load-table td{height:36px}.load-table td input{height:36px;font-size:15px}
 .consumption-table th,.consumption-table td{height:40px}.consumption-table input{height:40px;font-size:15px}
+.table-zoom-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 8px}
+.table-zoom-controls>span{margin-right:auto;font-size:13px;font-weight:700;color:#29485d}
+.table-zoom-controls button{min-width:44px;min-height:44px;padding:8px 12px;border:1px solid #aeb9c3;border-radius:9px;background:#fff;color:#17212b;font:inherit;font-weight:800;cursor:pointer}
+.table-zoom-controls button:disabled{opacity:.45;cursor:not-allowed}
+.table-zoom-controls .table-zoom-reset{min-width:68px;font-variant-numeric:tabular-nums}
+.load-table,.consumption-table{zoom:1}
 .load-scroll,.consumption-scroll,.fault-table-wrap,.equipment-table-wrap{max-width:100%;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-gutter:stable}
 .modal{max-height:calc(100dvh - 32px);overflow:auto}
 .archive-copy-dialog{max-height:calc(100dvh - 32px)}
@@ -537,8 +543,14 @@ input,select,textarea{font-size:16px}
     </div>
     <div class="load-date-tools"><label for="loadDateInput">Reading and daily report date</label><input type="date" id="loadDateInput"><span class="muted" id="loadDateStatus" aria-live="polite"></span><button class="btn-light" id="assignUndatedReadingsBtn" type="button" hidden>Assign undated readings to this date</button></div>
     <p class="load-help">Enter readings in the cells for the selected date. The 00:00 row is the end of that operational day. Future time slots cannot be entered and are not counted as current readings. Changes are saved automatically on this device. Generated estimates are included in daily report totals without a mark and can be cleared with Clear Generated Readings.</p>
+    <div class="table-zoom-controls" role="group" aria-label="Load table zoom">
+      <span>Table zoom</span>
+      <button id="loadZoomOut" type="button" aria-label="Zoom out Load table" title="Zoom out Load table">−</button>
+      <button id="loadZoomReset" class="table-zoom-reset" type="button" aria-label="Reset Load table zoom to 100%" title="Reset Load table zoom to 100%" aria-live="polite">100%</button>
+      <button id="loadZoomIn" type="button" aria-label="Zoom in Load table" title="Zoom in Load table">+</button>
+    </div>
     <div class="load-scroll" tabindex="0" aria-label="Scrollable feeder load table">
-      <table class="load-table" aria-label="Hourly feeder load readings">
+      <table id="loadTable" class="load-table" aria-label="Hourly feeder load readings">
         <thead id="loadHead"></thead>
         <tbody id="loadRows"></tbody>
       </table>
@@ -691,8 +703,14 @@ input,select,textarea{font-size:16px}
     <div class="load-date-tools"><label for="consumptionMonthInput">Consumption month</label><input type="month" id="consumptionMonthInput"><span class="muted" id="consumptionMonthStatus" aria-live="polite"></span></div>
     <p class="load-help">Enter durations as hours:minutes (H:MM), for example 7:30. Average availability divides total availability by the calendar days in the selected month. Durations must not exceed 24:00; invalid entries are shown and excluded from totals. Calculated rows update automatically and all entries are saved on this device.</p>
     <div class="muted" id="consumptionValidationStatus" aria-live="polite"></div>
+    <div class="table-zoom-controls" role="group" aria-label="Consumption table zoom">
+      <span>Table zoom</span>
+      <button id="consumptionZoomOut" type="button" aria-label="Zoom out Consumption table" title="Zoom out Consumption table">−</button>
+      <button id="consumptionZoomReset" class="table-zoom-reset" type="button" aria-label="Reset Consumption table zoom to 100%" title="Reset Consumption table zoom to 100%" aria-live="polite">100%</button>
+      <button id="consumptionZoomIn" type="button" aria-label="Zoom in Consumption table" title="Zoom in Consumption table">+</button>
+    </div>
     <div class="consumption-scroll" tabindex="0" aria-label="Scrollable monthly consumption spreadsheet">
-      <table class="consumption-table" aria-label="Monthly feeder availability and consumption">
+      <table id="consumptionTable" class="consumption-table" aria-label="Monthly feeder availability and consumption">
         <colgroup id="consumptionColgroup"><col style="width:48px"><col style="width:185px"></colgroup>
         <thead id="consumptionHead"></thead><tbody id="consumptionRows"></tbody>
       </table>
@@ -1157,6 +1175,62 @@ let data, reportVisible=false, editingId=null;
 let faultRecords=[],editingFaultId=null;
 let equipmentRecords=[],editingEquipmentId=null;
 const $=id=>document.getElementById(id);
+function tableZoomLevels(){return [50,60,70,80,90,100,110,125,150,175,200];}
+function tableZoomStorageKey(name){
+ return name==='consumption'
+  ? 'bedc_substation_consumption_table_zoom_v1'
+  : 'bedc_substation_load_table_zoom_v1';
+}
+function normalizeTableZoom(value){
+ const level=Number(value);
+ return tableZoomLevels().includes(level)?level:100;
+}
+function stepTableZoom(value,direction){
+ const levels=tableZoomLevels();
+ const index=levels.indexOf(normalizeTableZoom(value));
+ const nextIndex=Math.min(levels.length-1,Math.max(0,index+(direction<0?-1:1)));
+ return levels[nextIndex];
+}
+function readTableZoom(name){
+ try{return normalizeTableZoom(localStorage.getItem(tableZoomStorageKey(name)));}
+ catch(e){return 100;}
+}
+function saveTableZoom(name,value){
+ try{localStorage.setItem(tableZoomStorageKey(name),String(normalizeTableZoom(value)));}catch(e){}
+}
+function tableZoomConfig(name){
+ return name==='consumption'
+  ? {label:'Consumption',tableId:'consumptionTable',outId:'consumptionZoomOut',resetId:'consumptionZoomReset',inId:'consumptionZoomIn'}
+  : {label:'Load',tableId:'loadTable',outId:'loadZoomOut',resetId:'loadZoomReset',inId:'loadZoomIn'};
+}
+function applyTableZoom(name,value,persist=false){
+ const level=normalizeTableZoom(value),config=tableZoomConfig(name);
+ const table=$(config.tableId),zoomOut=$(config.outId),reset=$(config.resetId),zoomIn=$(config.inId);
+ if(table){
+  table.style.zoom=String(level/100);
+  table.dataset.zoomLevel=String(level);
+ }
+ if(zoomOut)zoomOut.disabled=level<=tableZoomLevels()[0];
+ if(zoomIn)zoomIn.disabled=level>=tableZoomLevels()[tableZoomLevels().length-1];
+ if(reset){
+  reset.textContent=level+'%';
+  reset.setAttribute('aria-label','Reset '+config.label+' table zoom to 100%. Current zoom '+level+'%');
+  reset.title='Reset '+config.label+' table zoom to 100%';
+ }
+ if(persist)saveTableZoom(name,level);
+ return level;
+}
+function setupTableZoomControls(){
+ for(const name of ['load','consumption']){
+  const config=tableZoomConfig(name);
+  let level=applyTableZoom(name,readTableZoom(name));
+  const zoomOut=$(config.outId),reset=$(config.resetId),zoomIn=$(config.inId);
+  if(zoomOut)zoomOut.addEventListener('click',()=>{level=applyTableZoom(name,stepTableZoom(level,-1),true);});
+  if(reset)reset.addEventListener('click',()=>{level=applyTableZoom(name,100,true);});
+  if(zoomIn)zoomIn.addEventListener('click',()=>{level=applyTableZoom(name,stepTableZoom(level,1),true);});
+ }
+}
+setupTableZoomControls();
 const SUBSTATION_SETTINGS_KEY='bedc_substation_identity_v1';
 function loadSubstationName(){const stored=readStoredJson(SUBSTATION_SETTINGS_KEY);if(stored.missing||!stored.ok)return 'Orogun Injection Substation';const v=stored.value;if(isPlainObject(v)&&typeof v.name==='string'&&v.name.trim())return v.name.trim();rejectStoredShape(SUBSTATION_SETTINGS_KEY,stored.raw);return 'Orogun Injection Substation';}
 let substationName=loadSubstationName();

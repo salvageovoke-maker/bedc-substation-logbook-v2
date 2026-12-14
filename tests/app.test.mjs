@@ -925,7 +925,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v30/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v31/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1708,7 +1708,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v30/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v31/);
 });
 
 
@@ -1800,18 +1800,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v30': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v31': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v30').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v31').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v30': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v31': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -1823,12 +1823,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v30': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v31': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v30').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v31').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -1852,12 +1852,12 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v30').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v31').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v30',
+    'bedc-substation-logbook-pwa-v31',
   ]);
   assert.equal(sw.self.claimed, true);
 
@@ -2432,7 +2432,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v30/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v31/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -2476,7 +2476,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v30/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v31/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -2736,4 +2736,100 @@ test('allowance exhausted label is hidden until an outgoing allowance reaches ze
   assert.equal(exhausted.match(labelPattern)?.[1], undefined,
     'the label is visible only when the outgoing allowance is exhausted');
   assert.match(exhausted, /Allowance exhausted\. An override ON requires a reason\./);
+});
+
+test('Load and Consumption tables have separate persistent zoom controls', () => {
+  for (const id of [
+    'loadZoomOut', 'loadZoomReset', 'loadZoomIn', 'loadTable',
+    'consumptionZoomOut', 'consumptionZoomReset', 'consumptionZoomIn', 'consumptionTable',
+  ]) {
+    assert.match(indexHtml, new RegExp(`id="${id}"`), `missing ${id}`);
+  }
+  assert.match(indexHtml, /aria-label="Zoom out Load table"/);
+  assert.match(indexHtml, /aria-label="Reset Load table zoom to 100%"/);
+  assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
+  assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
+  assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v31/);
+
+  const elements = {};
+  const makeElement = () => ({
+    style: {},
+    dataset: {},
+    disabled: false,
+    textContent: '',
+    title: '',
+    attributes: {},
+    listeners: {},
+    setAttribute(name, value) { this.attributes[name] = value; },
+    addEventListener(name, handler) { this.listeners[name] = handler; },
+    click() { this.listeners.click?.(); },
+  });
+  for (const id of [
+    'loadTable', 'loadZoomOut', 'loadZoomReset', 'loadZoomIn',
+    'consumptionTable', 'consumptionZoomOut', 'consumptionZoomReset', 'consumptionZoomIn',
+  ]) elements[id] = makeElement();
+
+  const store = new Map([
+    ['bedc_substation_load_table_zoom_v1', '70'],
+    ['bedc_substation_consumption_table_zoom_v1', '999'],
+  ]);
+  const sandbox = {
+    $: (id) => elements[id] || null,
+    localStorage: {
+      getItem: (key) => store.has(key) ? store.get(key) : null,
+      setItem: (key, value) => store.set(key, String(value)),
+    },
+  };
+  vm.createContext(sandbox);
+  const names = [
+    'tableZoomLevels', 'tableZoomStorageKey', 'normalizeTableZoom', 'stepTableZoom',
+    'readTableZoom', 'saveTableZoom', 'tableZoomConfig', 'applyTableZoom', 'setupTableZoomControls',
+  ];
+  vm.runInContext(names.map((name) => extractFunction(indexHtml, name)).join('\n'), sandbox, {
+    filename: 'extracted-table-zoom-functions.js',
+  });
+
+  assert.deepEqual([...sandbox.tableZoomLevels()], [50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200]);
+  assert.equal(sandbox.normalizeTableZoom('125'), 125);
+  assert.equal(sandbox.normalizeTableZoom('999'), 100);
+  assert.equal(sandbox.normalizeTableZoom('not-a-number'), 100);
+  assert.equal(sandbox.stepTableZoom(50, -1), 50);
+  assert.equal(sandbox.stepTableZoom(200, 1), 200);
+  assert.notEqual(sandbox.tableZoomStorageKey('load'), sandbox.tableZoomStorageKey('consumption'));
+
+  sandbox.setupTableZoomControls();
+  assert.equal(elements.loadTable.style.zoom, '0.7');
+  assert.equal(elements.loadZoomReset.textContent, '70%');
+  assert.equal(elements.consumptionTable.style.zoom, '1',
+    'an invalid stored Consumption zoom falls back to 100%');
+  assert.equal(elements.consumptionZoomReset.textContent, '100%');
+
+  elements.loadZoomOut.click();
+  assert.equal(elements.loadTable.style.zoom, '0.6');
+  assert.equal(store.get('bedc_substation_load_table_zoom_v1'), '60');
+  elements.loadZoomIn.click();
+  elements.loadZoomIn.click();
+  assert.equal(elements.loadZoomReset.textContent, '80%');
+  elements.loadZoomReset.click();
+  assert.equal(elements.loadTable.style.zoom, '1');
+  assert.equal(store.get('bedc_substation_load_table_zoom_v1'), '100');
+
+  elements.consumptionZoomIn.click();
+  assert.equal(elements.consumptionTable.style.zoom, '1.1');
+  assert.equal(store.get('bedc_substation_consumption_table_zoom_v1'), '110');
+  assert.equal(elements.loadTable.style.zoom, '1',
+    'changing Consumption zoom must not change Load zoom');
+
+  for (let i = 0; i < 12; i += 1) elements.consumptionZoomIn.click();
+  assert.equal(elements.consumptionZoomReset.textContent, '200%');
+  assert.equal(elements.consumptionTable.style.zoom, '2');
+  assert.equal(elements.consumptionZoomIn.disabled, true);
+  assert.equal(elements.consumptionZoomOut.disabled, false);
+
+  for (let i = 0; i < 12; i += 1) elements.loadZoomOut.click();
+  assert.equal(elements.loadZoomReset.textContent, '50%');
+  assert.equal(elements.loadTable.style.zoom, '0.5');
+  assert.equal(elements.loadZoomOut.disabled, true);
+  assert.equal(elements.loadZoomIn.disabled, false);
 });
