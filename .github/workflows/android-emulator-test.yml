@@ -1,0 +1,149 @@
+name: Android Emulator Test
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android-emulator-test.yml'
+      - 'tests/emulator/**'
+      - 'index.html'
+      - 'android-version.json'
+      - 'capacitor.config.ts'
+  workflow_dispatch:
+    inputs:
+      signed_build_run_id:
+        description: Build Android run ID containing the signed release artifact
+        required: true
+        default: '49476420497'
+        type: string
+      signed_artifact_name:
+        description: Signed release artifact name in that run
+        required: true
+        default: bedc-substation-logbook-signed-release
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  emulator:
+    name: Install and test signed APK on API 35 emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      SIGNED_BUILD_RUN_ID: ${{ inputs.signed_build_run_id || '49476420497' }}
+      SIGNED_ARTIFACT_NAME: ${{ inputs.signed_artifact_name || 'bedc-substation-logbook-signed-release' }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.14.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Run existing app tests
+        run: npm test
+
+      - name: Run emulator-driver unit tests
+        run: python3 -m unittest discover -s tests/emulator -p 'test_*.py' -v
+
+      - name: Download exact signed release artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ env.SIGNED_ARTIFACT_NAME }}
+          path: signed-release
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.SIGNED_BUILD_RUN_ID }}
+
+      - name: Set up Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 21.0.5
+
+      - name: Set up Android SDK tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          cmdline-tools-version: 15859902
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Verify signed APK identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p emulator-results
+          mapfile -t apks < <(find signed-release -type f -name '*.apk' | sort)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one APK in the signed artifact, found ${#apks[@]}"
+            find signed-release -type f -print
+            exit 1
+          fi
+          APK="${apks[0]}"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          sha256sum "$APK" | tee emulator-results/apk-sha256.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" \
+            | tee emulator-results/apk-badging.txt
+          grep -q "package: name='com.bedc.substationlogbook' versionCode='5' versionName='1.2.2'" \
+            emulator-results/apk-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" \
+            | tee emulator-results/apk-signing.txt
+          grep -qi '64:3c:94:24:5c:08:ea:85:b0:9b:ef:cd:35:c2:70:9a:a2:43:40:27:8e:5a:86:5f:f4:cc:68:ae:7e:76:6c:6c' \
+            emulator-results/apk-signing.txt
+          unzip -l "$APK" > emulator-results/apk-contents.txt
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install and test APK on API 35 emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 4096M
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: >-
+            python3 tests/emulator/emulator_ui_test.py
+            --apk "$APK_PATH"
+            --output emulator-results
+
+      - name: Add emulator report to job summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f emulator-results/report.md ]; then
+            cat emulator-results/report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '## Android emulator test' >> "$GITHUB_STEP_SUMMARY"
+            echo 'No report.md was produced. Check the uploaded logcat and workflow log.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload emulator report, screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bedc-logbook-android-emulator-test
+          path: emulator-results
+          if-no-files-found: warn
+          retention-days: 30
