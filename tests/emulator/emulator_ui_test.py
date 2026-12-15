@@ -327,6 +327,13 @@ class Driver:
                 )
         (directory / f"{safe}.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+    def write_report(self) -> None:
+        try:
+            (self.output / "report.json").write_text(json.dumps(asdict(self.report), indent=2), encoding="utf-8")
+            (self.output / "report.md").write_text(self.report.markdown(), encoding="utf-8")
+        except Exception:
+            pass
+
     def check(self, name: str, action: Callable[[], str]) -> bool:
         started = time.time()
         try:
@@ -348,6 +355,8 @@ class Driver:
             )
             self.recover()
             return False
+        finally:
+            self.write_report()
 
     def not_tested(self, name: str, detail: str) -> None:
         self.report.add(Result(name, "not_tested", detail, self.shot(name)))
@@ -448,7 +457,7 @@ class Driver:
         text: str,
         *,
         exact: bool = False,
-        max_scrolls: int = 10,
+        max_scrolls: int = 6,
         direction: str = "down",
     ) -> Node:
         # A previous check may leave the page below the target. Search in the
@@ -517,7 +526,7 @@ class Driver:
         raise AssertionError(f"Could not tap {text!r} after {anchor!r}")
 
     def scroll_top(self) -> None:
-        for _ in range(6):
+        for _ in range(3):
             self.adb.scroll_up()
 
     def go_tab(self, tab: str, heading: str) -> None:
@@ -538,13 +547,13 @@ class Driver:
         # the gesture on a tab button.
         for direction in (forward, not forward):
             attempts = 0
-            while node is None and attempts < 16:
+            while node is None and attempts < 8:
                 anchor = self.find(self.current_tab, exact=True) or self.find("Dashboard", exact=True)
                 y = anchor.center[1] if anchor is not None else int(self.adb.height * 0.21)
                 if direction:
-                    self.adb.swipe(int(self.adb.width * 0.94), y, int(self.adb.width * 0.06), y, 800)
+                    self.adb.swipe(int(self.adb.width * 0.88), y, int(self.adb.width * 0.18), y, 450)
                 else:
-                    self.adb.swipe(int(self.adb.width * 0.06), y, int(self.adb.width * 0.94), y, 800)
+                    self.adb.swipe(int(self.adb.width * 0.18), y, int(self.adb.width * 0.88), y, 450)
                 node = self.find(tab, exact=True)
                 attempts += 1
             if node is not None:
@@ -719,6 +728,15 @@ class Suite:
         self.output = output
         self.backup_name = ""
 
+    def tab_check(self, tab: str, heading: str) -> None:
+        self.d.check(f"Tab: {tab}", lambda: (self.d.go_tab(tab, heading), f"{tab} tab rendered with heading {heading!r}.")[1])
+
+    def relaunch_dashboard(self) -> None:
+        self.adb.shell(f"am force-stop {PACKAGE}")
+        self.d.launch()
+        self.d.current_tab = "Dashboard"
+        self.d.wait_for("Substation Dashboard", timeout=15)
+
     def install_and_launch(self) -> None:
         def install() -> str:
             if not self.apk.is_file():
@@ -791,48 +809,32 @@ class Suite:
         self.d.check("Launcher icon and label", icon)
 
     def tabs_and_dashboard(self) -> None:
-        tabs = [
-            ("Dashboard", "Substation Dashboard"),
-            ("Log", "Operational day"),
-            ("Load", "Feeder Load Record"),
-            ("Consumption", "Monthly Feeder Availability and Consumption"),
-            ("Trends", "Load Trend Analysis"),
-            ("Archive", "Historical Report Archive"),
-            ("Outage Register", "Outage and Fault Register"),
-            ("Equipment", "Equipment Inspection Register"),
-            ("Alerts", "Operational Alerts"),
-            ("Backup", "Backup and Restore"),
-            ("Settings", "Substation Name"),
-        ]
-        for tab, heading in tabs:
-            self.d.check(
-                f"Tab: {tab}",
-                lambda tab=tab, heading=heading: (
-                    self.d.go_tab(tab, heading),
-                    f"{tab} tab rendered with heading {heading!r}.",
-                )[1],
-            )
+        self.tab_check("Dashboard", "Substation Dashboard")
 
         def dashboard_buttons() -> str:
-            self.d.go_tab("Dashboard", "Substation Dashboard")
+            # Relaunching returns to Dashboard without relying on reverse
+            # horizontal tab swipes.
+            self.relaunch_dashboard()
             self.d.tap_text("Open Feeder Log", exact=True)
             self.d.wait_for("Operational day")
-            self.d.go_tab("Dashboard", "Substation Dashboard")
+            self.relaunch_dashboard()
             self.d.tap_text("View Load Readings", exact=True)
             self.d.wait_for("Feeder Load Record")
-            self.d.go_tab("Dashboard", "Substation Dashboard")
+            self.relaunch_dashboard()
             self.d.tap_text("Daily Report", exact=True)
             self.d.wait_for("Daily Availability Report")
-            self.d.go_tab("Dashboard", "Substation Dashboard")
+            self.relaunch_dashboard()
             review = self.d.find("Review alerts", exact=True)
             if review is not None:
                 self.adb.tap_node(review)
                 self.d.wait_for("Operational Alerts")
+                self.relaunch_dashboard()
             return "Dashboard navigation buttons opened Log, Load, Daily Report and Alerts where present."
 
         self.d.check("Dashboard buttons", dashboard_buttons)
 
     def log_flow(self) -> None:
+        self.tab_check("Log", "Operational day")
         def switch_on() -> str:
             self.d.go_tab("Log", "Operational day")
             self.d.tap_after("Abraka 33kV feeder", "ON")
@@ -926,6 +928,7 @@ class Suite:
         self.d.check("Log session-time dialog", session_dialog)
 
     def load_and_trends(self) -> None:
+        self.tab_check("Load", "Feeder Load Record")
         def zoom_and_readings() -> str:
             self.d.go_tab("Load", "Feeder Load Record")
             self.d.tap_text("Zoom out Load table")
@@ -1022,8 +1025,6 @@ class Suite:
             self.d.scroll_to("Phase Imbalance Analysis")
             return "Trends rendered overview, energy, phase-current and imbalance sections; Refresh worked."
 
-        self.d.check("Trends sections and Refresh", trends)
-
         def clear_load_cancel() -> str:
             self.d.go_tab("Load", "Feeder Load Record")
             self.d.tap_text("Clear selected date", exact=True)
@@ -1031,8 +1032,11 @@ class Suite:
             return f"Clear selected date native dialog cancelled with {label}; readings retained."
 
         self.d.check("Load Clear selected date dialog", clear_load_cancel)
+        self.tab_check("Trends", "Load Trend Analysis")
+        self.d.check("Trends sections and Refresh", trends)
 
     def consumption_archive(self) -> None:
+        self.tab_check("Consumption", "Monthly Feeder Availability and Consumption")
         def consumption() -> str:
             self.d.go_tab("Consumption", "Monthly Feeder Availability and Consumption")
             self.d.tap_text("Zoom out Consumption table")
@@ -1078,8 +1082,6 @@ class Suite:
             label = self.d.accept_native_dialog("Cancel")
             return f"Archive search/View worked, TXT downloaded as {name}, Delete dialog cancelled with {label}."
 
-        self.d.check("Archive Refresh, search, View, Download and Delete dialog", archive)
-
         def clear_consumption_cancel() -> str:
             self.d.go_tab("Consumption", "Monthly Feeder Availability and Consumption")
             self.d.tap_text("Clear consumption data", exact=True)
@@ -1087,8 +1089,11 @@ class Suite:
             return f"Clear consumption native dialog cancelled with {label}."
 
         self.d.check("Consumption Clear dialog", clear_consumption_cancel)
+        self.tab_check("Archive", "Historical Report Archive")
+        self.d.check("Archive Refresh, search, View, Download and Delete dialog", archive)
 
     def outage_equipment(self) -> None:
+        self.tab_check("Outage Register", "Outage and Fault Register")
         def outage() -> str:
             self.d.go_tab("Outage Register", "Outage and Fault Register")
             self.d.choose_select_after("Outage cause / category", "Protection trip")
@@ -1140,9 +1145,10 @@ class Suite:
             label = self.d.accept_native_dialog("Cancel")
             return f"Equipment saved/searched/exported as {name}; Edit cancelled; Delete dialog cancelled with {label}."
 
+        self.tab_check("Equipment", "Equipment Inspection Register")
         self.d.check("Equipment add, search, export, Edit and Delete dialog", equipment)
 
-    def alerts_notifications_settings(self) -> None:
+    def alerts_notifications(self) -> None:
         def alerts() -> str:
             self.d.go_tab("Alerts", "Operational Alerts")
             self.d.tap_text("Refresh", exact=True)
@@ -1155,6 +1161,7 @@ class Suite:
             time.sleep(1)
             return "Alerts refreshed, showed test conditions and Open related record navigated."
 
+        self.tab_check("Alerts", "Operational Alerts")
         self.d.check("Operational Alerts and related-record button", alerts)
 
         def alert_settings() -> str:
@@ -1233,6 +1240,8 @@ class Suite:
 
         self.d.check("Android notification delivery", notification)
 
+    def settings_flow(self) -> None:
+        self.tab_check("Settings", "Substation Name")
         def settings() -> str:
             self.d.go_tab("Settings", "Substation Name")
             self.d.set_field_after("Full substation name", "Orogun Injection Substation")
@@ -1248,6 +1257,7 @@ class Suite:
 
         self.d.check("Settings save buttons", settings)
 
+
     def backup_restore(self) -> None:
         def persistent() -> str:
             self.d.go_tab("Backup", "Backup and Restore")
@@ -1258,6 +1268,7 @@ class Suite:
                 raise AssertionError("Persistent-storage request gave no visible result")
             return "Request persistent storage returned a visible storage status."
 
+        self.tab_check("Backup", "Backup and Restore")
         self.d.check("Backup persistent-storage request", persistent)
 
         def plain_backup() -> str:
@@ -1323,6 +1334,7 @@ class Suite:
         self.d.check("Backup restore through Android file picker", restore)
 
     def rollover_and_reset(self) -> None:
+        self.relaunch_dashboard()
         def start_new_day_current() -> str:
             self.d.go_tab("Log", "Operational day")
             self.d.tap_text("Start New Day", exact=True)
@@ -1356,6 +1368,7 @@ class Suite:
         self.d.check("Start New Day full rollover", start_new_day_rollover)
 
         def reset_cancel_then_confirm() -> str:
+            self.relaunch_dashboard()
             self.d.go_tab("Log", "Operational day")
             self.d.tap_text("Reset session", exact=True)
             label = self.d.accept_native_dialog("Cancel")
@@ -1396,8 +1409,9 @@ class Suite:
         self.load_and_trends()
         self.consumption_archive()
         self.outage_equipment()
-        self.alerts_notifications_settings()
+        self.alerts_notifications()
         self.backup_restore()
+        self.settings_flow()
         self.rollover_and_reset()
         self.final_state()
 
