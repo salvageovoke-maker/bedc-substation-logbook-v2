@@ -1201,7 +1201,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v37/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v38/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -2111,7 +2111,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v37/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v38/);
 });
 
 
@@ -2203,18 +2203,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v37': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v38': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v37').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v38').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v37': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v38': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -2226,12 +2226,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v37': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v38': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v37').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v38').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -2255,12 +2255,12 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v37').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v38').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v37',
+    'bedc-substation-logbook-pwa-v38',
   ]);
   assert.equal(sw.self.claimed, true);
 
@@ -2837,7 +2837,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v37/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v38/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -2868,6 +2868,17 @@ test('approved transformer icon assets have expected dimensions and references',
     assert.match(svg, /href="data:image\/png;base64,/);
   }
 
+  for (const [svgPath, pngPath] of [
+    ['icon-192.svg', 'icon-192.png'],
+    ['icon-512.svg', 'icon-512.png'],
+    ['apple-touch-icon.svg', 'apple-touch-icon.png'],
+    ['assets/icon.svg', 'assets/icon.png'],
+    ['assets/splash.svg', 'assets/splash.png'],
+  ]) {
+    const embedded = read(svgPath).match(/href="data:image\/png;base64,([^"]+)"/)[1];
+    assert.equal(embedded, readFileSync(join(root, pngPath)).toString('base64'), `${svgPath} embeds ${pngPath}`);
+  }
+
   const manifest = JSON.parse(read('manifest.webmanifest'));
   assert.equal(manifest.background_color, '#141549');
   assert.equal(manifest.theme_color, '#141549');
@@ -2881,7 +2892,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v37/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v38/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -3441,7 +3452,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v37/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v38/);
 
   const elements = {};
   const makeElement = () => ({
@@ -3750,5 +3761,5 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v37/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v38/);
 });
