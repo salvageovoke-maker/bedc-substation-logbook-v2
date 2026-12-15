@@ -1,5 +1,14 @@
 # BEDC Substation Logbook PWA
 
+## Release 1.2.1
+
+Android version name **1.2.1**, version code **4**. This release prepares the updates made since version 1.2.0 for a signed Android APK and AAB build:
+
+- Monthly report Total Availability now displays cumulative totals above 24 hours instead of Nil, while individual daily entries remain limited to 24:00. Total, Average, Previous, Present and Consumption remain aligned to the correct feeder column and bottom rows for months with 28, 29, 30 or 31 days.
+- App icons use the approved transformer artwork with the lightning bolt restored to its original size and kept centered in the transformer body.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
+
 ## Release 1.2.0
 
 Android version name **1.2.0**, version code **3**. This release prepares the updates made since version 1.1.0 for a signed Android APK and AAB build:
