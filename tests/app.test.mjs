@@ -168,6 +168,13 @@ function loadAppFunctions(loadData = {}, options = {}) {
       '11d': { R: 'out2bR', Y: 'out2bY', B: 'out2bB', energy: 'out2bEnergy' },
     },
     topology: { incomerCount: 1 },
+    AUTO_CONSUMPTION_AVAILABILITY_START_DATE: '2026-12-15',
+    CONS_COL_IDS: ['33', '11b', '11a', '11c', '11d'],
+    consumptionData: options.consumptionData || {
+      monthKey: '2026-12', months: {},
+      durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
+      previous: ['', '', '', '', ''], present: ['', '', '', '', ''],
+    },
     outgoingTableOrder: () => [{ id: '11b' }, { id: '11a' }],
     activeIncomers: () => [{ name: '11kV Incomer 1' }],
     feederBaseName: (id) => id === '11a' ? 'Orhoerha/Emonu' : 'Fed. Polytechnic',
@@ -198,7 +205,9 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'loadDayRows', 'loadRow',
     'countLoadReadings', 'assignUndatedReadings',
     'loadSlotTimestamp', 'loadSlotFeederStatus', 'loadFieldFeederId', 'loadSlotInService', 'effectiveLoadValues', 'readingValueError', 'formatReadingNumber', 'planMissingReadings', 'trendRows', 'trendHas', 'trendNum', 'phaseImbalance', 'imbalanceStats', 'feederLoadSummary', 'latestLoadValue', 'dashboardEnergy', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'faultDuration', 'equipmentDueDateLabel',
-    'buildDailyReport', 'renderDailyReport', 'planOperationalDayRollover', 'renderLoadRows', 'feederCard', 'render', 'openModal', 'deleteEvent',
+    'buildDailyReport', 'renderDailyReport', 'blankConsumptionSheet', 'normalizeConsumptionSheet',
+    'consumptionAvailabilityText', 'consumptionAvailabilityTotals', 'planConsumptionAvailabilityFill',
+    'planOperationalDayRollover', 'renderLoadRows', 'feederCard', 'render', 'openModal', 'deleteEvent',
     'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'isEncryptedBackup', 'validateBackup', 'feederEscape', 'csvCell', 'csvText', 'backupDownloadMessage',
   ];
   const code = names.map((name) => extractFunction(indexHtml, name)).join('\n');
@@ -487,6 +496,146 @@ test('multi-day rollover archives completed dates and preserves today', () => {
   assert.deepEqual(Object.keys(plan.newLoad.days), ['2026-12-14']);
   assert.equal(plan.newLoad.days['2026-12-14']['00'].orhoR, 30);
   assert.equal(plan.newLoad.undated['01'].incomer, 5);
+});
+
+test('consumption availability fill starts on 15 Dec and uses correct columns', () => {
+  const app = loadAppFunctions();
+  const hour = 3600000;
+  const blankSheet = () => ({
+    durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
+    previous: ['', '', '', '', ''],
+    present: ['', '', '', '', ''],
+  });
+  const current = {
+    monthKey: '2026-12',
+    months: {},
+    ...blankSheet(),
+    previous: [100, 90, 80, '', ''],
+    present: [130, 111, 95, '', ''],
+  };
+  current.durations[13] = ['4:00', '5:00', '6:00', '', ''];
+  current.durations[14] = ['1:00', '2:00', '3:00', '', ''];
+  const totals = {
+    '2026-12-14': {
+      '33': { on: 12 * hour }, '11b': { on: 11 * hour }, '11a': { on: 10 * hour },
+    },
+    '2026-12-15': {
+      '33': { on: 24 * hour },
+      '11b': { on: 7 * hour + 30 * 60000 + 45000 },
+      '11a': { on: 0 },
+    },
+  };
+
+  const plan = app.planConsumptionAvailabilityFill(
+    structuredClone(current),
+    ['2026-12-14', '2026-12-15'],
+    totals,
+    ['33', '11b', '11a'],
+  );
+
+  assert.deepEqual([...plan.filledDates], ['2026-12-15']);
+  assert.deepEqual([...plan.data.durations[13]], ['4:00', '5:00', '6:00', '', ''],
+    '14 Dec is not backfilled');
+  assert.deepEqual([...plan.data.durations[14]], ['24:00', '7:30', '0:00', '', ''],
+    '33kV, Fed. Polytechnic and Orhoerha/Emonu use their mapped columns; seconds floor and zero is explicit');
+  assert.deepEqual([...plan.data.previous], [100, 90, 80, '', '']);
+  assert.deepEqual([...plan.data.present], [130, 111, 95, '', '']);
+  assert.deepEqual(current.durations[14], ['1:00', '2:00', '3:00', '', ''],
+    'planning does not mutate the current sheet before rollover confirmation');
+
+  const beforeStart = app.planConsumptionAvailabilityFill(
+    structuredClone(current), ['2026-12-14'], totals, ['33', '11b', '11a'],
+  );
+  assert.deepEqual([...beforeStart.filledDates], []);
+  assert.deepEqual(JSON.parse(JSON.stringify(beforeStart.data)), current);
+});
+
+test('consumption availability totals use the completed operational day', () => {
+  const start = new Date(2026, 11, 15).getTime();
+  const data = {
+    start,
+    operationalDate: '2026-12-15',
+    events: [
+      { id: 'a', feeder: '33', action: 'ON', time: start, order: 1 },
+      { id: 'b', feeder: '33', action: 'OFF', time: new Date(2026, 11, 15, 7, 30, 45).getTime(), order: 2 },
+      { id: 'c', feeder: '11b', action: 'ON', time: new Date(2026, 11, 15, 1).getTime(), order: 3 },
+      { id: 'd', feeder: '11b', action: 'OFF', time: new Date(2026, 11, 15, 3, 0, 59).getTime(), order: 4 },
+    ],
+  };
+  const app = loadAppFunctions({}, { data });
+  const totals = app.consumptionAvailabilityTotals(['2026-12-14', '2026-12-15']);
+  assert.deepEqual(Object.keys(totals), ['2026-12-15']);
+  assert.equal(app.consumptionAvailabilityText(totals['2026-12-15']['33'].on), '7:30');
+  assert.equal(app.consumptionAvailabilityText(totals['2026-12-15']['11b'].on), '2:00');
+  assert.equal(app.consumptionAvailabilityText(totals['2026-12-15']['11a'].on), '0:00');
+  assert.equal(app.consumptionAvailabilityText(25 * 3600000), '24:00');
+});
+
+test('consumption availability fill crosses months without changing selected month', () => {
+  const app = loadAppFunctions();
+  const hour = 3600000;
+  const blankSheet = () => ({
+    durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
+    previous: ['', '', '', '', ''],
+    present: ['', '', '', '', ''],
+  });
+  const december = {
+    ...blankSheet(),
+    previous: [200, 190, 180, '', ''],
+    present: [240, 220, 205, '', ''],
+  };
+  const current = {
+    monthKey: '2027-01',
+    months: { '2026-12': december },
+    ...blankSheet(),
+    previous: [240, 220, 205, '', ''],
+    present: ['', '', '', '', ''],
+  };
+  current.durations[0] = ['9:00', '9:00', '9:00', '', ''];
+  const totals = {
+    '2026-12-31': {
+      '33': { on: 20 * hour }, '11b': { on: 16 * hour }, '11a': { on: 5 * hour },
+    },
+    '2027-01-01': {
+      '33': { on: 18 * hour + 15 * 60000 },
+      '11b': { on: 12 * hour + 5 * 60000 },
+      '11a': { on: 4 * hour + 59 * 60000 },
+    },
+  };
+
+  const plan = app.planConsumptionAvailabilityFill(
+    structuredClone(current),
+    ['2026-12-31', '2027-01-01'],
+    totals,
+    ['33', '11b', '11a'],
+  );
+
+  assert.deepEqual([...plan.filledDates], ['2026-12-31', '2027-01-01']);
+  assert.equal(plan.data.monthKey, '2027-01', 'selected month stays selected');
+  assert.deepEqual([...plan.data.months['2026-12'].durations[30]], ['20:00', '16:00', '5:00', '', '']);
+  assert.deepEqual([...plan.data.durations[0]], ['18:15', '12:05', '4:59', '', '']);
+  assert.deepEqual([...plan.data.months['2026-12'].previous], [200, 190, 180, '', '']);
+  assert.deepEqual([...plan.data.months['2026-12'].present], [240, 220, 205, '', '']);
+  assert.deepEqual([...plan.data.previous], [240, 220, 205, '', '']);
+  assert.deepEqual([...plan.data.present], ['', '', '', '', '']);
+
+  const otherSelected = {
+    monthKey: '2026-11',
+    months: {},
+    ...blankSheet(),
+    previous: [10, 20, 30, '', ''],
+    present: [40, 50, 60, '', ''],
+  };
+  const decemberPlan = app.planConsumptionAvailabilityFill(
+    structuredClone(otherSelected),
+    ['2026-12-15'],
+    { '2026-12-15': totals['2026-12-31'] },
+    ['33', '11b', '11a'],
+  );
+  assert.equal(decemberPlan.data.monthKey, '2026-11');
+  assert.deepEqual([...decemberPlan.data.months['2026-12'].durations[14]], ['20:00', '16:00', '5:00', '', '']);
+  assert.deepEqual([...decemberPlan.data.previous], [10, 20, 30, '', '']);
+  assert.deepEqual([...decemberPlan.data.present], [40, 50, 60, '', '']);
 });
 
 test('daily report uses the selected date for availability and readings', () => {
@@ -975,7 +1124,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v34/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v35/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1759,7 +1908,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v34/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v35/);
 });
 
 
@@ -1851,18 +2000,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v34': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v35': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v34').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v35').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v34': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v35': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -1874,12 +2023,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v34': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v35': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v34').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v35').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -1903,12 +2052,12 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v34').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v35').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v34',
+    'bedc-substation-logbook-pwa-v35',
   ]);
   assert.equal(sw.self.claimed, true);
 
@@ -2483,7 +2632,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v34/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v35/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -2527,7 +2676,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v34/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v35/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -2737,6 +2886,7 @@ test('rollover succeeds when the post-save Trends refresh fails', async () => {
   const KEY = 'operations';
   const LOAD_KEY = 'load';
   const ARCHIVE_KEY = 'archive';
+  const CONSUMPTION_KEY = 'consumption';
   const oldData = {
     start: new Date(2026, 11, 13).getTime(),
     operationalDate: '2026-12-13',
@@ -2751,6 +2901,7 @@ test('rollover succeeds when the post-save Trends refresh fails', async () => {
     [KEY, JSON.stringify(oldData)],
     [LOAD_KEY, JSON.stringify(oldLoad)],
     [ARCHIVE_KEY, 'old-archive'],
+    [CONSUMPTION_KEY, 'old-consumption'],
   ]);
   const alerts = [];
   const rollbackCalls = [];
@@ -2768,7 +2919,11 @@ test('rollover succeeds when the post-save Trends refresh fails', async () => {
     KEY,
     LOAD_KEY,
     ARCHIVE_KEY,
+    CONSUMPTION_KEY,
+    AUTO_CONSUMPTION_AVAILABILITY_START_DATE: '2026-12-15',
+    consumptionData: { monthKey: '2026-12', months: {}, durations: [], previous: [], present: [] },
     storageStale: new Set(),
+    storageBlocked: new Map(),
     localStorage: {
       getItem: (key) => (store.has(key) ? store.get(key) : null),
       setItem: (key, value) => store.set(key, String(value)),
@@ -2783,6 +2938,11 @@ test('rollover succeeds when the post-save Trends refresh fails', async () => {
     buildDailyReport: () => 'daily report',
     saveReportToArchive: () => store.set(ARCHIVE_KEY, 'archived-report'),
     downloadBackup: () => {},
+    outgoingTableOrder: () => [{ id: '11b' }, { id: '11a' }],
+    consumptionAvailabilityTotals: () => ({}),
+    planConsumptionAvailabilityFill: (current) => ({ data: structuredClone(current), filledDates: [] }),
+    saveConsumption: () => { throw new Error('consumption must not be written before 15 Dec'); },
+    renderConsumption: () => { throw new Error('consumption must not render when nothing was filled'); },
     timestampForDateKey: () => new Date(2026, 11, 14).getTime(),
     replayRange: () => ({ states: {} }),
     planOperationalDayRollover: () => ({
@@ -2825,7 +2985,196 @@ test('rollover succeeds when the post-save Trends refresh fails', async () => {
   assert.equal(JSON.parse(store.get(KEY)).operationalDate, '2026-12-14');
   assert.deepEqual(Object.keys(JSON.parse(store.get(LOAD_KEY)).days), ['2026-12-14']);
   assert.equal(store.get(ARCHIVE_KEY), 'archived-report');
+  assert.equal(store.get(CONSUMPTION_KEY), 'old-consumption');
   assert.deepEqual(rollbackCalls, []);
+});
+
+test('rollover consumption fill is transactional and guarded', async () => {
+  const KEY = 'operations';
+  const LOAD_KEY = 'load';
+  const ARCHIVE_KEY = 'archive';
+  const CONSUMPTION_KEY = 'consumption';
+
+  async function runScenario({
+    confirmResults = [true, true],
+    saveConsumptionResult = true,
+    staleConsumption = false,
+    blockedConsumption = false,
+    crossTabConsumption = false,
+  } = {}) {
+    const oldData = {
+      start: new Date(2026, 11, 15).getTime(),
+      operationalDate: '2026-12-15',
+      events: [],
+    };
+    const oldLoad = {
+      version: 2,
+      days: { '2026-12-15': { '00': { orhoR: 60 } } },
+      undated: {},
+    };
+    const oldConsumption = {
+      monthKey: '2026-12',
+      months: {},
+      durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
+      previous: [100, 90, 80, '', ''],
+      present: [130, 111, 95, '', ''],
+    };
+    oldConsumption.durations[14] = ['1:00', '2:00', '3:00', '', ''];
+    const store = new Map([
+      [KEY, JSON.stringify(oldData)],
+      [LOAD_KEY, JSON.stringify(oldLoad)],
+      [ARCHIVE_KEY, 'old-archive'],
+      [CONSUMPTION_KEY, JSON.stringify(oldConsumption)],
+    ]);
+    const alerts = [];
+    const confirms = [];
+    let confirmIndex = 0;
+    let saveConsumptionCalls = 0;
+    let renderConsumptionCalls = 0;
+    let downloadCalls = 0;
+    const elements = {
+      reports: { innerHTML: '' },
+      dailyReportBox: { classList: { remove() {} } },
+    };
+    const sandbox = {
+      console,
+      data: structuredClone(oldData),
+      loadData: structuredClone(oldLoad),
+      consumptionData: structuredClone(oldConsumption),
+      selectedLoadDate: '2026-12-15',
+      reportVisible: true,
+      KEY,
+      LOAD_KEY,
+      ARCHIVE_KEY,
+      CONSUMPTION_KEY,
+      AUTO_CONSUMPTION_AVAILABILITY_START_DATE: '2026-12-15',
+      storageStale: new Set(staleConsumption ? [CONSUMPTION_KEY] : []),
+      storageBlocked: new Map(blockedConsumption ? [[CONSUMPTION_KEY, { label: 'monthly consumption' }]] : []),
+      storageKnownRaw: new Map(),
+      localStorage: {
+        getItem: (key) => (store.has(key) ? store.get(key) : null),
+        setItem: (key, value) => store.set(key, String(value)),
+        removeItem: (key) => store.delete(key),
+      },
+      localDateKey: () => '2026-12-16',
+      operationalDateForData: () => '2026-12-15',
+      completedOperationalDates: () => ['2026-12-15'],
+      formatDateKey: (dateKey) => dateKey,
+      confirm: (message) => {
+        confirms.push(message);
+        const result = confirmResults[confirmIndex] ?? true;
+        confirmIndex += 1;
+        if (crossTabConsumption && confirmIndex === 2) {
+          store.set(CONSUMPTION_KEY, 'external-consumption');
+        }
+        return result;
+      },
+      alert: (message) => alerts.push(message),
+      buildDailyReport: () => 'daily report',
+      saveReportToArchive: () => store.set(ARCHIVE_KEY, 'archived-report'),
+      downloadBackup: () => { downloadCalls += 1; },
+      outgoingTableOrder: () => [{ id: '11b' }, { id: '11a' }],
+      consumptionAvailabilityTotals: () => ({}),
+      planConsumptionAvailabilityFill: (current) => {
+        const planned = structuredClone(current);
+        planned.durations[14] = ['24:00', '7:30', '0:00', '', ''];
+        return { data: planned, filledDates: ['2026-12-15'] };
+      },
+      timestampForDateKey: () => new Date(2026, 11, 16).getTime(),
+      replayRange: () => ({ states: {} }),
+      planOperationalDayRollover: () => ({
+        newData: {
+          start: new Date(2026, 11, 16).getTime(),
+          operationalDate: '2026-12-16',
+          events: [],
+        },
+        newLoad: { version: 2, days: { '2026-12-16': {} }, undated: {} },
+        carryEvents: [],
+      }),
+      normalizeTimeline: () => {},
+      save: () => { store.set(KEY, JSON.stringify(sandbox.data)); return true; },
+      saveReadings: () => { store.set(LOAD_KEY, JSON.stringify(sandbox.loadData)); return true; },
+      saveConsumption: () => {
+        saveConsumptionCalls += 1;
+        if (!saveConsumptionResult) return false;
+        store.set(CONSUMPTION_KEY, JSON.stringify(sandbox.consumptionData));
+        return true;
+      },
+      renderConsumption: () => { renderConsumptionCalls += 1; },
+      $: (id) => elements[id] || null,
+      render: () => {},
+      renderLoadRows: () => {},
+      renderDashboard: () => {},
+      renderLoadTrends: () => {},
+      feederName: (id) => id,
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(
+      ['restoreRawStorage', 'rollbackRawIfUnchanged', 'startNewOperationalDay']
+        .map((name) => extractFunction(indexHtml, name)).join('\n'),
+      sandbox,
+      { filename: 'extracted-rollover-consumption-transaction.js' },
+    );
+    await sandbox.startNewOperationalDay();
+    return {
+      sandbox, store, alerts, confirms, oldData, oldLoad, oldConsumption,
+      saveConsumptionCalls, renderConsumptionCalls, downloadCalls,
+    };
+  }
+
+  const success = await runScenario();
+  assert.match(success.confirms[0], /Consumption availability will be entered for 2026-12-15/);
+  assert.equal(JSON.parse(success.store.get(KEY)).operationalDate, '2026-12-16');
+  assert.deepEqual(Object.keys(JSON.parse(success.store.get(LOAD_KEY)).days), ['2026-12-16']);
+  assert.equal(success.store.get(ARCHIVE_KEY), 'archived-report');
+  const savedConsumption = JSON.parse(success.store.get(CONSUMPTION_KEY));
+  assert.deepEqual(savedConsumption.durations[14], ['24:00', '7:30', '0:00', '', '']);
+  assert.deepEqual(savedConsumption.previous, [100, 90, 80, '', '']);
+  assert.deepEqual(savedConsumption.present, [130, 111, 95, '', '']);
+  assert.equal(success.saveConsumptionCalls, 1);
+  assert.equal(success.renderConsumptionCalls, 1);
+  assert.match(success.alerts[0], /Consumption availability filled for 2026-12-15/);
+
+  const cancelled = await runScenario({ confirmResults: [true, false] });
+  assert.equal(cancelled.downloadCalls, 1);
+  assert.equal(cancelled.saveConsumptionCalls, 0);
+  assert.equal(cancelled.store.get(KEY), JSON.stringify(cancelled.oldData));
+  assert.equal(cancelled.store.get(LOAD_KEY), JSON.stringify(cancelled.oldLoad));
+  assert.equal(cancelled.store.get(ARCHIVE_KEY), 'old-archive');
+  assert.equal(cancelled.store.get(CONSUMPTION_KEY), JSON.stringify(cancelled.oldConsumption));
+  assert.deepEqual(cancelled.sandbox.consumptionData, cancelled.oldConsumption);
+
+  const failed = await runScenario({ saveConsumptionResult: false });
+  assert.equal(failed.saveConsumptionCalls, 1);
+  assert.equal(failed.store.get(KEY), JSON.stringify(failed.oldData));
+  assert.equal(failed.store.get(LOAD_KEY), JSON.stringify(failed.oldLoad));
+  assert.equal(failed.store.get(ARCHIVE_KEY), 'old-archive');
+  assert.equal(failed.store.get(CONSUMPTION_KEY), JSON.stringify(failed.oldConsumption));
+  assert.deepEqual(JSON.parse(JSON.stringify(failed.sandbox.data)), failed.oldData);
+  assert.deepEqual(JSON.parse(JSON.stringify(failed.sandbox.loadData)), failed.oldLoad);
+  assert.deepEqual(JSON.parse(JSON.stringify(failed.sandbox.consumptionData)), failed.oldConsumption);
+  assert.match(failed.alerts[0], /could not be started/);
+
+  const crossTab = await runScenario({ crossTabConsumption: true });
+  assert.equal(crossTab.saveConsumptionCalls, 0);
+  assert.equal(crossTab.store.get(KEY), JSON.stringify(crossTab.oldData));
+  assert.equal(crossTab.store.get(LOAD_KEY), JSON.stringify(crossTab.oldLoad));
+  assert.equal(crossTab.store.get(ARCHIVE_KEY), 'old-archive');
+  assert.equal(crossTab.store.get(CONSUMPTION_KEY), 'external-consumption',
+    'a newer Consumption record from another view is not rolled back');
+  assert.match(crossTab.alerts[0], /Records changed in another tab or view/);
+
+  for (const options of [{ staleConsumption: true }, { blockedConsumption: true }]) {
+    const guarded = await runScenario(options);
+    assert.equal(guarded.confirms.length, 0);
+    assert.equal(guarded.downloadCalls, 0);
+    assert.equal(guarded.saveConsumptionCalls, 0);
+    assert.equal(guarded.store.get(KEY), JSON.stringify(guarded.oldData));
+    assert.equal(guarded.store.get(ARCHIVE_KEY), 'old-archive');
+    assert.equal(guarded.store.get(CONSUMPTION_KEY), JSON.stringify(guarded.oldConsumption));
+    assert.match(guarded.alerts[0], /Rollover stopped/);
+    assert.match(guarded.alerts[0], /No records were changed/);
+  }
 });
 
 test('allowance exhausted label is hidden until an outgoing allowance reaches zero', () => {
@@ -2887,7 +3236,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v34/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v35/);
 
   const elements = {};
   const makeElement = () => ({
@@ -3196,5 +3545,5 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v34/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v35/);
 });
