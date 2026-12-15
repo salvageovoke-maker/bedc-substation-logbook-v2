@@ -1,8 +1,14 @@
 # BEDC Substation Logbook PWA
 
-## Release 1.1.0
+## Release 1.2.0
 
-Android version name **1.1.0**, version code **2**. This release prepares the completed safety, operational-day, switching and allowance, readings and calculations, archive and backup protection, and performance/mobile updates for a signed Android APK and AAB build. Existing version 1 and version 2 backups remain restorable, and new plain backups use backup version 3 with optional password encryption.
+Android version name **1.2.0**, version code **3**. This release prepares the updates made since version 1.1.0 for a signed Android APK and AAB build:
+
+- New transformer and lightning bolt app icon.
+- Fixes for the live app error, repeating PWA update prompt, in-app update confirmation, Start New Day rollover error, false Allowance exhausted labels, Daily Report date handling, log Edit and Delete selection, and retained phase currents showing Trip or Open according to feeder state.
+- Separate zoom controls for the Load and Consumption tables, from 50% to 200%, with percentage reset and remembered device-local levels.
+- Automatic Consumption availability during Start New Day rollover for completed days on or after 15 December 2026. Final Time ON is entered in the correct month, day row and feeder Availability column, including systems with up to four outgoing feeders. Earlier dates are not backfilled, and Previous and Present energy readings remain for manual entry.
+- Version 1 backup files from the original app remain accepted. Version 2 backups also remain restorable, and new plain backups use backup version 3 with optional password encryption.
 
 Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
 
