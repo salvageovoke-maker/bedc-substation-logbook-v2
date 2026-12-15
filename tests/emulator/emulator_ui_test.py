@@ -448,19 +448,24 @@ class Driver:
         text: str,
         *,
         exact: bool = False,
-        max_scrolls: int = 6,
+        max_scrolls: int = 10,
         direction: str = "down",
     ) -> Node:
-        for attempt in range(max_scrolls + 1):
-            node = self.find(text, exact=exact)
-            if node is not None:
-                return node
-            if attempt == max_scrolls:
-                break
-            if direction == "down":
-                self.adb.scroll_down()
-            else:
-                self.adb.scroll_up()
+        # A previous check may leave the page below the target. Search in the
+        # requested direction, then back through the page in the opposite
+        # direction before giving up.
+        directions = [direction, "up" if direction == "down" else "down"]
+        for current_direction in directions:
+            for attempt in range(max_scrolls + 1):
+                node = self.find(text, exact=exact)
+                if node is not None:
+                    return node
+                if attempt == max_scrolls:
+                    break
+                if current_direction == "down":
+                    self.adb.scroll_down()
+                else:
+                    self.adb.scroll_up()
         raise AssertionError(f"Could not scroll to {text!r}")
 
     def tap_text(
@@ -512,31 +517,44 @@ class Driver:
         raise AssertionError(f"Could not tap {text!r} after {anchor!r}")
 
     def scroll_top(self) -> None:
-        for _ in range(3):
+        for _ in range(6):
             self.adb.scroll_up()
 
     def go_tab(self, tab: str, heading: str) -> None:
         order = ["Dashboard", "Log", "Load", "Consumption", "Trends", "Archive", "Outage Register", "Equipment", "Alerts", "Backup", "Settings"]
+        # If a previous failed check left us on the requested page, do not
+        # require its tab to be visible in the horizontal strip.
+        if self.current_tab == tab and self.find(heading) is not None:
+            self.scroll_top()
+            return
         self.scroll_top()
+        if self.find(heading) is not None and self.current_tab == tab:
+            return
         node = self.find(tab, exact=True)
-        attempts = 0
         forward = order.index(tab) >= order.index(self.current_tab) if self.current_tab in order else True
-        while node is None and attempts < 8:
-            # Screenshot evidence puts the tab strip at about 21% of screen height.
-            anchor = self.find(self.current_tab, exact=True) or self.find("Dashboard", exact=True)
-            y = anchor.center[1] if anchor is not None else int(self.adb.height * 0.21)
-            if forward:
-                self.adb.swipe(int(self.adb.width * 0.88), y, int(self.adb.width * 0.18), y, 450)
-            else:
-                self.adb.swipe(int(self.adb.width * 0.18), y, int(self.adb.width * 0.88), y, 450)
-            node = self.find(tab, exact=True)
-            attempts += 1
+        # Try the expected direction first, then the opposite direction.
+        # Return navigation from Settings needs longer, slower swipes than
+        # forward navigation; starting near the screen edge avoids beginning
+        # the gesture on a tab button.
+        for direction in (forward, not forward):
+            attempts = 0
+            while node is None and attempts < 16:
+                anchor = self.find(self.current_tab, exact=True) or self.find("Dashboard", exact=True)
+                y = anchor.center[1] if anchor is not None else int(self.adb.height * 0.21)
+                if direction:
+                    self.adb.swipe(int(self.adb.width * 0.94), y, int(self.adb.width * 0.06), y, 800)
+                else:
+                    self.adb.swipe(int(self.adb.width * 0.06), y, int(self.adb.width * 0.94), y, 800)
+                node = self.find(tab, exact=True)
+                attempts += 1
+            if node is not None:
+                break
         if node is None:
             raise AssertionError(f"Could not reach tab {tab!r} in horizontal tab strip")
         self.adb.tap_node(node)
         self.current_tab = tab
         self.scroll_top()
-        self.wait_for(heading, timeout=10)
+        self.wait_for(heading, timeout=15)
 
     @staticmethod
     def adb_text(value: str) -> str:
