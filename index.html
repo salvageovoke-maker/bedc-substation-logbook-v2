@@ -2554,32 +2554,64 @@ function consumptionAvailabilityTotals(completedDates){
 }
 function planConsumptionAvailabilityFill(currentConsumption,completedDates,totalsByDate,feederIds){
  const eligibleDates=(completedDates||[]).filter(dateKey=>isValidDateKey(dateKey)&&dateKey>=AUTO_CONSUMPTION_AVAILABILITY_START_DATE);
+ const monthTransitions=[];
+ for(const dateKey of completedDates||[]){
+  if(!isValidDateKey(dateKey))continue;
+  const [year,month,day]=dateKey.split('-').map(Number);
+  const nextDate=new Date(year,month-1,day+1);
+  if(nextDate.getMonth()!==month-1){
+   monthTransitions.push({
+    fromMonth:dateKey.slice(0,7),
+    toMonth:nextDate.getFullYear()+'-'+String(nextDate.getMonth()+1).padStart(2,'0'),
+   });
+  }
+ }
  const next=JSON.parse(JSON.stringify(currentConsumption||{}));
- if(!eligibleDates.length)return {data:next,filledDates:[]};
- if(!isValidMonthKey(next.monthKey))throw new Error('The Consumption sheet month is invalid, so daily availability could not be entered.');
+ if(!eligibleDates.length&&!monthTransitions.length)return {data:next,filledDates:[],carriedMonths:[]};
+ if(!isValidMonthKey(next.monthKey))throw new Error('The Consumption sheet month is invalid, so monthly Consumption data could not be updated.');
  if(!isPlainObject(next.months))next.months={};
  const selectedSheet=normalizeConsumptionSheet(next);
- if(!selectedSheet)throw new Error('The Consumption sheet is damaged, so daily availability could not be entered.');
+ if(!selectedSheet)throw new Error('The Consumption sheet is damaged, so monthly Consumption data could not be updated.');
  next.durations=selectedSheet.durations;
  next.previous=selectedSheet.previous;
  next.present=selectedSheet.present;
+ const sheetForMonth=(monthKey,create=false)=>{
+  if(monthKey===next.monthKey)return next;
+  const existing=next.months[monthKey];
+  if(existing===undefined&&!create)return blankConsumptionSheet();
+  const sheet=normalizeConsumptionSheet(existing||blankConsumptionSheet());
+  if(!sheet)throw new Error('The '+monthKeyLabel(monthKey)+' Consumption sheet is damaged, so monthly Consumption data could not be updated.');
+  next.months[monthKey]=sheet;
+  return sheet;
+ };
  for(const dateKey of eligibleDates){
   const monthKey=dateKey.slice(0,7),row=Number(dateKey.slice(8,10))-1;
-  let sheet;
-  if(monthKey===next.monthKey){
-   sheet=next;
-  }else{
-   sheet=normalizeConsumptionSheet(next.months[monthKey]||blankConsumptionSheet());
-   if(!sheet)throw new Error('The '+monthKeyLabel(monthKey)+' Consumption sheet is damaged, so daily availability could not be entered.');
-   next.months[monthKey]=sheet;
-  }
+  const sheet=sheetForMonth(monthKey,true);
   if(!Array.isArray(sheet.durations[row]))sheet.durations[row]=['','','','',''];
   for(const feederId of feederIds||[]){
    const col=CONS_COL_IDS.indexOf(feederId);
    if(col>=0)sheet.durations[row][col]=consumptionAvailabilityText(totalsByDate?.[dateKey]?.[feederId]?.on);
   }
  }
- return {data:next,filledDates:eligibleDates};
+ const carriedMonths=[];
+ for(const transition of monthTransitions){
+  const source=sheetForMonth(transition.fromMonth,false);
+  const copies=[];
+  for(const feederId of feederIds||[]){
+   const col=CONS_COL_IDS.indexOf(feederId);
+   if(col<0)continue;
+   const present=source.present[col];
+   // A blank or invalid Present reading is not a reading to transfer, so it
+   // must not erase a manually entered Previous reading in the new month.
+   if(present===null||present===undefined||String(present).trim()===''||readingValueError(present))continue;
+   copies.push({col,present});
+  }
+  if(!copies.length)continue;
+  const destination=sheetForMonth(transition.toMonth,true);
+  for(const copy of copies)destination.previous[copy.col]=copy.present;
+  carriedMonths.push(transition);
+ }
+ return {data:next,filledDates:eligibleDates,carriedMonths};
 }
 function planOperationalDayRollover(currentData,currentLoad,statesAtMidnight,todayKey=localDateKey(),idFactory=uid){
  const operationalDate=operationalDateForData(currentData);
@@ -2632,11 +2664,13 @@ async function startNewOperationalDay(){
   alert('The current operational day is already '+formatDateKey(todayKey)+'. No records were changed.');return;
  }
  const eligibleConsumptionDates=completedDates.filter(dateKey=>dateKey>=AUTO_CONSUMPTION_AVAILABILITY_START_DATE);
- if(storageStale.has(KEY)||storageStale.has(LOAD_KEY)||storageStale.has(ARCHIVE_KEY)||(eligibleConsumptionDates.length&&storageStale.has(CONSUMPTION_KEY))){
+ const crossesMonth=completedDates.some(dateKey=>{const [year,month,day]=dateKey.split('-').map(Number);return new Date(year,month-1,day+1).getMonth()!==month-1;});
+ const consumptionUpdateNeeded=eligibleConsumptionDates.length>0||crossesMonth;
+ if(storageStale.has(KEY)||storageStale.has(LOAD_KEY)||storageStale.has(ARCHIVE_KEY)||(consumptionUpdateNeeded&&storageStale.has(CONSUMPTION_KEY))){
   alert('Rollover stopped because records changed in another tab or view. Reload the latest records using the warning at the top of the page, then try again. No records were changed.');return;
  }
- if(eligibleConsumptionDates.length&&storageBlocked.has(CONSUMPTION_KEY)){
-  alert('Rollover stopped because damaged saved Consumption data is protected and cannot be updated with daily availability. Restore a known-good backup or discard the damaged data using the warning at the top of the page, then try again. No records were changed.');return;
+ if(consumptionUpdateNeeded&&storageBlocked.has(CONSUMPTION_KEY)){
+  alert('Rollover stopped because damaged saved Consumption data is protected and cannot be updated during rollover. Restore a known-good backup or discard the damaged data using the warning at the top of the page, then try again. No records were changed.');return;
  }
  const dateList=completedDates.map(d=>formatDateKey(d)).join(', ');
  const consumptionDateList=eligibleConsumptionDates.map(d=>formatDateKey(d)).join(', ');
@@ -2659,9 +2693,12 @@ async function startNewOperationalDay(){
  }catch(error){
   alert('Rollover stopped. '+error.message+' No records were changed.');return;
  }
- const consumptionMessage=consumptionPlan.filledDates.length
-  ? 'Consumption availability will be entered for '+consumptionDateList+'. Previous and Present energy readings will be preserved.'
-  : 'Monthly consumption data will be preserved.';
+ const carriedMonths=consumptionPlan.carriedMonths||[];
+ const consumptionChanged=consumptionPlan.filledDates.length>0||carriedMonths.length>0;
+ const consumptionMessageParts=[];
+ if(consumptionPlan.filledDates.length)consumptionMessageParts.push('Consumption availability will be entered for '+consumptionDateList+'.');
+ if(carriedMonths.length)consumptionMessageParts.push('Present energy readings will be copied to Previous for '+carriedMonths.map(x=>monthKeyLabel(x.toMonth)).join(', ')+', overwriting any manually entered Previous readings there. Blank Present readings will leave Previous unchanged.');
+ const consumptionMessage=consumptionMessageParts.length?consumptionMessageParts.join(' '):'Monthly consumption data will be preserved.';
  if(!confirm(`Start the operational day for ${formatDateKey(todayKey)}?\n\nA full backup will be downloaded first. Daily reports for ${completedDates.length} completed day${completedDates.length===1?'':'s'} (${dateList}) will be archived.\n\nFeeders that were ON at midnight will remain ON. Events and hourly readings already recorded for today will be preserved. Archived-day events and readings will then be cleared from the current session.\n\nOutage records, equipment inspections and historical reports will be preserved. ${consumptionMessage}`))return;
 
  let archivedRaw=null,attemptedOperationsRaw=null,attemptedLoadRaw=null,attemptedConsumptionRaw=null;
@@ -2684,29 +2721,27 @@ async function startNewOperationalDay(){
   const plan=planOperationalDayRollover(oldData,oldLoad,statesAtMidnight,todayKey);
   data=plan.newData;
   loadData=plan.newLoad;
-  if(consumptionPlan.filledDates.length)consumptionData=consumptionPlan.data;
+  if(consumptionChanged)consumptionData=consumptionPlan.data;
   normalizeTimeline();
   attemptedOperationsRaw=JSON.stringify(data);
   attemptedLoadRaw=JSON.stringify(loadData);
-  attemptedConsumptionRaw=consumptionPlan.filledDates.length?JSON.stringify(consumptionData):oldConsumptionRaw;
+  attemptedConsumptionRaw=consumptionChanged?JSON.stringify(consumptionData):oldConsumptionRaw;
   if(!save())throw new Error('The feeder session could not be saved to device storage.');
   if(!saveReadings())throw new Error('The hourly load table could not be saved.');
-  if(consumptionPlan.filledDates.length&&!saveConsumption())throw new Error('The Consumption sheet could not be saved to device storage.');
+  if(consumptionChanged&&!saveConsumption())throw new Error('The Consumption sheet could not be saved to device storage.');
   selectedLoadDate=todayKey;
   reportVisible=false;
   $('reports').innerHTML='<div class="empty">Press “Calculate availability” to generate the report.</div>';
   render();
   renderLoadRows();
   renderDashboard();
-  if(consumptionPlan.filledDates.length)renderConsumption();
+  if(consumptionChanged)renderConsumption();
   // Records are already saved at this point. A Trends display failure must
   // not roll back the completed operational-day change.
   try{if(typeof renderLoadTrends==='function')renderLoadTrends();}catch(trendsError){}
   $('dailyReportBox').classList.remove('show');
   const carried=plan.carryEvents.map(e=>feederName(e.feeder));
-  const filledMessage=consumptionPlan.filledDates.length
-   ? ' Consumption availability filled for '+consumptionDateList+'.'
-   : '';
+  const filledMessage=(consumptionPlan.filledDates.length?' Consumption availability filled for '+consumptionDateList+'.':'')+(carriedMonths.length?' Present energy readings copied to Previous for '+carriedMonths.map(x=>monthKeyLabel(x.toMonth)).join(', ')+'.':'');
   alert('Operational day started for '+formatDateKey(todayKey)+'. Archived '+completedDates.length+' completed day'+(completedDates.length===1?'':'s')+': '+dateList+'. '+(carried.length?'Carried ON across midnight: '+carried.join(', ')+'.':'No feeder was ON at midnight.')+filledMessage+' Today\'s existing events and readings were preserved. Check that the JSON backup file was saved.');
  }catch(error){
   data=oldData;loadData=oldLoad;consumptionData=oldConsumption;
@@ -2717,7 +2752,7 @@ async function startNewOperationalDay(){
    rollbackRawIfUnchanged(CONSUMPTION_KEY,[oldConsumptionRaw,attemptedConsumptionRaw],oldConsumptionRaw);
   }catch(rollbackError){}
   render();renderLoadRows();
-  if(consumptionPlan.filledDates.length){try{renderConsumption();}catch(renderError){}}
+  if(consumptionChanged){try{renderConsumption();}catch(renderError){}}
   alert('The new day could not be started. Existing records have been restored. Details: '+error.message);
  }
 }
