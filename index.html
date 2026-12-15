@@ -3379,10 +3379,8 @@ $('restoreBackupFile').addEventListener('change',async event=>{
  }
 });
 
-function monthlyReportDuration(value){
- if(value===null||value===undefined||String(value).trim()==='')return 'Nil';
- const seconds=durationSeconds(value);
- if(seconds===null)return 'Nil';
+function monthlyReportDurationSeconds(seconds){
+ if(typeof seconds!=='number'||!Number.isFinite(seconds)||seconds<0)return 'Nil';
  const totalMinutes=Math.round(seconds/60);
  return Math.floor(totalMinutes/60)+'hrs '+String(totalMinutes%60).padStart(2,'0')+'mins';
 }
@@ -3394,14 +3392,14 @@ function monthlyReportValues(col){
  const days=daysInMonth(consumptionData?.monthKey);
  const invalidEntries=consumptionInvalidEntries(col);
  const durations=consumptionData.durations.slice(0,days).map(row=>durationSeconds(row?.[col])).filter(v=>v!==null);
- const total=durations.reduce((a,b)=>a+b,0);
- const average=durationText(total/days);
+ const totalSeconds=durations.reduce((a,b)=>a+b,0);
+ const averageSeconds=totalSeconds/days;
  const previous=consumptionData.previous[col];
  const present=consumptionData.present[col];
  const hasPrevious=previous!==''&&previous!==null&&previous!==undefined&&!readingValueError(previous);
  const hasPresent=present!==''&&present!==null&&present!==undefined&&!readingValueError(present);
  const consumption=hasPrevious&&hasPresent?formatReadingNumber(Number(present)-Number(previous)):'';
- return {total:durationText(total),average,previous,present,consumption,invalidEntries,days,
+ return {total:durationText(totalSeconds),totalSeconds,average:durationText(averageSeconds),averageSeconds,previous,present,consumption,invalidEntries,days,
   energyWarning:hasPrevious&&hasPresent&&Number(present)<Number(previous)?'Present energy is lower than previous energy; check for a meter reset or entry error.':''};
 }
 function renderMonthlyReport(){
@@ -3409,7 +3407,7 @@ function renderMonthlyReport(){
  const parts=[`*${(substationShortName()+' Monthly Availability Report').toUpperCase()} FOR ${monthKeyLabel(monthKey).toUpperCase()}*`];
  activeConsumptionCols().forEach(c=>{
   const v=monthlyReportValues(c.col);
-  let section=`\n*${feederName(c.id).toUpperCase()}*\nTotal Availability = ${monthlyReportDuration(v.total)}\nAvg. Availability = ${monthlyReportDuration(v.average)}\n*Energy*\nPrevious = ${monthlyReportEnergy(v.previous)}MWh\nPresent = ${monthlyReportEnergy(v.present)}MWh\n*Consumption* = ${monthlyReportEnergy(v.consumption)}MWh`;
+  let section=`\n*${feederName(c.id).toUpperCase()}*\nTotal Availability = ${monthlyReportDurationSeconds(v.totalSeconds)}\nAvg. Availability = ${monthlyReportDurationSeconds(v.averageSeconds)}\n*Energy*\nPrevious = ${monthlyReportEnergy(v.previous)}MWh\nPresent = ${monthlyReportEnergy(v.present)}MWh\n*Consumption* = ${monthlyReportEnergy(v.consumption)}MWh`;
   if(v.invalidEntries.length)section+=`\nInvalid duration entries excluded: ${v.invalidEntries.map(x=>'day '+x.day+' ('+x.value+')').join(', ')}`;
   if(v.energyWarning)section+=`\nWarning: ${v.energyWarning}`;
   parts.push(section);
