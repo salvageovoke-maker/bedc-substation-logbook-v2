@@ -20,5 +20,5 @@
     "build": "echo \"Web app files are copied into www during the Android build\"",
     "test": "node --test tests/app.test.mjs"
   },
-  "version": "1.2.2"
+  "version": "1.2.3"
 }

@@ -1,5 +1,13 @@
 # BEDC Substation Logbook PWA
 
+## Release 1.2.3
+
+Android version name **1.2.3**, version code **6**. This release prepares the update made since version 1.2.2 for a signed Android APK and AAB build:
+
+- When Start New Day rollover crosses into a new month, each feeder’s valid Present (MWh) energy reading is copied into the same feeder’s Previous (MWh) row for the new month, overwriting a manually entered Previous value. A blank or invalid Present reading leaves Previous unchanged. Late multi-month rollovers carry the readings sequentially, including systems with up to four outgoing feeders.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
+
 ## Release 1.2.2
 
 Android version name **1.2.2**, version code **5**. This release prepares the updates made since version 1.2.1 for a signed Android APK and AAB build:
