@@ -138,6 +138,10 @@ function extractFunction(source, name) {
 function loadAppFunctions(loadData = {}, options = {}) {
   const poolMatch = indexHtml.match(/const LOAD_FIELD_POOL=(\[[^\]]+\]);/);
   assert.ok(poolMatch, 'LOAD_FIELD_POOL declaration not found');
+  const slotDefsMatch = indexHtml.match(/const SLOT_DEFS=(\[[\s\S]*?\n\]);/);
+  assert.ok(slotDefsMatch, 'SLOT_DEFS declaration not found');
+  const consumptionColumnsMatch = indexHtml.match(/const CONS_COL_IDS=(\[[^\]]+\]);/);
+  assert.ok(consumptionColumnsMatch, 'CONS_COL_IDS declaration not found');
   const selectedLoadDate = options.selectedLoadDate || '2026-01-01';
   const datedLoadData = loadData && loadData.version === 2
     ? loadData
@@ -154,10 +158,8 @@ function loadAppFunctions(loadData = {}, options = {}) {
     isPlainObject: (v) => !!v && typeof v === 'object' && !Array.isArray(v),
     now: options.now || (() => Date.now()),
     uid: () => 'test-carry-id',
-    SLOT_DEFS: [
-      { id: '11a', defaultAllowance: 5 }, { id: '11b', defaultAllowance: 16 },
-      { id: '11c', defaultAllowance: 5 }, { id: '11d', defaultAllowance: 5 },
-    ],
+    SLOT_DEFS: vm.runInNewContext(slotDefsMatch[1]),
+    feederNames: options.feederNames || {},
     feederAllowances: options.feederAllowances || { '11a': 5, '11b': 16, '11c': 5, '11d': 5 },
     feederAllowanceHistory: options.feederAllowanceHistory || [],
     LEGACY_ALLOWANCES: { '11a': 5, '11b': 16 },
@@ -167,9 +169,15 @@ function loadAppFunctions(loadData = {}, options = {}) {
       '11c': { R: 'out2aR', Y: 'out2aY', B: 'out2aB', energy: 'out2aEnergy' },
       '11d': { R: 'out2bR', Y: 'out2bY', B: 'out2bB', energy: 'out2bEnergy' },
     },
-    topology: { incomerCount: 1 },
+    topology: options.topology || {
+      incomerCount: 1,
+      incomers: [
+        { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+        { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+      ],
+    },
     AUTO_CONSUMPTION_AVAILABILITY_START_DATE: '2026-12-15',
-    CONS_COL_IDS: ['33', '11b', '11a', '11c', '11d'],
+    CONS_COL_IDS: vm.runInNewContext(consumptionColumnsMatch[1]),
     consumptionData: options.consumptionData || {
       monthKey: '2026-12', months: {},
       durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
@@ -205,7 +213,9 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'loadDayRows', 'loadRow',
     'countLoadReadings', 'assignUndatedReadings',
     'loadSlotTimestamp', 'loadSlotFeederStatus', 'loadFieldFeederId', 'loadSlotInService', 'effectiveLoadValues', 'readingValueError', 'formatReadingNumber', 'planMissingReadings', 'trendRows', 'trendHas', 'trendNum', 'phaseImbalance', 'imbalanceStats', 'feederLoadSummary', 'latestLoadValue', 'dashboardEnergy', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'faultDuration', 'equipmentDueDateLabel',
+    'activeOutgoing', 'activeIncomers', 'outgoingTableOrder',
     'buildDailyReport', 'renderDailyReport', 'blankConsumptionSheet', 'normalizeConsumptionSheet',
+    'activeConsumptionCols',
     'consumptionAvailabilityText', 'consumptionAvailabilityTotals', 'planConsumptionAvailabilityFill',
     'planOperationalDayRollover', 'renderLoadRows', 'feederCard', 'render', 'openModal', 'deleteEvent',
     'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'isEncryptedBackup', 'validateBackup', 'feederEscape', 'csvCell', 'csvText', 'backupDownloadMessage',
@@ -548,6 +558,73 @@ test('consumption availability fill starts on 15 Dec and uses correct columns', 
   );
   assert.deepEqual([...beforeStart.filledDates], []);
   assert.deepEqual(JSON.parse(JSON.stringify(beforeStart.data)), current);
+});
+
+test('consumption availability fill supports four outgoing feeders', () => {
+  const start = new Date(2026, 11, 15).getTime();
+  const at = (hour, minute = 0) => new Date(2026, 11, 15, hour, minute).getTime();
+  const data = {
+    start,
+    operationalDate: '2026-12-15',
+    events: [
+      { id: 'supply-on', feeder: '33', action: 'ON', time: start, order: 1 },
+      { id: 'feeder-1-on', feeder: '11b', action: 'ON', time: start, order: 2 },
+      { id: 'feeder-2-on', feeder: '11a', action: 'ON', time: start, order: 3 },
+      { id: 'feeder-3-on', feeder: '11c', action: 'ON', time: start, order: 4 },
+      { id: 'feeder-3-off', feeder: '11c', action: 'OFF', time: at(3, 15), order: 5 },
+      { id: 'feeder-2-off', feeder: '11a', action: 'OFF', time: at(5), order: 6 },
+      { id: 'feeder-1-off', feeder: '11b', action: 'OFF', time: at(16), order: 7 },
+      // 11d has no ON event, so its completed-day availability is 0:00.
+    ],
+  };
+  const app = loadAppFunctions({}, {
+    data,
+    topology: {
+      incomerCount: 2,
+      incomers: [
+        { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+        { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+      ],
+    },
+  });
+
+  assert.deepEqual(
+    [...app.outgoingTableOrder().map((feeder) => feeder.id)],
+    ['11b', '11a', '11c', '11d'],
+    'maximum topology exposes all four outgoing feeders',
+  );
+  assert.deepEqual(
+    [...app.activeConsumptionCols().map(({ id, col }) => [id, col])],
+    [['33', 0], ['11b', 1], ['11a', 2], ['11c', 3], ['11d', 4]],
+    '33kV and all four outgoing feeders map to separate Consumption columns',
+  );
+
+  const current = {
+    monthKey: '2026-12',
+    months: {},
+    durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
+    previous: [100, 90, 80, 70, 60],
+    present: [130, 111, 95, 88, 75],
+  };
+  current.durations[14] = ['1:00', '2:00', '3:00', '4:00', '5:00'];
+
+  const feederIds = ['33', ...app.outgoingTableOrder().map((feeder) => feeder.id)];
+  const totals = app.consumptionAvailabilityTotals(['2026-12-15']);
+  const plan = app.planConsumptionAvailabilityFill(
+    structuredClone(current),
+    ['2026-12-15'],
+    totals,
+    feederIds,
+  );
+
+  assert.deepEqual([...plan.filledDates], ['2026-12-15']);
+  assert.deepEqual(
+    [...plan.data.durations[14]],
+    ['24:00', '16:00', '5:00', '3:15', '0:00'],
+    'row 15 receives each feeder availability in its mapped column',
+  );
+  assert.deepEqual([...plan.data.previous], [100, 90, 80, 70, 60]);
+  assert.deepEqual([...plan.data.present], [130, 111, 95, 88, 75]);
 });
 
 test('consumption availability totals use the completed operational day', () => {
