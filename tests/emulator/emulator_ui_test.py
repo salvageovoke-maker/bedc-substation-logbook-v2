@@ -425,7 +425,7 @@ class Driver:
         return node
 
     def wait_for(
-        self, text: str, *, timeout: float = 15, exact: bool = False
+        self, text: str, *, timeout: float = 8, exact: bool = False
     ) -> Node:
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -448,7 +448,7 @@ class Driver:
         text: str,
         *,
         exact: bool = False,
-        max_scrolls: int = 10,
+        max_scrolls: int = 6,
         direction: str = "down",
     ) -> Node:
         for attempt in range(max_scrolls + 1):
@@ -475,11 +475,11 @@ class Driver:
         if node is None and scroll:
             # Search downward first, then return toward the top and search again.
             try:
-                node = self.scroll_to(text, exact=exact, max_scrolls=8)
+                node = self.scroll_to(text, exact=exact, max_scrolls=5)
             except AssertionError:
-                for _ in range(8):
+                for _ in range(5):
                     self.adb.scroll_up()
-                node = self.scroll_to(text, exact=exact, max_scrolls=8)
+                node = self.scroll_to(text, exact=exact, max_scrolls=5)
         if node is None:
             raise AssertionError(f"Could not tap {text!r}")
         if enabled is True and not node.enabled:
@@ -512,29 +512,31 @@ class Driver:
         raise AssertionError(f"Could not tap {text!r} after {anchor!r}")
 
     def scroll_top(self) -> None:
-        for _ in range(5):
+        for _ in range(3):
             self.adb.scroll_up()
 
     def go_tab(self, tab: str, heading: str) -> None:
+        order = ["Dashboard", "Log", "Load", "Consumption", "Trends", "Archive", "Outage Register", "Equipment", "Alerts", "Backup", "Settings"]
         self.scroll_top()
         node = self.find(tab, exact=True)
         attempts = 0
-        while node is None and attempts < 6:
-            # The mobile tab strip scrolls horizontally.
-            y = int(self.adb.height * 0.16)
-            if attempts % 2 == 0:
+        forward = order.index(tab) >= order.index(self.current_tab) if self.current_tab in order else True
+        while node is None and attempts < 8:
+            # Screenshot evidence puts the tab strip at about 21% of screen height.
+            anchor = self.find(self.current_tab, exact=True) or self.find("Dashboard", exact=True)
+            y = anchor.center[1] if anchor is not None else int(self.adb.height * 0.21)
+            if forward:
                 self.adb.swipe(int(self.adb.width * 0.88), y, int(self.adb.width * 0.18), y, 450)
             else:
                 self.adb.swipe(int(self.adb.width * 0.18), y, int(self.adb.width * 0.88), y, 450)
             node = self.find(tab, exact=True)
             attempts += 1
         if node is None:
-            # A final vertical search handles a wrapped tab strip on wider profiles.
-            node = self.scroll_to(tab, exact=True, max_scrolls=4)
+            raise AssertionError(f"Could not reach tab {tab!r} in horizontal tab strip")
         self.adb.tap_node(node)
         self.current_tab = tab
         self.scroll_top()
-        self.wait_for(heading, timeout=20)
+        self.wait_for(heading, timeout=10)
 
     @staticmethod
     def adb_text(value: str) -> str:
@@ -661,7 +663,7 @@ class Driver:
         )
         return sorted({line.strip() for line in output.splitlines() if line.strip()})
 
-    def wait_new_download(self, before: set[str], pattern: str, timeout: float = 15) -> str:
+    def wait_new_download(self, before: set[str], pattern: str, timeout: float = 8) -> str:
         deadline = time.time() + timeout
         while time.time() < deadline:
             current = set(self.downloads())
@@ -773,7 +775,7 @@ class Suite:
     def tabs_and_dashboard(self) -> None:
         tabs = [
             ("Dashboard", "Substation Dashboard"),
-            ("Log", "Feeder Availability"),
+            ("Log", "Operational day"),
             ("Load", "Feeder Load Record"),
             ("Consumption", "Monthly Feeder Availability and Consumption"),
             ("Trends", "Load Trend Analysis"),
@@ -796,7 +798,7 @@ class Suite:
         def dashboard_buttons() -> str:
             self.d.go_tab("Dashboard", "Substation Dashboard")
             self.d.tap_text("Open Feeder Log", exact=True)
-            self.d.wait_for("Feeder Availability")
+            self.d.wait_for("Operational day")
             self.d.go_tab("Dashboard", "Substation Dashboard")
             self.d.tap_text("View Load Readings", exact=True)
             self.d.wait_for("Feeder Load Record")
@@ -814,7 +816,7 @@ class Suite:
 
     def log_flow(self) -> None:
         def switch_on() -> str:
-            self.d.go_tab("Log", "Feeder Availability")
+            self.d.go_tab("Log", "Operational day")
             self.d.tap_after("Abraka 33kV feeder", "ON")
             self.d.wait_for("Supply available")
             self.d.tap_after("Orhoerha/Emonu feeder", "ON")
@@ -826,7 +828,7 @@ class Suite:
         self.d.check("Log control-panel ON switching", switch_on)
 
         def calculate() -> str:
-            self.d.go_tab("Log", "Feeder Availability")
+            self.d.go_tab("Log", "Operational day")
             self.d.tap_text("Calculate availability", exact=True)
             self.d.wait_for("Total ON time")
             self.d.tap_text("Clear calculations", exact=True)
@@ -836,7 +838,7 @@ class Suite:
         self.d.check("Log availability calculation buttons", calculate)
 
         def manual_add_edit_delete() -> str:
-            self.d.go_tab("Log", "Feeder Availability")
+            self.d.go_tab("Log", "Operational day")
             self.d.tap_text("Add manual record")
             self.d.wait_for("Add manual record")
             # Defaults are Abraka ON at the current time, which would duplicate
@@ -862,7 +864,7 @@ class Suite:
         self.d.check("Log manual add, Edit and Delete dialog", manual_add_edit_delete)
 
         def override() -> str:
-            self.d.go_tab("Log", "Feeder Availability")
+            self.d.go_tab("Log", "Operational day")
             # Opening 33kV trips outgoing feeders.  Then an outgoing ON must
             # ask for an override reason through a native prompt.
             self.d.tap_after("Abraka 33kV feeder", "OFF")
@@ -879,7 +881,7 @@ class Suite:
             self.d.assert_visible("Override")
             self.d.assert_visible("Emulator override test")
             # Restore normal supply for Load/Trends checks.
-            self.d.go_tab("Log", "Feeder Availability")
+            self.d.go_tab("Log", "Operational day")
             self.d.tap_after("Abraka 33kV feeder", "ON")
             self.d.tap_after("Fed. Polytechnic feeder", "ON")
             return "Override ON required and recorded a reason; normal supply was restored."
@@ -887,7 +889,7 @@ class Suite:
         self.d.check("Log override prompt and reason", override)
 
         def export_csv() -> str:
-            self.d.go_tab("Log", "Feeder Availability")
+            self.d.go_tab("Log", "Operational day")
             before = set(self.d.downloads())
             self.d.tap_text("Export CSV", exact=True)
             name = self.d.wait_new_download(before, r"\.csv$")
@@ -896,7 +898,7 @@ class Suite:
         self.d.check("Log Export CSV download", export_csv)
 
         def session_dialog() -> str:
-            self.d.go_tab("Log", "Feeder Availability")
+            self.d.go_tab("Log", "Operational day")
             self.d.tap_text("Edit session start time", exact=True)
             self.d.wait_for("Change session start time")
             self.d.tap_text("Cancel", exact=True)
@@ -909,11 +911,11 @@ class Suite:
         def zoom_and_readings() -> str:
             self.d.go_tab("Load", "Feeder Load Record")
             self.d.tap_text("Zoom out Load table")
-            self.d.assert_visible("90%", exact=True)
+            self.d.wait_for("90%", timeout=8, exact=True)
             self.d.tap_text("Reset Load table zoom to 100%")
-            self.d.assert_visible("100%", exact=True)
+            self.d.wait_for("100%", timeout=8, exact=True)
             self.d.tap_text("Zoom in Load table")
-            self.d.assert_visible("110%", exact=True)
+            self.d.wait_for("110%", timeout=8, exact=True)
             self.d.tap_text("Reset Load table zoom to 100%")
             # Enter two past-hour energy values so Generate can interpolate.
             # The table is wide; UIAutomator labels identify each cell.
@@ -1016,7 +1018,7 @@ class Suite:
         def consumption() -> str:
             self.d.go_tab("Consumption", "Monthly Feeder Availability and Consumption")
             self.d.tap_text("Zoom out Consumption table")
-            self.d.assert_visible("90%", exact=True)
+            self.d.wait_for("90%", timeout=8, exact=True)
             self.d.tap_text("Reset Consumption table zoom to 100%")
             self.d.tap_text("Monthly Report", exact=True)
             self.d.wait_for("Monthly Availability Report")
@@ -1304,7 +1306,7 @@ class Suite:
 
     def rollover_and_reset(self) -> None:
         def start_new_day_current() -> str:
-            self.d.go_tab("Log", "Feeder Availability")
+            self.d.go_tab("Log", "Operational day")
             self.d.tap_text("Start New Day", exact=True)
             # On a fresh same-day profile the app correctly says the day is
             # already current.  That still exercises the native alert path.
@@ -1322,7 +1324,7 @@ class Suite:
             stamp = now.strftime("%m%d%H%M%Y.%S")
             output = self.adb.shell(f"date {stamp}")
             try:
-                self.d.go_tab("Log", "Feeder Availability")
+                self.d.go_tab("Log", "Operational day")
                 self.d.tap_text("Start New Day", exact=True)
                 self.d.accept_native_dialog("OK")  # confirm rollover
                 self.d.accept_native_dialog("OK")  # backup download started
@@ -1336,7 +1338,7 @@ class Suite:
         self.d.check("Start New Day full rollover", start_new_day_rollover)
 
         def reset_cancel_then_confirm() -> str:
-            self.d.go_tab("Log", "Feeder Availability")
+            self.d.go_tab("Log", "Operational day")
             self.d.tap_text("Reset session", exact=True)
             label = self.d.accept_native_dialog("Cancel")
             self.d.tap_text("Reset session", exact=True)
