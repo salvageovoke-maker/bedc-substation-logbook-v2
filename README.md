@@ -1,5 +1,15 @@
 # BEDC Substation Logbook PWA
 
+## Release 1.2.2
+
+Android version name **1.2.2**, version code **5**. This release prepares the updates made since version 1.2.1 for a signed Android APK and AAB build:
+
+- Outage edit start and restoration times now round-trip without a timezone shift.
+- Trends highest energy entry now uses outgoing feeder energy only and excludes incomer energy.
+- Manual log, Outage Register and Equipment validation errors now appear inside the app and focus the relevant field.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
+
 ## Release 1.2.1
 
 Android version name **1.2.1**, version code **4**. This release prepares the updates made since version 1.2.0 for a signed Android APK and AAB build:
