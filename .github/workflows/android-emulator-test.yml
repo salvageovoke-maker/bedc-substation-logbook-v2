@@ -100,7 +100,7 @@ jobs:
             emulator-results/apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" \
             | tee emulator-results/apk-signing.txt
-          grep -qi '64:3c:94:24:5c:08:ea:85:b0:9b:ef:cd:35:c2:70:9a:a2:43:40:27:8e:5a:86:5f:f4:cc:68:ae:7e:76:6c:6c' \
+          grep -qi '643c94245c08ea85b09befcd35c2709aa24340278e5a865ff4cc68ae7e766c6c' \
             emulator-results/apk-signing.txt
           unzip -l "$APK" > emulator-results/apk-contents.txt
 
