@@ -94,6 +94,8 @@ The GitHub Actions workflow has two build types:
 - **Debug:** built on pushes to `main` and when manually selected. It is for testing only and is **not update-safe**. Do not install a debug APK over an existing app as an update. Uninstalling the existing app first can delete its local records.
 - **Release:** built only when manually selected in **Actions → Build Android → Run workflow**. It produces a signed release APK and a signed Android App Bundle (AAB) for a possible Play Store release.
 
+The separate **Android Emulator Test** workflow installs an exact signed release APK on an API 35 emulator and drives its tabs, buttons, native dialogs, downloads, restore picker, rollover and notification path. See [Android emulator testing](docs/android-emulator-testing.md).
+
 ### Version numbers
 
 `android-version.json` is the single source for Android version numbers:
