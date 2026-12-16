@@ -2648,9 +2648,9 @@ function planConsumptionAvailabilityFill(currentConsumption,completedDates,total
    const col=CONS_COL_IDS.indexOf(feederId);
    if(col<0)continue;
    const present=source.present[col];
-   // A blank or invalid Present reading is not a reading to transfer, so it
-   // must not erase a manually entered Previous reading in the new month.
-   if(present===null||present===undefined||String(present).trim()===''||readingValueError(present))continue;
+   // A blank, invalid or zero Present reading is not a reading to transfer,
+   // so it must not erase a manually entered Previous reading in the new month.
+   if(present===null||present===undefined||String(present).trim()===''||readingValueError(present)||Number(present)<=0)continue;
    copies.push({col,present});
   }
   if(!copies.length)continue;
@@ -2744,7 +2744,7 @@ async function startNewOperationalDay(){
  const consumptionChanged=consumptionPlan.filledDates.length>0||carriedMonths.length>0;
  const consumptionMessageParts=[];
  if(consumptionPlan.filledDates.length)consumptionMessageParts.push('Consumption availability will be entered for '+consumptionDateList+'.');
- if(carriedMonths.length)consumptionMessageParts.push('Present energy readings will be copied to Previous for '+carriedMonths.map(x=>monthKeyLabel(x.toMonth)).join(', ')+', overwriting any manually entered Previous readings there. Blank Present readings will leave Previous unchanged.');
+ if(carriedMonths.length)consumptionMessageParts.push('Present energy readings will be copied to Previous for '+carriedMonths.map(x=>monthKeyLabel(x.toMonth)).join(', ')+', overwriting any manually entered Previous readings there. Blank, invalid or zero Present readings will leave Previous unchanged.');
  const consumptionMessage=consumptionMessageParts.length?consumptionMessageParts.join(' '):'Monthly consumption data will be preserved.';
  if(!confirm(`Start the operational day for ${formatDateKey(todayKey)}?\n\nA full backup will be downloaded first. Daily reports for ${completedDates.length} completed day${completedDates.length===1?'':'s'} (${dateList}) will be archived.\n\nFeeders that were ON at midnight will remain ON. Events and hourly readings already recorded for today will be preserved. Archived-day events and readings will then be cleared from the current session.\n\nOutage records, equipment inspections and historical reports will be preserved. ${consumptionMessage}`))return;
 
