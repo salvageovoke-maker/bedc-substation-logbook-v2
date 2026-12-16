@@ -396,6 +396,7 @@ input,select,textarea{font-size:16px}
 .table-zoom-controls button{min-width:44px;min-height:44px;padding:8px 12px;border:1px solid #aeb9c3;border-radius:9px;background:#fff;color:#17212b;font:inherit;font-weight:800;cursor:pointer}
 .table-zoom-controls button:disabled{opacity:.45;cursor:not-allowed}
 .table-zoom-controls .table-zoom-reset{min-width:68px;font-variant-numeric:tabular-nums}
+.table-zoom-controls .load-refresh{min-width:76px}
 .load-table,.consumption-table{zoom:1}
 .load-scroll,.consumption-scroll,.fault-table-wrap,.equipment-table-wrap{max-width:100%;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-gutter:stable}
 .modal{max-height:calc(100dvh - 32px);overflow:auto}
@@ -544,8 +545,9 @@ input,select,textarea{font-size:16px}
     </div>
     <div class="load-date-tools"><label for="loadDateInput">Reading and daily report date</label><input type="date" id="loadDateInput"><span class="muted" id="loadDateStatus" aria-live="polite"></span><button class="btn-light" id="assignUndatedReadingsBtn" type="button" hidden>Assign undated readings to this date</button></div>
     <p class="load-help">Enter readings in the cells for the selected date. The 00:00 row is the end of that operational day. Future time slots cannot be entered and are not counted as current readings. Changes are saved automatically on this device. Generated estimates are included in daily report totals without a mark and can be cleared with Clear Generated Readings.</p>
-    <div class="table-zoom-controls" role="group" aria-label="Load table zoom">
+    <div class="table-zoom-controls" role="group" aria-label="Load table controls">
       <span>Table zoom</span>
+      <button id="refreshLoadBtn" class="load-refresh" type="button" aria-label="Refresh Load table" title="Refresh Load table">Refresh</button>
       <button id="loadZoomOut" type="button" aria-label="Zoom out Load table" title="Zoom out Load table">−</button>
       <button id="loadZoomReset" class="table-zoom-reset" type="button" aria-label="Reset Load table zoom to 100%" title="Reset Load table zoom to 100%" aria-live="polite">100%</button>
       <button id="loadZoomIn" type="button" aria-label="Zoom in Load table" title="Zoom in Load table">+</button>
@@ -2213,6 +2215,47 @@ function planMissingReadings(rows,fields,startIndex,endIndex,isEligible){
  });
  return plans;
 }
+let lastLoadActivationSignature='';
+let pendingLoadActivationRefresh=false;
+function loadActivationSignature(dateKey=selectedLoadDate,currentTime=now(),events=sorted()){
+ const cols=activeLoadColumns();
+ const feederIds=[...new Set(cols.map(c=>LOAD_CURRENT_FIELD_FEEDERS[c.field]).filter(Boolean))];
+ const slots=Array.from({length:24},(_,i)=>{
+  const future=loadSlotTimestamp(i,dateKey)>currentTime;
+  const statuses=feederIds.map(id=>{
+   const status=loadSlotFeederStatus(i,id,dateKey,events);
+   return status.disabled?status.text:'ON';
+  }).join('/');
+  return (future?'F':'D')+statuses;
+ });
+ return [dateKey,cols.map(c=>c.field).join(','),...slots].join('|');
+}
+function loadInputNeedsProtection(){
+ if(typeof document==='undefined')return false;
+ const active=document.activeElement;
+ if(active&&active.dataset&&active.dataset.loadField)return true;
+ return !!(document.querySelector&&document.querySelector('[data-load-field][data-load-dirty="1"]'));
+}
+function refreshLoadRowsIfActivationChanged(){
+ if(!$('loadRows'))return false;
+ const signature=loadActivationSignature();
+ if(signature===lastLoadActivationSignature){pendingLoadActivationRefresh=false;return false;}
+ if(loadInputNeedsProtection()){pendingLoadActivationRefresh=true;return false;}
+ renderLoadRows();
+ return true;
+}
+function refreshLoadRowsManually(){
+ if(loadInputNeedsProtection()){
+  pendingLoadActivationRefresh=true;
+  const status=$('loadSaveStatus');
+  if(status)status.textContent='Finish or clear the current Load table entry, then refresh.';
+  return false;
+ }
+ renderLoadRows();
+ const status=$('loadSaveStatus');
+ if(status)status.textContent='Load table refreshed. All changes are saved automatically.';
+ return true;
+}
 function renderLoadRows(){
  renderLoadDateControls();
  const cols=activeLoadColumns();
@@ -2222,9 +2265,13 @@ function renderLoadRows(){
  $('loadRows').innerHTML=times.map((time,i)=>{const key=String(i).padStart(2,'0'),vals=rowsForDate[key]||{},future=loadSlotTimestamp(i,selectedLoadDate)>now();return `<tr><th scope="row">${time}</th>${cols.map(c=>{const estimated=!!(vals._estimated&&vals._estimated[c.field]),isCurrentField=Object.prototype.hasOwnProperty.call(LOAD_CURRENT_FIELD_FEEDERS,c.field),feederId=isCurrentField?LOAD_CURRENT_FIELD_FEEDERS[c.field]:null,status=isCurrentField?loadSlotFeederStatus(i,feederId,selectedLoadDate):null,disabled=future||(isCurrentField&&!!(status&&status.disabled)),hasReading=vals[c.field]!==undefined&&vals[c.field]!==null&&vals[c.field]!=='',hiddenStoredCurrent=!future&&isCurrentField&&!!(status&&status.disabled)&&hasReading,displayValue=future?(hasReading?vals[c.field]:''):(isCurrentField&&status&&status.disabled?status.text:(vals[c.field]??'')),showEstimated=false,type=disabled?'text':'number',disabledReason=future?'Future time slot. Entry opens after this time and future readings are not counted as current.':(status?status.text+' · Current entry unavailable while the feeder is out of service.':''),ariaSuffix=disabled?' '+(future?(hasReading?'reading retained':'future time slot'):(hiddenStoredCurrent?status.text+', stored current reading hidden':status.text)):'',titleText=disabled?(future&&hasReading?'Existing reading retained. '+disabledReason:(hiddenStoredCurrent?'Stored current reading hidden while '+status.text+'. '+disabledReason:disabledReason)):'';return `<td class="${c.cls}"><input class="${showEstimated?'estimated-reading':''}" type="${type}" ${disabled?'disabled':''} ${disabled?'':'inputmode="decimal" step="any" min="0" max="1000000000000"'} data-load-time="${key}" data-load-field="${c.field}" aria-label="${formatDateKey(selectedLoadDate)} ${time} ${feederEscape(c.label)}${ariaSuffix}" title="${titleText}" value="${feederEscape(displayValue)}"></td>`;}).join('')}</tr>`;}).join('');
  document.querySelectorAll('[data-load-field]:not(:disabled)').forEach(input=>{
   const validate=()=>{const error=readingValueError(input.value);input.setCustomValidity(error);if(error)$('loadSaveStatus').textContent=error+' The invalid value was not saved.';return !error;};
-  input.addEventListener('input',()=>{if(!validate())return;const dateKey=selectedLoadDate,t=input.dataset.loadTime,f=input.dataset.loadField,row=loadRow(Number(t),dateKey,true);if(input.value==='')delete row[f];else row[f]=input.value;if(row._estimated)delete row._estimated[f];if(row._estimated&&Object.keys(row._estimated).length===0)delete row._estimated;const rows=loadDayRows(dateKey);if(Object.keys(row).length===0)delete rows[t];if(Object.keys(rows).length===0)delete loadData.days[dateKey];saveReadings();renderDashboard();if($('trendsPage')&&!$('trendsPage').hidden)renderLoadTrends();if($('dailyReportBox').classList.contains('show'))renderDailyReport();});
-  input.addEventListener('change',()=>{if(!validate()){input.reportValidity();renderLoadRows();}});
+  input.addEventListener('focus',()=>{if(input.dataset.loadDirty!=='1')input.dataset.loadInitialValue=input.value;});
+  input.addEventListener('input',()=>{if(input.dataset.loadInitialValue===undefined)input.dataset.loadInitialValue='';if(input.value!==input.dataset.loadInitialValue)input.dataset.loadDirty='1';else delete input.dataset.loadDirty;if(!validate())return;const dateKey=selectedLoadDate,t=input.dataset.loadTime,f=input.dataset.loadField,row=loadRow(Number(t),dateKey,true);if(input.value==='')delete row[f];else row[f]=input.value;if(row._estimated)delete row._estimated[f];if(row._estimated&&Object.keys(row._estimated).length===0)delete row._estimated;const rows=loadDayRows(dateKey);if(Object.keys(row).length===0)delete rows[t];if(Object.keys(rows).length===0)delete loadData.days[dateKey];saveReadings();renderDashboard();if($('trendsPage')&&!$('trendsPage').hidden)renderLoadTrends();if($('dailyReportBox').classList.contains('show'))renderDailyReport();});
+  input.addEventListener('change',()=>{if(!validate()){input.reportValidity();if(!pendingLoadActivationRefresh)renderLoadRows();return;}input.dataset.loadInitialValue=input.value;delete input.dataset.loadDirty;});
+  input.addEventListener('blur',()=>{if(!validate())return;input.dataset.loadInitialValue=input.value;delete input.dataset.loadDirty;if(pendingLoadActivationRefresh)setTimeout(()=>refreshLoadRowsIfActivationChanged(),0);});
  });
+ lastLoadActivationSignature=loadActivationSignature();
+ pendingLoadActivationRefresh=false;
 }
 function populateMissingReadingTimeSelectors(){
  const options=Array.from({length:24},(_,i)=>String((i+1)%24).padStart(2,'0')+':00');
@@ -2773,6 +2820,7 @@ $('saveSubstationNameBtn').onclick=()=>{const value=$('settingSubstationName').v
 $('clearLoadBtn').onclick=()=>{if(!confirm('Clear hourly feeder load readings for '+formatDateKey(selectedLoadDate)+'? Other dates and undated legacy readings will be preserved. This cannot be undone.'))return;delete loadData.days[selectedLoadDate];saveReadings();renderLoadRows();renderLoadTrends();renderDashboard();if($('dailyReportBox').classList.contains('show'))renderDailyReport();};
 $('loadDateInput').addEventListener('change',event=>{const value=event.target.value;if(!isValidDateKey(value)||value>localDateKey()){alert('Select today or an earlier date.');event.target.value=selectedLoadDate;return;}setSelectedLoadDate(value);});
 $('assignUndatedReadingsBtn').addEventListener('click',()=>{const counts=countLoadReadings(loadData);if(!counts.undated)return;if(!confirm('Assign '+counts.undated+' undated legacy reading'+(counts.undated===1?'':'s')+' to '+formatDateKey(selectedLoadDate)+'? Existing readings for that date will not be overwritten; conflicting undated values will remain preserved separately.'))return;const result=assignUndatedReadings(loadData,selectedLoadDate);loadData=result.data;saveReadings();renderLoadRows();renderDashboard();if($('dailyReportBox').classList.contains('show'))renderDailyReport();alert(result.moved+' undated reading'+(result.moved===1?'':'s')+' assigned to '+formatDateKey(selectedLoadDate)+'.'+(result.remaining?' '+result.remaining+' conflicting reading'+(result.remaining===1?' remains':'s remain')+' preserved as undated.':''));});
+$('refreshLoadBtn').onclick=()=>refreshLoadRowsManually();
 $('refreshTrendsBtn').onclick=renderLoadTrends;
 loadData=loadReadings();
 selectedLoadDate=operationalDateForData()<=localDateKey()?operationalDateForData():localDateKey();
@@ -3917,7 +3965,7 @@ try{
   normalizeTimeline();save();render();renderBackupProtection();
   setInterval(()=>{if(backupRestoreReloadPending)return;try{const beforeSignature=liveEventSignature();normalizeTimeline();save();
 const afterSignature=liveEventSignature();
-if(afterSignature!==beforeSignature||afterSignature!==lastLiveEventSignature)render({preserveLoad:true});else renderLive();}catch(e){console.error(e);showAppErrorBanner('App error: '+(e.message||'An unexpected error occurred')+'. Reload the app if records do not update.');}},1000);
+if(afterSignature!==beforeSignature||afterSignature!==lastLiveEventSignature)render({preserveLoad:true});else renderLive();refreshLoadRowsIfActivationChanged();}catch(e){console.error(e);showAppErrorBanner('App error: '+(e.message||'An unexpected error occurred')+'. Reload the app if records do not update.');}},1000);
 }catch(e){
   showAppErrorBanner('The app could not start: '+e.message);
 }
