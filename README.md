@@ -1,5 +1,13 @@
 # BEDC Substation Logbook PWA
 
+## Release 1.2.5
+
+Android version name **1.2.5**, version code **8**. This release prepares the update made since version 1.2.4 for a signed Android APK and AAB build:
+
+- Month energy carry-over now copies only Present (MWh) readings above zero into the next month’s Previous (MWh) row. Blank, invalid or zero Present readings leave Previous unchanged, so a zero cannot overwrite a manually entered opening reading.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
+
 ## Release 1.2.4
 
 Android version name **1.2.4**, version code **7**. This release prepares the update made since version 1.2.3 for a signed Android APK and AAB build:
