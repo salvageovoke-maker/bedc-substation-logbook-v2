@@ -1,5 +1,13 @@
 # BEDC Substation Logbook PWA
 
+## Release 1.2.6
+
+Android version name **1.2.6**, version code **9**. This release prepares the update made since version 1.2.5 for a signed Android APK and AAB build:
+
+- Generate Missing Readings now uses the supply state at the exact reading time. If 33kV and the feeder are ON at that time, the missing reading is generated even when an OFF event occurred earlier in the preceding hour and supply returned before the reading time. Trip, Open and future hours are still skipped.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
+
 ## Release 1.2.5
 
 Android version name **1.2.5**, version code **8**. This release prepares the update made since version 1.2.4 for a signed Android APK and AAB build:
