@@ -541,7 +541,7 @@ input,select,textarea{font-size:16px}
         <button class="btn-primary" id="runMissingReadingsBtn" type="button">Generate Selected Readings</button>
         <button class="btn-light" id="cancelMissingReadingsBtn" type="button">Cancel</button>
       </div>
-      <p class="muted">Only empty past, in-service cells between actual readings will be estimated. Outage and future hours are skipped, and existing readings will not be changed.</p>
+      <p class="muted">Only empty past cells between actual readings will be estimated when supply is ON at the reading time. Trip, Open and future hours are skipped, and existing readings will not be changed.</p>
     </div>
     <div class="load-date-tools"><label for="loadDateInput">Reading and daily report date</label><input type="date" id="loadDateInput"><span class="muted" id="loadDateStatus" aria-live="polite"></span><button class="btn-light" id="assignUndatedReadingsBtn" type="button" hidden>Assign undated readings to this date</button></div>
     <p class="load-help">Enter readings in the cells for the selected date. The 00:00 row is the end of that operational day. Future time slots cannot be entered and are not counted as current readings. Changes are saved automatically on this device. Generated estimates are included in daily report totals without a mark and can be cleared with Clear Generated Readings.</p>
@@ -2148,6 +2148,12 @@ function loadFieldFeederId(field){
  for(const [feederId,map] of Object.entries(LEGACY_LOAD_MAP))if(map.energy===field)return feederId;
  return null;
 }
+function loadSlotInServiceAtReadingTime(index,field,dateKey=selectedLoadDate,events=sorted()){
+ const feederId=loadFieldFeederId(field);
+ if(!feederId)return false;
+ if(feederId==='33')return loadSlotFeederStatus(index,'11a',dateKey,events).text!=='Trip';
+ return !loadSlotFeederStatus(index,feederId,dateKey,events).disabled;
+}
 function loadSlotInService(index,field,dateKey=selectedLoadDate,events=sorted()){
  const feederId=loadFieldFeederId(field);
  if(!feederId)return false;
@@ -2292,14 +2298,14 @@ function generateMissingReadings(){
  const rows=Array.from({length:24},(_,i)=>loadRow(i,selectedLoadDate));
  const events=sorted();
  const plans=planMissingReadings(rows,fields,startIndex,endIndex,(index,field)=>
-  loadSlotTimestamp(index,selectedLoadDate)<=now()&&loadSlotInService(index,field,selectedLoadDate,events));
+  loadSlotTimestamp(index,selectedLoadDate)<=now()&&loadSlotInServiceAtReadingTime(index,field,selectedLoadDate,events));
  if(!plans.length){
-  alert('No missing readings could be estimated in the selected time range. Estimates are generated only for past, in-service hours between two actual readings in the same column. Outage and future hours are skipped. Existing readings were not changed.');
+  alert('No missing readings could be estimated in the selected time range. Estimates are generated only for past hours between two actual readings in the same column when supply is ON at the reading time. Trip, Open and future hours are skipped. Existing readings were not changed.');
   return;
  }
  const startTime=String((startIndex+1)%24).padStart(2,'0')+':00',endTime=String((endIndex+1)%24).padStart(2,'0')+':00';
  const count=plans.length;
- if(!confirm(`Generate ${count} estimated reading${count===1?'':'s'} between ${startTime} and ${endTime}?\n\nOnly past, in-service empty cells between actual readings will use linear interpolation. Outage and future hours will be skipped, and values will not be extrapolated beyond actual readings. Existing readings will not be changed. Generated values are included in daily report totals without a mark.`))return;
+ if(!confirm(`Generate ${count} estimated reading${count===1?'':'s'} between ${startTime} and ${endTime}?\n\nOnly past empty cells between actual readings will use linear interpolation when supply is ON at the reading time. Trip, Open and future hours will be skipped, and values will not be extrapolated beyond actual readings. Existing readings will not be changed. Generated values are included in daily report totals without a mark.`))return;
  plans.forEach(plan=>{
   const row=loadRow(plan.index,selectedLoadDate,true);
   row[plan.field]=String(plan.value);

@@ -214,7 +214,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'overrideEventsForDate', 'currentState', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset',
     'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'loadDayRows', 'loadRow',
     'countLoadReadings', 'assignUndatedReadings',
-    'loadSlotTimestamp', 'loadSlotFeederStatus', 'loadFieldFeederId', 'loadSlotInService', 'effectiveLoadValues', 'readingValueError', 'formatReadingNumber', 'planMissingReadings', 'trendRows', 'trendHas', 'trendNum', 'phaseImbalance', 'imbalanceStats', 'feederLoadSummary', 'latestLoadValue', 'dashboardEnergy', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'faultDuration', 'faultDateInputValue', 'equipmentDueDateLabel',
+    'loadSlotTimestamp', 'loadSlotFeederStatus', 'loadFieldFeederId', 'loadSlotInServiceAtReadingTime', 'loadSlotInService', 'effectiveLoadValues', 'readingValueError', 'formatReadingNumber', 'planMissingReadings', 'trendRows', 'trendHas', 'trendNum', 'phaseImbalance', 'imbalanceStats', 'feederLoadSummary', 'latestLoadValue', 'dashboardEnergy', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'faultDuration', 'faultDateInputValue', 'equipmentDueDateLabel',
     'activeOutgoing', 'activeIncomers', 'outgoingTableOrder',
     'buildDailyReport', 'renderDailyReport', 'blankConsumptionSheet', 'normalizeConsumptionSheet',
     'activeConsumptionCols',
@@ -1328,7 +1328,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v47/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v48/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1605,7 +1605,101 @@ test('estimates interpolate only past in-service hours and stay bounded', () => 
     { index: 3, field: 'fedR', value: 25 },
   ]);
   assert.doesNotMatch(indexHtml, /estimate-mark|marked with an asterisk/);
-  assert.match(indexHtml, /loadSlotTimestamp\(index,selectedLoadDate\)<=now\(\)&&loadSlotInService/);
+  assert.match(indexHtml, /loadSlotTimestamp\(index,selectedLoadDate\)<=now\(\)&&loadSlotInServiceAtReadingTime/);
+});
+
+test('missing-reading generation uses supply state at the exact reading time', () => {
+  const dateKey = '2026-12-16';
+  const at = (hour, minute = 0) => new Date(2026, 11, 16, hour, minute).getTime();
+  const fields = ['incomer', 'fedR', 'fedY', 'fedB', 'fedEnergy'];
+  const event = (id, feeder, action, hour, minute, order) => ({
+    id, feeder, action, time: at(hour, minute), order,
+  });
+  const app = loadAppFunctions({}, {
+    selectedLoadDate: dateKey,
+    data: {
+      start: at(0),
+      operationalDate: dateKey,
+      events: [
+        event('incomer-on', '33', 'ON', 0, 0, 1),
+        event('feeder-on', '11b', 'ON', 0, 0, 2),
+        event('incomer-off-before-02', '33', 'OFF', 1, 20, 3),
+        event('incomer-on-before-02', '33', 'ON', 1, 50, 4),
+        event('feeder-off-before-05', '11b', 'OFF', 4, 20, 5),
+        event('feeder-on-before-05', '11b', 'ON', 4, 50, 6),
+      ],
+    },
+  });
+  const rows = Array.from({ length: 24 }, () => ({}));
+  rows[0] = { incomer: '206', fedR: '1.5', fedY: '1.6', fedB: '1.6', fedEnergy: '100' };
+  rows[5] = { incomer: '206', fedR: '3.1', fedY: '2.7', fedB: '2.4', fedEnergy: '100' };
+
+  for (const index of [1, 4]) {
+    assert.equal(app.loadSlotInService(index, 'fedR', dateKey), false,
+      'the stricter preceding-hour rule remains available for effective-load calculations');
+    for (const field of fields) {
+      assert.equal(app.loadSlotInServiceAtReadingTime(index, field, dateKey), true,
+        `${field} is in service at the exact ${index + 1}:00 reading time`);
+    }
+  }
+
+  const plans = app.planMissingReadings(rows, fields, 0, 5, (index, field) =>
+    app.loadSlotTimestamp(index, dateKey) <= at(6) &&
+    app.loadSlotInServiceAtReadingTime(index, field, dateKey));
+  assert.equal(plans.length, 20, 'four missing rows across five fields generate in one run');
+  assert.deepEqual([...new Set(plans.map((plan) => plan.index))].sort(), [1, 2, 3, 4]);
+  for (const field of fields) {
+    assert.equal(plans.filter((plan) => plan.field === field).length, 4);
+  }
+  assert.equal(plans.find((plan) => plan.index === 1 && plan.field === 'fedR').value, 1.82);
+  assert.equal(plans.find((plan) => plan.index === 4 && plan.field === 'fedR').value, 2.78);
+  assert.equal(plans.find((plan) => plan.index === 1 && plan.field === 'incomer').value, 206);
+
+  const futurePlans = app.planMissingReadings(rows, fields, 0, 5, (index, field) =>
+    app.loadSlotTimestamp(index, dateKey) <= at(5, 30) &&
+    app.loadSlotInServiceAtReadingTime(index, field, dateKey));
+  assert.equal(futurePlans.length, 0, 'a future reference reading is not used for interpolation');
+
+  const exactStatePlans = (events) => {
+    const stateApp = loadAppFunctions({}, {
+      selectedLoadDate: dateKey,
+      data: { start: at(0), operationalDate: dateKey, events },
+    });
+    const stateRows = Array.from({ length: 24 }, () => ({}));
+    stateRows[0] = { incomer: '100', fedR: '10', fedY: '10', fedB: '10', fedEnergy: '50' };
+    stateRows[3] = { incomer: '103', fedR: '13', fedY: '13', fedB: '13', fedEnergy: '53' };
+    return {
+      app: stateApp,
+      plans: stateApp.planMissingReadings(stateRows, fields, 0, 3, (index, field) =>
+        stateApp.loadSlotTimestamp(index, dateKey) <= at(4) &&
+        stateApp.loadSlotInServiceAtReadingTime(index, field, dateKey)),
+    };
+  };
+
+  const trip = exactStatePlans([
+    event('trip-incomer-on', '33', 'ON', 0, 0, 1),
+    event('trip-feeder-on', '11b', 'ON', 0, 0, 2),
+    event('trip-incomer-off', '33', 'OFF', 1, 30, 3),
+    event('trip-incomer-restored', '33', 'ON', 2, 30, 4),
+  ]);
+  assert.equal(trip.app.loadSlotFeederStatus(1, '11b', dateKey).text, 'Trip');
+  assert.equal(trip.app.loadSlotInServiceAtReadingTime(1, 'incomer', dateKey), false);
+  assert.deepEqual([...new Set(trip.plans.map((plan) => plan.index))], [2],
+    'Trip at the exact reading time is skipped for incomer and feeder fields');
+
+  const open = exactStatePlans([
+    event('open-incomer-on', '33', 'ON', 0, 0, 1),
+    event('open-feeder-on', '11b', 'ON', 0, 0, 2),
+    event('open-feeder-off', '11b', 'OFF', 1, 30, 3),
+    event('open-feeder-restored', '11b', 'ON', 2, 30, 4),
+  ]);
+  assert.equal(open.app.loadSlotFeederStatus(1, '11b', dateKey).text, 'Open');
+  assert.equal(open.app.loadSlotInServiceAtReadingTime(1, 'incomer', dateKey), true);
+  assert.equal(open.app.loadSlotInServiceAtReadingTime(1, 'fedEnergy', dateKey), false);
+  assert.equal(open.plans.filter((plan) => plan.index === 1).length, 1,
+    'Open skips feeder current and energy but not the incomer energy field');
+  assert.equal(open.plans.find((plan) => plan.index === 1).field, 'incomer');
+  assert.equal(open.plans.filter((plan) => plan.index === 2).length, 5);
 });
 
 test('reading validation rejects negative, invalid and excessive values', () => {
@@ -2238,7 +2332,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v47/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v48/);
 });
 
 
@@ -2330,18 +2424,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v47': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v48': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v47').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v48').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v47': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v48': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -2353,12 +2447,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v47': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v48': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v47').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v48').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -2382,12 +2476,12 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v47').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v48').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v47',
+    'bedc-substation-logbook-pwa-v48',
   ]);
   assert.equal(sw.self.claimed, true);
 
@@ -2964,7 +3058,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v47/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v48/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -3019,7 +3113,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v47/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v48/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -3141,7 +3235,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v47/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v48/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -3716,7 +3810,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v47/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v48/);
 
   const elements = {};
   const makeElement = () => ({
@@ -4025,7 +4119,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v47/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v48/);
 });
 
 
@@ -4077,5 +4171,5 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v47/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v48/);
 });
