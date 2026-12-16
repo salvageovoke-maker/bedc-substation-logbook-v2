@@ -1,5 +1,13 @@
 # BEDC Substation Logbook PWA
 
+## Release 1.2.4
+
+Android version name **1.2.4**, version code **7**. This release prepares the update made since version 1.2.3 for a signed Android APK and AAB build:
+
+- Load table rows now activate automatically when an hour becomes due or a feeder becomes available, without refreshing the app. A Refresh button above the Load table rebuilds the rows manually. Automatic or manual refresh waits while a Load value is being typed, so an uncommitted entry is not erased.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
+
 ## Release 1.2.3
 
 Android version name **1.2.3**, version code **6**. This release prepares the update made since version 1.2.2 for a signed Android APK and AAB build:
