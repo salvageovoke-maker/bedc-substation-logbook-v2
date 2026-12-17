@@ -1,5 +1,13 @@
 # BEDC Substation Logbook PWA
 
+## Release 1.3.1
+
+Android version name **1.3.1**, version code **11**. This release prepares the update made since version 1.3.0 for a signed Android APK and AAB build:
+
+- In-app boxes are now centred vertically and horizontally on small screens instead of sitting against the top edge. Tall boxes stay inside the screen and scroll internally, so their buttons remain reachable. Records, calculations, storage and backup format are unchanged.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
+
 ## Release 1.3.0
 
 Android version name **1.3.0**, version code **10**. This release prepares the updates made since version 1.2.6 for a signed Android APK and AAB build:
