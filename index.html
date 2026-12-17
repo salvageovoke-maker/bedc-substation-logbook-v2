@@ -128,6 +128,7 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .daily-report-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .daily-report-head h3{margin:0;font-size:15px}
 .daily-report-content{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#172b3a}
+.report-quality{margin:0 0 12px;padding:12px;border:1px solid #f0c36d;border-left:5px solid #d79b2e;border-radius:10px;background:#fff7e6;color:#5f4712}.report-quality h4{margin:0 0 4px;font-size:14px}.report-quality p{margin:0 0 9px;font-size:12px;line-height:1.45}.report-quality ul{margin:0;padding-left:18px}.report-quality li{margin:7px 0;font-size:13px;line-height:1.45}.report-quality button{margin-left:8px;padding:7px 10px;min-height:36px}
 @media(max-width:560px){.menu-tabs{width:100%;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden}.menu-tab{flex:0 0 auto;min-width:100px;white-space:nowrap;font-size:13px}.load-scroll{height:68vh;min-height:320px}.load-table{width:max-content;min-width:100%}.load-table th,.load-table td{width:88px;min-width:88px}.load-table th:first-child,.load-table td:first-child{width:76px;min-width:76px}.load-table td input{font-size:14px;padding:3px 2px}}
 
 /* Consumption sheet */
@@ -562,8 +563,8 @@ input,select,textarea{font-size:16px}
     <div class="muted" id="loadSaveStatus" style="margin-top:9px">All changes are saved automatically.</div>
     <div class="daily-report-tools"><button class="btn-primary" id="dailyReportBtn">Daily Report</button></div>
     <div class="daily-report-box" id="dailyReportBox" aria-live="polite">
-      <div class="daily-report-head"><h3 id="dailyReportHeading">Orogun ISS Daily Availability Report</h3><div class="archive-actions"><button type="button" class="btn-light" id="saveDailyArchiveBtn">Save to Archive</button><button class="btn-light" id="copyDailyReportBtn">Copy report</button><button type="button" class="btn-primary" id="printDailyReportBtn">Print / Save PDF</button></div></div>
-      <pre class="daily-report-content" id="dailyReportContent"></pre><div class="archive-save-status" id="dailyArchiveStatus" aria-live="polite"></div>
+      <div class="daily-report-head"><h3 id="dailyReportHeading">Orogun ISS Daily Availability Report</h3><div class="archive-actions"><button type="button" class="btn-light" id="saveDailyArchiveBtn">Save to Archive</button><button class="btn-light" id="copyDailyReportBtn">Copy report</button><button type="button" class="btn-light" id="shareDailyReportBtn">Share report</button><button type="button" class="btn-primary" id="printDailyReportBtn">Print / Save PDF</button></div></div>
+      <div class="report-quality" id="dailyReportQuality" hidden></div><pre class="daily-report-content" id="dailyReportContent"></pre><div class="archive-save-status" id="dailyArchiveStatus" aria-live="polite"></div>
     </div>
   </section>
   <section id="trendsPage" class="page-panel section" hidden>
@@ -722,8 +723,8 @@ input,select,textarea{font-size:16px}
     <div class="muted" id="consumptionSaveStatus" style="margin-top:9px">All changes are saved automatically.</div>
     <div class="daily-report-tools"><button class="btn-primary" id="monthlyReportBtn">Monthly Report</button></div>
     <div class="daily-report-box" id="monthlyReportBox" aria-live="polite">
-      <div class="daily-report-head"><h3 id="monthlyReportHeading">Orogun ISS Monthly Availability Report</h3><div class="archive-actions"><button type="button" class="btn-light" id="saveMonthlyArchiveBtn">Save to Archive</button><button class="btn-light" id="copyMonthlyReportBtn">Copy report</button><button type="button" class="btn-primary" id="printMonthlyReportBtn">Print / Save PDF</button></div></div>
-      <pre class="daily-report-content" id="monthlyReportContent"></pre><div class="archive-save-status" id="monthlyArchiveStatus" aria-live="polite"></div>
+      <div class="daily-report-head"><h3 id="monthlyReportHeading">Orogun ISS Monthly Availability Report</h3><div class="archive-actions"><button type="button" class="btn-light" id="saveMonthlyArchiveBtn">Save to Archive</button><button class="btn-light" id="copyMonthlyReportBtn">Copy report</button><button type="button" class="btn-light" id="shareMonthlyReportBtn">Share report</button><button type="button" class="btn-primary" id="printMonthlyReportBtn">Print / Save PDF</button></div></div>
+      <div class="report-quality" id="monthlyReportQuality" hidden></div><pre class="daily-report-content" id="monthlyReportContent"></pre><div class="archive-save-status" id="monthlyArchiveStatus" aria-live="polite"></div>
     </div>
   </section>
 
@@ -2742,6 +2743,173 @@ function buildDailyReport(dateKey=selectedLoadDate){
  const overrideLines=overrides.length?'\n\n*Overrides*\n'+overrides.map(e=>`${dateTime(e.time)} ${feederName(e.feeder)} ON (${overrideReasonLabels(e.overrideReasons)}): ${e.overrideReason||''}`).join('\n'):'';
  return `*${substationShortName()} Daily Availability Report on*\n*${formatDateKey(dateKey,'slash')}*\n\n${sections.join('\n\n')}\n\n*${feederName('33')}*\nAvailability = ${abrakaOn===0?'Nil':fmtDuration(abrakaOn)}\n${incomerEnergyLines}${overrideLines}`;
 }
+function reportQualityTime(index){
+ return String((index+1)%24).padStart(2,'0')+':00';
+}
+function reportBackupQualityWarning(nowMs,lastBackupAt){
+ const reminderDays=typeof BACKUP_REMINDER_DAYS==='number'?BACKUP_REMINDER_DAYS:7;
+ if(!Number.isFinite(lastBackupAt)){
+  return {code:'backup-missing',message:'No backup download has been recorded on this device. Download a backup and store it outside this browser.',target:'backup',targetLabel:'Open Backup'};
+ }
+ const ageDays=Math.floor((nowMs-lastBackupAt)/86400000);
+ if(ageDays>=reminderDays){
+  return {code:'backup-old',message:'The last recorded backup download was '+ageDays+' day(s) ago. Download a fresh backup.',target:'backup',targetLabel:'Open Backup'};
+ }
+ return null;
+}
+function reportQualityWarnings(kind,options){
+ const opts=options||{};
+ const warnings=[];
+ const nowMs=Number.isFinite(opts.nowMs)?opts.nowMs:now();
+ const operationalDate=opts.operationalDate||operationalDateForData();
+ const lastBackupAt=Object.prototype.hasOwnProperty.call(opts,'lastBackupAt')?opts.lastBackupAt:lastBackupExportAt();
+ if(kind==='daily'){
+  const dateKey=opts.dateKey||selectedLoadDate;
+  if(dateKey!==operationalDate){
+   warnings.push({code:'report-date',message:'This daily report is for '+formatDateKey(dateKey)+', while the current operational date is '+formatDateKey(operationalDate)+'. Check that this is the intended report date.',target:'load',targetLabel:'Open Load'});
+  }
+  const columns=activeLoadColumns();
+  const blankByColumn=new Map();
+  for(const column of columns){
+   for(let index=0;index<24;index++){
+    if(loadSlotTimestamp(index,dateKey)>nowMs)continue;
+    if(!loadSlotInServiceAtReadingTime(index,column.field,dateKey,sorted()))continue;
+    const row=loadRow(index,dateKey);
+    const value=row[column.field];
+    if(value===undefined||value===null||String(value).trim()===''){
+     if(!blankByColumn.has(column.label))blankByColumn.set(column.label,[]);
+     blankByColumn.get(column.label).push(reportQualityTime(index));
+    }
+   }
+  }
+  for(const [label,times] of blankByColumn){
+   warnings.push({code:'blank-load',message:label+': blank at '+times.join(', ')+' while supply was ON at the reading time.',target:'load',targetLabel:'Open Load'});
+  }
+  for(const feeder of outgoingTableOrder()){
+   const map=LEGACY_LOAD_MAP[feeder.id];
+   if(!map)continue;
+   const partialTimes=[];
+   for(let index=0;index<24;index++){
+    if(loadSlotTimestamp(index,dateKey)>nowMs)continue;
+    if(!loadSlotInServiceAtReadingTime(index,map.R,dateKey,sorted()))continue;
+    const row=loadRow(index,dateKey);
+    const present=['R','Y','B'].filter(phase=>{
+     const value=row[map[phase]];
+     return value!==undefined&&value!==null&&String(value).trim()!=='';
+    }).length;
+    if(present>0&&present<3)partialTimes.push(reportQualityTime(index)+' ('+present+' of 3 phases)');
+   }
+   if(partialTimes.length){
+    warnings.push({code:'partial-phases',message:feeder.name+': partial R/Y/B phase entries at '+partialTimes.join(', ')+'.',target:'load',targetLabel:'Open Load'});
+   }
+  }
+  const energyColumns=columns.filter(column=>column.field==='incomer'||column.field==='incomer2'||Object.values(LEGACY_LOAD_MAP).some(map=>map.energy===column.field));
+  for(const column of energyColumns){
+   let previous=null;
+   for(let index=0;index<24;index++){
+    if(loadSlotTimestamp(index,dateKey)>nowMs)continue;
+    const row=loadRow(index,dateKey);
+    if(row._estimated&&row._estimated[column.field])continue;
+    const value=row[column.field];
+    if(value===undefined||value===null||String(value).trim()===''||readingValueError(value))continue;
+    const current={index,value:Number(value)};
+    if(previous&&current.value<previous.value){
+     warnings.push({code:'energy-decrease',message:column.label+' decreases from '+formatReadingNumber(previous.value)+' MWh at '+reportQualityTime(previous.index)+' to '+formatReadingNumber(current.value)+' MWh at '+reportQualityTime(current.index)+'. Check for a meter reset, replacement or entry error.',target:'load',targetLabel:'Open Load'});
+    }
+    previous=current;
+   }
+  }
+ }else if(kind==='monthly'){
+  const monthKey=opts.monthKey||consumptionData.monthKey;
+  const operationalMonth=String(operationalDate).slice(0,7);
+  if(monthKey!==operationalMonth){
+   warnings.push({code:'report-date',message:'This monthly report is for '+monthKeyLabel(monthKey)+', while the current operational month is '+monthKeyLabel(operationalMonth)+'. Check that this is the intended report month.',target:'consumption',targetLabel:'Open Consumption'});
+  }
+  for(const column of activeConsumptionCols()){
+   const feederLabel=String(column.label).replace(/\s+Availability$/i,'');
+   const invalid=consumptionInvalidEntries(column.col);
+   const previous=consumptionData.previous[column.col];
+   const present=consumptionData.present[column.col];
+   const invalidEnergy=[];
+   if(previous!==''&&previous!==null&&previous!==undefined&&readingValueError(previous))invalidEnergy.push('Previous ('+previous+')');
+   if(present!==''&&present!==null&&present!==undefined&&readingValueError(present))invalidEnergy.push('Present ('+present+')');
+   if(invalid.length||invalidEnergy.length){
+    const parts=[];
+    if(invalid.length)parts.push('invalid duration entries excluded: '+invalid.map(x=>'day '+x.day+' ('+x.value+')').join(', '));
+    if(invalidEnergy.length)parts.push('invalid energy entries excluded: '+invalidEnergy.join(', '));
+    warnings.push({code:'invalid-consumption',message:feederLabel+': '+parts.join('; ')+'.',target:'consumption',targetLabel:'Open Consumption'});
+   }
+   const hasPrevious=previous!==''&&previous!==null&&previous!==undefined&&!readingValueError(previous);
+   const hasPresent=present!==''&&present!==null&&present!==undefined&&!readingValueError(present);
+   if(hasPrevious&&hasPresent&&Number(present)<Number(previous)){
+    warnings.push({code:'present-below-previous',message:feederLabel+': Present energy ('+formatReadingNumber(present)+' MWh) is below Previous energy ('+formatReadingNumber(previous)+' MWh). Check for a meter reset, replacement or entry error.',target:'consumption',targetLabel:'Open Consumption'});
+   }
+  }
+ }
+ const backupWarning=reportBackupQualityWarning(nowMs,lastBackupAt);
+ if(backupWarning)warnings.push(backupWarning);
+ return warnings;
+}
+function renderReportQuality(kind,warnings){
+ const host=$(kind==='daily'?'dailyReportQuality':'monthlyReportQuality');
+ if(!host)return;
+ host.innerHTML='';
+ host.hidden=!warnings.length;
+ if(!warnings.length)return;
+ const heading=document.createElement('h4');
+ heading.textContent='Check before sending';
+ const note=document.createElement('p');
+ note.textContent='Warnings only. The report was still generated; nothing was filled, corrected or blocked.';
+ const list=document.createElement('ul');
+ for(const warning of warnings){
+  const item=document.createElement('li');
+  const text=document.createElement('span');
+  text.textContent=warning.message;
+  item.appendChild(text);
+  if(warning.target){
+   const button=document.createElement('button');
+   button.type='button';
+   button.className='btn-light';
+   button.textContent=warning.targetLabel||'Open related page';
+   button.onclick=()=>showPage(warning.target);
+   item.appendChild(button);
+  }
+  list.appendChild(item);
+ }
+ host.appendChild(heading);
+ host.appendChild(note);
+ host.appendChild(list);
+}
+async function shareReport(kind){
+ const isDaily=kind==='daily';
+ const content=$(isDaily?'dailyReportContent':'monthlyReportContent');
+ const status=$(isDaily?'dailyArchiveStatus':'monthlyArchiveStatus');
+ const text=content?content.textContent.trim():'';
+ if(!text){
+  await showAppAlert('Generate the '+(isDaily?'daily':'monthly')+' report before sharing.',{title:'Report not generated'});
+  return false;
+ }
+ const title=(isDaily?'Daily':'Monthly')+' Availability Report';
+ const shareData={title,text};
+ if(typeof navigator==='undefined'||typeof navigator.share!=='function'||(typeof navigator.canShare==='function'&&!navigator.canShare(shareData))){
+  if(status)status.textContent='Direct sharing is unavailable here. Use Copy report instead.';
+  await showAppAlert('Direct sharing is unavailable in this browser or app view. Use Copy report, then paste the report into the destination you choose.',{title:'Share unavailable'});
+  return false;
+ }
+ try{
+  await navigator.share(shareData);
+  if(status)status.textContent='Share sheet closed. Confirm delivery in the destination you chose.';
+  return true;
+ }catch(error){
+  if(error&&error.name==='AbortError'){
+   if(status)status.textContent='Sharing cancelled. The app did not send the report.';
+   return false;
+  }
+  if(status)status.textContent='Direct sharing could not be opened. Use Copy report instead.';
+  await showAppAlert('The share sheet could not be opened. Use Copy report, then paste the report into the destination you choose.',{title:'Share unavailable'});
+  return false;
+ }
+}
 async function renderDailyReport(dateKey=selectedLoadDate){
  // A button tap passes an event object to onclick handlers. Never treat a
  // non-string argument as a date; fall back to the selected Load date.
@@ -2750,6 +2918,7 @@ async function renderDailyReport(dateKey=selectedLoadDate){
   const report=buildDailyReport(reportDate);
   $('dailyReportContent').textContent=report;
   $('dailyReportContent').dataset.reportDate=reportDate;
+  renderReportQuality('daily',reportQualityWarnings('daily',{dateKey:reportDate}));
   $('dailyReportBox').classList.add('show');
  }catch(error){await showAppAlert(error.message,{title:'Daily report not generated'});}
 }
@@ -2790,6 +2959,7 @@ async function copyDailyReport(){
 $('exportLogCsvBtn').onclick=exportOperationsLogCsv;
 $('dailyReportBtn').onclick=()=>renderDailyReport(selectedLoadDate);
 $('copyDailyReportBtn').onclick=copyDailyReport;
+$('shareDailyReportBtn').onclick=()=>shareReport('daily');
 
 // Manual operational-day rollover. Completed days are archived one by one,
 // ON state carries across midnight, and today's events/readings are preserved.
@@ -3708,7 +3878,7 @@ function renderMonthlyReport(){
   if(v.energyWarning)section+=`\nWarning: ${v.energyWarning}`;
   parts.push(section);
  });
- $('monthlyReportContent').textContent=parts.join('\n');$('monthlyReportBox').classList.add('show');
+ $('monthlyReportContent').textContent=parts.join('\n');renderReportQuality('monthly',reportQualityWarnings('monthly',{monthKey}));$('monthlyReportBox').classList.add('show');
 }
 
 async function copyMonthlyReport(){
@@ -3729,6 +3899,7 @@ async function copyMonthlyReport(){
 }
 $('monthlyReportBtn').onclick=renderMonthlyReport;
 $('copyMonthlyReportBtn').onclick=copyMonthlyReport;
+$('shareMonthlyReportBtn').onclick=()=>shareReport('monthly');
 $('clearConsumptionBtn').onclick=async()=>{const monthKey=consumptionData.monthKey;if(!await showAppConfirm('This cannot be undone.',{title:'Clear all consumption sheet entries?',confirmLabel:'Clear entries',destructive:true}))return;consumptionData=blankConsumption(monthKey);saveConsumption();renderConsumption();$('monthlyReportBox').classList.remove('show');};
 
 const ARCHIVE_KEY='bedc_substation_report_archive_v1';
