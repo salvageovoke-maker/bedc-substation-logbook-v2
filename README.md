@@ -1,6 +1,8 @@
 # BEDC Substation Logbook PWA
 
-## Unreleased approved updates
+## Release 1.3.0
+
+Android version name **1.3.0**, version code **10**. This release prepares the updates made since version 1.2.6 for a signed Android APK and AAB build:
 
 - Every browser alert, confirmation and prompt box is replaced with an accessible in-app box. Destructive actions focus Cancel first, Escape and backdrop taps cancel, dialogs queue in order, and the override reason is entered in an in-app form. Restore safety-backup choices and the three Start New Day steps use clear action labels. Records, backup format and calculations are unchanged.
 - A feeder at exactly zero allowance now shows only the allowance-exhausted alert, not both low-allowance and exhausted alerts.
@@ -9,6 +11,8 @@
 - Daily and monthly reports have Share report buttons using the phone share sheet where available. The user chooses the destination; Copy report remains the fallback and the app does not send automatically.
 - Android local notifications are scheduled for low allowance at the saved threshold, allowance exhausted, operational day rollover overdue at midnight, and inspection due dates. Notifications are deduplicated, cancelled when the condition clears or changes, and the in-app Alerts page remains the detailed record. Permission is requested from Enable notifications; Android 12 exact-alarm and battery settings can still delay delivery. In a browser, active selected alerts use browser notifications only after permission is granted. Notification delivery state is device-specific and is not included in backups.
 - Trends wording now states that dated readings are stored by operational date and that the view uses the selected date without combining previous days or months.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
 
 ## Release 1.2.6
 
