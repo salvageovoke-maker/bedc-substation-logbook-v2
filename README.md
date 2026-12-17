@@ -5,6 +5,8 @@
 - Every browser alert, confirmation and prompt box is replaced with an accessible in-app box. Destructive actions focus Cancel first, Escape and backdrop taps cancel, dialogs queue in order, and the override reason is entered in an in-app form. Restore safety-backup choices and the three Start New Day steps use clear action labels. Records, backup format and calculations are unchanged.
 - A feeder at exactly zero allowance now shows only the allowance-exhausted alert, not both low-allowance and exhausted alerts.
 - PWA update confirmation now checks for and waits briefly for a successor worker, then activates the newest waiting worker with one consent. Slow activation reposts the activation request instead of reloading into the same prompt. The update banner names the update cache version when the worker reports it. Offline fallback and local records are preserved.
+- Daily and monthly reports now show advisory pre-report warnings for report date/month mismatch, blank past Load cells while supply was ON at the reading time, partial R/Y/B entries, decreasing entered energy readings, invalid Consumption entries, Present below Previous, and missing or old backups. Warnings link to the related page and never fill, correct or block the report. Trip, Open, future and generated-estimate values are handled to avoid false warnings.
+- Daily and monthly reports have Share report buttons using the phone share sheet where available. The user chooses the destination; Copy report remains the fallback and the app does not send automatically.
 - Trends wording now states that dated readings are stored by operational date and that the view uses the selected date without combining previous days or months.
 
 ## Release 1.2.6
