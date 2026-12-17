@@ -2883,6 +2883,8 @@ function renderReportQuality(kind,warnings){
 }
 async function shareReport(kind){
  const isDaily=kind==='daily';
+ if(isDaily&&typeof renderDailyReport==='function'&&$('dailyReportContent')&&$('dailyReportContent').textContent.trim())await renderDailyReport();
+ if(!isDaily&&typeof renderMonthlyReport==='function'&&$('monthlyReportContent')&&$('monthlyReportContent').textContent.trim())renderMonthlyReport();
  const content=$(isDaily?'dailyReportContent':'monthlyReportContent');
  const status=$(isDaily?'dailyArchiveStatus':'monthlyArchiveStatus');
  const text=content?content.textContent.trim():'';
@@ -4360,6 +4362,7 @@ function plannedNotifications(nowMs){
    nextLocalMidnightTimestamp(at));
  }
  const state=currentState();
+ const nextMidnight=nextLocalMidnightTimestamp(at);
  const thresholdMs=Math.max(0,Number(alertSettings.lowAllowanceMinutes)||0)*60000;
  for(const feeder of activeOutgoing()){
   if(!state.states[feeder.id])continue;
@@ -4371,13 +4374,15 @@ function plannedNotifications(nowMs){
    if(left<=thresholdMs){
     add('low-allowance:'+feeder.id+':'+today,feeder.name+': low supply allowance',
      fmtDuration(left)+' remaining. Monitor the allowance and follow the approved operating procedure.',at);
-   }else{
+   }else if(at+(left-thresholdMs)<nextMidnight){
     add('low-allowance:'+feeder.id+':'+today,feeder.name+': low supply allowance',
      fmtDuration(thresholdMs)+' remaining. Monitor the allowance and follow the approved operating procedure.',
      at+(left-thresholdMs));
    }
-   add('allowance-exhausted:'+feeder.id+':'+today,feeder.name+': allowance exhausted',
-    'The feeder allowance has been exhausted. A further ON event is an override and requires a reason.',at+left);
+   if(at+left<nextMidnight){
+    add('allowance-exhausted:'+feeder.id+':'+today,feeder.name+': allowance exhausted',
+     'The feeder allowance has been exhausted. A further ON event is an override and requires a reason.',at+left);
+   }
   }
  }
  if(typeof equipmentRecords!=='undefined'){

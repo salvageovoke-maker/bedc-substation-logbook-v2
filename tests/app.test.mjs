@@ -1028,6 +1028,8 @@ test('direct report sharing uses share sheet and copy fallback message', async (
   const alerts = [];
   const shared = [];
   app.$ = (id) => elements[id];
+  app.renderDailyReport = async () => { elements.dailyReportContent.textContent = '*Distinct Daily Report*'; };
+  app.renderMonthlyReport = () => { elements.monthlyReportContent.textContent = '*Distinct Monthly Report*'; };
   app.showAppAlert = async (message, options) => alerts.push({ message, options });
   app.navigator = {
     canShare: () => true,
@@ -3499,6 +3501,20 @@ test('Android notifications plan, dedupe, cancel and web fallback use selected a
     'Distinct Beta feeder: low supply allowance',
     'Inspection due: Distinct Breaker',
   ]);
+
+  const lateNow = new Date(2026, 11, 17, 23, 30).getTime();
+  const lateApp = loadAppFunctions({}, {
+    data: { start: at(0), operationalDate: '2026-12-17', events: [
+      { id: 'late33', feeder: '33', action: 'ON', time: at(0), order: 1, source: 'manual' },
+      { id: 'latealpha', feeder: '11a', action: 'ON', time: at(23), order: 2, source: 'manual' },
+    ] },
+    now: () => lateNow,
+    feederAllowances: { '11a': 5, '11b': 2, '11c': 5, '11d': 5 },
+  });
+  const lateKeys = lateApp.plannedNotifications(lateNow).map((plan) => plan.key);
+  assert.equal(lateKeys.some((key) => key.startsWith('low-allowance:11a:')), false);
+  assert.equal(lateKeys.some((key) => key.startsWith('allowance-exhausted:11a:')), false);
+  assert.ok(lateKeys.includes('rollover-overdue:2026-12-17'));
 
   const packageJson = JSON.parse(read('package.json'));
   const packageLock = JSON.parse(read('package-lock.json'));
