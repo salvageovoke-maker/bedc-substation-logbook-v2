@@ -416,8 +416,8 @@ input,select,textarea{font-size:16px}
  .fault-table td:before,.equipment-table td:before{content:attr(data-label);font-weight:800;color:#506777}
  .fault-row-actions button,.equipment-row-actions button{flex:1}
  .alert-banner{align-items:stretch;flex-direction:column}
- .modal-backdrop,.archive-copy-modal{padding:10px;align-items:flex-start;overflow:auto}
- .modal,.archive-copy-dialog{max-height:calc(100dvh - 20px)}
+ .modal-backdrop,.archive-copy-modal{padding:10px;align-items:center;justify-content:center;overflow:auto;overscroll-behavior:contain}
+ .modal,.archive-copy-dialog{max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
