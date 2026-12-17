@@ -6,7 +6,12 @@ const config: CapacitorConfig = {
   appName: 'BEDC Substation Logbook',
   webDir: 'www',
   bundledWebRuntime: false,
-  backgroundColor: '#141549'
+  backgroundColor: '#141549',
+  plugins: {
+    LocalNotifications: {
+      iconColor: '#141549'
+    }
+  }
 };
 
 export default config;

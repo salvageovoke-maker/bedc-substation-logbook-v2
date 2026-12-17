@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -189,6 +189,23 @@ function loadAppFunctions(loadData = {}, options = {}) {
     feederName: (id) => id === '33' ? 'Abraka 33kV feeder' : id,
     substationShortName: () => 'Orogun ISS',
     BACKUP_REMINDER_DAYS: 7,
+    alertSettings: options.alertSettings || { lowAllowanceMinutes: 60, phaseImbalancePercent: 20 },
+    equipmentRecords: options.equipmentRecords || [],
+    faultRecords: options.faultRecords || [],
+    NOTIFICATION_STATE_KEY: 'bedc_substation_notification_state_v1',
+    notificationState: options.notificationState || { delivered: {}, scheduled: {} },
+    notificationSyncInFlight: null,
+    lastNotificationSyncSignature: '',
+    window: options.window || {},
+    Notification: options.Notification,
+    localStorage: options.localStorage || (() => {
+      const values = new Map();
+      return {
+        getItem: (key) => values.has(key) ? values.get(key) : null,
+        setItem: (key, value) => values.set(key, String(value)),
+        removeItem: (key) => values.delete(key),
+      };
+    })(),
     lastBackupExportAt: () => null,
     lastLoadActivationSignature: '',
     pendingLoadActivationRefresh: false,
@@ -221,6 +238,9 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'buildDailyReport', 'renderDailyReport', 'blankConsumptionSheet', 'normalizeConsumptionSheet',
     'activeLoadColumns', 'activeConsumptionCols', 'consumptionInvalidEntries',
     'reportQualityTime', 'reportBackupQualityWarning', 'reportQualityWarnings', 'renderReportQuality', 'shareReport',
+    'collectOperationalAlerts', 'loadNotificationState', 'saveNotificationState', 'notificationIdForKey',
+    'plannedNotifications', 'notificationSignature', 'localNotificationsPlugin',
+    'syncOperationalNotifications', 'enableOperationalNotifications',
     'consumptionAvailabilityText', 'consumptionAvailabilityTotals', 'planConsumptionAvailabilityFill',
     'planOperationalDayRollover', 'loadActivationSignature', 'loadInputNeedsProtection', 'refreshLoadRowsIfActivationChanged', 'refreshLoadRowsManually', 'renderLoadRows', 'feederCard', 'render', 'openModal', 'deleteEvent',
     'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'isEncryptedBackup', 'validateBackup', 'feederEscape', 'csvCell', 'csvText', 'backupDownloadMessage',
@@ -1433,7 +1453,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v52/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v53/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -2439,7 +2459,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v52/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v53/);
 });
 
 
@@ -2531,18 +2551,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v52': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v53': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v52').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v53').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v52': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v53': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -2554,12 +2574,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v52': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v53': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v52').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v53').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -2583,18 +2603,18 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v52').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v53').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v52',
+    'bedc-substation-logbook-pwa-v53',
   ]);
   assert.equal(sw.self.claimed, true);
 
   const versionReplies = [];
   await sw.dispatchLifecycle('message', { data: { type: 'GET_VERSION' }, ports: [{ postMessage: (data) => versionReplies.push(data) }] });
-  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v52' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v53' }]);
   await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
   assert.equal(sw.self.skipWaitingCalls, 1);
 });
@@ -2722,7 +2742,7 @@ function loadPwaFunctions({ capacitor = null } = {}) {
 test('PWA update notice activates waiting worker and reloads only once', async () => {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v52' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v53' }); } };
   let updateCalls = 0;
   const registrationListeners = {};
   const registration = {
@@ -2747,7 +2767,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 
   const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
   assert.ok(banner, 'waiting worker shows an update notice');
-  assert.match(banner.children[0].textContent, /newer version.*update v52/);
+  assert.match(banner.children[0].textContent, /newer version.*update v53/);
   assert.equal(updateCalls, 1, 'checks for updates on load');
   assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
   pwa.documentListeners.visibilitychange();
@@ -2776,7 +2796,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 async function setupPwaUpdate() {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v52' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v53' }); } };
   const registration = {
     waiting: waitingWorker,
     installing: null,
@@ -2844,7 +2864,7 @@ test('PWA update confirm coalesces a successor worker into one consent', async (
     addEventListener(type, handler) { this.listeners[type] = handler; },
     postMessage(message, ports) {
       successorMessages.push(message);
-      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v52' });
+      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v53' });
     },
   };
   registration.installing = successor;
@@ -3040,6 +3060,9 @@ test('Android configure script injects version and env-based release signing', (
 `;
   try {
     writeFileSync(gradlePath, template);
+    mkdirSync(join(temp, 'src/main'), { recursive: true });
+    const manifestPath = join(temp, 'src/main/AndroidManifest.xml');
+    writeFileSync(manifestPath, '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <application android:label="BEDC" />\n</manifest>\n');
     execFileSync(process.execPath, [join(root, 'scripts/configure-android.mjs'), gradlePath], {
       env: {
         ...process.env,
@@ -3059,6 +3082,16 @@ test('Android configure script injects version and env-based release signing', (
     assert.match(configured, /System\.getenv\('ANDROID_KEYSTORE_PATH'\)/);
     assert.match(configured, /signingConfig signingConfigs\.release/);
     assert.doesNotMatch(configured, /not-a-real-password/);
+    const manifest = readFileSync(manifestPath, 'utf8');
+    assert.match(manifest, /android\.permission\.POST_NOTIFICATIONS/);
+    assert.match(manifest, /android\.permission\.SCHEDULE_EXACT_ALARM/);
+    execFileSync(process.execPath, [join(root, 'scripts/configure-android.mjs'), gradlePath], {
+      env: { ...process.env, BUILD_TYPE: 'debug' },
+      encoding: 'utf8',
+    });
+    const manifestAgain = readFileSync(manifestPath, 'utf8');
+    assert.equal((manifestAgain.match(/POST_NOTIFICATIONS/g) || []).length, 1);
+    assert.equal((manifestAgain.match(/SCHEDULE_EXACT_ALARM/g) || []).length, 1);
 
     writeFileSync(gradlePath, template);
     assert.throws(
@@ -3377,6 +3410,105 @@ test('zero allowance produces only exhausted alert and Trends wording is current
   assert.match(indexHtml, /Dated readings are stored by operational date/);
 });
 
+
+test('Android notifications plan, dedupe, cancel and web fallback use selected alerts only', async () => {
+  let currentNow = new Date(2026, 11, 17, 9, 30).getTime();
+  const at = (hour, minute = 0) => new Date(2026, 11, 17, hour, minute).getTime();
+  const events = [
+    { id: 'n33', feeder: '33', action: 'ON', time: at(0), order: 1, source: 'manual' },
+    { id: 'nalpha', feeder: '11a', action: 'ON', time: at(6), order: 2, source: 'manual' },
+    { id: 'nbeta', feeder: '11b', action: 'ON', time: at(8), order: 3, source: 'manual' },
+  ];
+  const equipment = [
+    { id: 'equip-due', name: 'Distinct Breaker', nextDue: '2026-12-17', status: 'open' },
+    { id: 'equip-future', name: 'Distinct Transformer', nextDue: '2026-12-20', status: 'monitor' },
+    { id: 'equip-closed', name: 'Closed Item', nextDue: '2026-12-17', status: 'closed' },
+  ];
+  const scheduledCalls = [];
+  const cancelledCalls = [];
+  const plugin = {
+    checkPermissions: async () => ({ display: 'granted' }),
+    requestPermissions: async () => ({ display: 'granted' }),
+    checkExactNotificationSetting: async () => ({ exact_alarm: 'granted' }),
+    schedule: async (options) => scheduledCalls.push(options),
+    cancel: async (options) => cancelledCalls.push(options),
+  };
+  const app = loadAppFunctions({}, {
+    data: { start: at(0), operationalDate: '2026-12-17', events: structuredClone(events) },
+    now: () => currentNow,
+    feederNames: { '11a': 'Distinct Alpha feeder', '11b': 'Distinct Beta feeder' },
+    feederAllowances: { '11a': 5, '11b': 2, '11c': 5, '11d': 5 },
+    equipmentRecords: structuredClone(equipment),
+    window: {
+      Capacitor: {
+        isNativePlatform: () => true,
+        getPlatform: () => 'android',
+        Plugins: { LocalNotifications: plugin },
+      },
+    },
+  });
+
+  const plans = app.plannedNotifications(currentNow);
+  const byKey = new Map(plans.map((plan) => [plan.key, plan]));
+  assert.equal(byKey.get('low-allowance:11a:2026-12-17').at, at(10));
+  assert.equal(byKey.get('allowance-exhausted:11a:2026-12-17').at, at(11));
+  assert.equal(byKey.get('low-allowance:11b:2026-12-17').active, true);
+  assert.equal(byKey.get('allowance-exhausted:11b:2026-12-17').at, at(10));
+  assert.equal(byKey.get('rollover-overdue:2026-12-17').at, new Date(2026, 11, 18).getTime());
+  assert.equal(byKey.get('inspection-due:equip-due:2026-12-17').active, true);
+  assert.equal(byKey.get('inspection-due:equip-future:2026-12-20').at, new Date(2026, 11, 20).getTime());
+  assert.equal(byKey.has('inspection-due:equip-closed:2026-12-17'), false);
+  assert.ok(plans.every((plan) => Number.isInteger(plan.id) && plan.id > 0));
+
+  const first = await app.syncOperationalNotifications();
+  assert.equal(first.ok, true);
+  assert.equal(scheduledCalls.length, 1);
+  assert.equal(scheduledCalls[0].notifications.length, plans.length);
+  assert.ok(scheduledCalls[0].notifications.every((item) => item.schedule.allowWhileIdle === true));
+  const second = await app.syncOperationalNotifications();
+  assert.equal(second.unchanged, true);
+  assert.equal(scheduledCalls.length, 1, 'repeated sync must not schedule duplicates');
+
+  app.equipmentRecords = [];
+  app.data.events.push({ id: 'nbeta-off', feeder: '11b', action: 'OFF', time: currentNow, order: 4, source: 'manual' });
+  const third = await app.syncOperationalNotifications();
+  assert.equal(third.ok, true);
+  assert.equal(cancelledCalls.length, 1);
+  const cancelledIds = cancelledCalls[0].notifications.map((item) => item.id);
+  assert.ok(cancelledIds.includes(app.notificationIdForKey('allowance-exhausted:11b:2026-12-17')));
+  assert.ok(cancelledIds.includes(app.notificationIdForKey('inspection-due:equip-future:2026-12-20')));
+  assert.equal(app.notificationState.delivered['low-allowance:11b:2026-12-17'], undefined);
+
+  const browserNotes = [];
+  class FakeNotification {
+    static permission = 'granted';
+    constructor(title, options) { browserNotes.push({ title, options }); }
+  }
+  const webApp = loadAppFunctions({}, {
+    data: { start: at(0), operationalDate: '2026-12-17', events: structuredClone(events) },
+    now: () => currentNow,
+    feederNames: { '11a': 'Distinct Alpha feeder', '11b': 'Distinct Beta feeder' },
+    feederAllowances: { '11a': 5, '11b': 2, '11c': 5, '11d': 5 },
+    equipmentRecords: structuredClone(equipment),
+    window: {},
+    Notification: FakeNotification,
+  });
+  await webApp.syncOperationalNotifications();
+  await webApp.syncOperationalNotifications();
+  assert.deepEqual(browserNotes.map((item) => item.title).sort(), [
+    'Distinct Beta feeder: low supply allowance',
+    'Inspection due: Distinct Breaker',
+  ]);
+
+  const packageJson = JSON.parse(read('package.json'));
+  const packageLock = JSON.parse(read('package-lock.json'));
+  assert.equal(packageJson.dependencies['@capacitor/local-notifications'], '7.0.7');
+  assert.equal(packageLock.packages['node_modules/@capacitor/local-notifications'].version, '7.0.7');
+  assert.equal(packageLock.packages['node_modules/@capacitor/local-notifications'].peerDependencies['@capacitor/core'], '>=7.0.0');
+  assert.match(read('capacitor.config.ts'), /LocalNotifications/);
+  assert.match(indexHtml, /id="enableBrowserAlertsBtn" type="button">Enable notifications/);
+});
+
 test('phase 7 labels, touch targets and mobile tables are present', () => {
   for (const label of [
     'for="missingReadingsStart"', 'for="missingReadingsEnd"',
@@ -3416,7 +3548,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v52/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v53/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -3471,7 +3603,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v52/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v53/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -3593,7 +3725,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v52/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v53/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -4168,7 +4300,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v52/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v53/);
 
   const elements = {};
   const makeElement = () => ({
@@ -4478,7 +4610,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v52/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v53/);
 });
 
 
@@ -4530,5 +4662,5 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v52/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v53/);
 });

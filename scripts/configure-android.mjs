@@ -1,5 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const version = JSON.parse(readFileSync(resolve(root, 'android-version.json'), 'utf8'));
@@ -67,4 +67,29 @@ if (buildType === 'release') {
 }
 
 writeFileSync(gradlePath, gradle);
+
+// Capacitor generates the Android project during the build. Add the
+// notification permissions to that generated manifest idempotently.
+// POST_NOTIFICATIONS is required on Android 13+; SCHEDULE_EXACT_ALARM lets
+// Android 12 deliver allowance and rollover alerts at the planned time when
+// the user has not disabled exact alarms in system settings.
+const manifestPath = resolve(dirname(gradlePath), 'src/main/AndroidManifest.xml');
+if (existsSync(manifestPath)) {
+  let manifest = readFileSync(manifestPath, 'utf8');
+  const permissions = [
+    'android.permission.POST_NOTIFICATIONS',
+    'android.permission.SCHEDULE_EXACT_ALARM',
+  ];
+  const missing = permissions.filter((permission) => !manifest.includes(`android:name="${permission}"`));
+  if (missing.length) {
+    if (!manifest.includes('<application')) {
+      throw new Error(`Could not find application element in ${manifestPath}`);
+    }
+    const permissionXml = missing
+      .map((permission) => `    <uses-permission android:name="${permission}" />`)
+      .join('\n');
+    manifest = manifest.replace(/\s*<application/, `\n${permissionXml}\n\n    <application`);
+    writeFileSync(manifestPath, manifest);
+  }
+}
 console.log(`Configured Android ${buildType} build as versionName ${version.versionName} (versionCode ${version.versionCode}).`);
