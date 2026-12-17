@@ -874,7 +874,7 @@ test('daily report uses the selected date for availability and readings', () => 
   assert.doesNotMatch(report, /999/);
 });
 
-test('Daily Report button uses the selected date instead of the tap event', () => {
+test('Daily Report button uses the selected date instead of the tap event', async () => {
   const start = new Date(2026, 11, 13).getTime();
   const app = loadAppFunctions({}, {
     data: { start, operationalDate: '2026-12-13', events: [] },
@@ -895,7 +895,7 @@ test('Daily Report button uses the selected date instead of the tap event', () =
   };
   const alerts = [];
   app.$ = (id) => elements[id];
-  app.alert = (message) => alerts.push(message);
+  app.showAppAlert = async (message) => alerts.push(message);
 
   const handler = indexHtml.match(/\$\('dailyReportBtn'\)\.onclick=[^;]+;/);
   assert.ok(handler, 'Daily Report button handler not found');
@@ -920,7 +920,7 @@ test('Daily Report button uses the selected date instead of the tap event', () =
   assert.match(elements.dailyReportContent.textContent, /\*13\/12\/2026\*/);
   assert.equal(elements.dailyReportContent.dataset.reportDate, '2026-12-13');
 
-  app.renderDailyReport('2999-01-01');
+  await app.renderDailyReport('2999-01-01');
   assert.deepEqual(alerts, ['Select today or an earlier date for the daily report.']);
 });
 
@@ -1328,7 +1328,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v49/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1368,7 +1368,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
   let reloadCount = 0;
   const sandbox = {
     console, localStorage, document,
-    confirm: () => confirmResult,
+    showAppConfirm: async () => confirmResult,
     navigator: {},
     crypto: globalThis.crypto,
     TextEncoder, TextDecoder, btoa, atob,
@@ -1535,7 +1535,7 @@ test('clearing consumption uses a fresh blank record', () => {
   first.durations[0][0] = '1:00';
   first.previous[0] = 10;
   assert.deepEqual(plain(sandbox.blankConsumption()), blankShapeFor(sandbox));
-  assert.match(indexHtml, /clearConsumptionBtn'\)\.onclick=[^\n]*consumptionData=blankConsumption\(consumptionData\.monthKey\)/);
+  assert.match(indexHtml, /clearConsumptionBtn'\)\.onclick=async\(\)=>\{const monthKey=consumptionData\.monthKey;[\s\S]*?consumptionData=blankConsumption\(monthKey\)/);
 });
 
 test('existing stored consumption values are preserved exactly', () => {
@@ -2023,14 +2023,14 @@ test('storage event warns, and an identical event does not', () => {
   assert.match(store.get(OPS_KEY), /other-view/);
 });
 
-test('reload action reloads latest records after confirmation', () => {
+test('reload action reloads latest records after confirmation', async () => {
   const declined = loadStorageFunctions(
     { [OPS_KEY]: '{"start":1,"events":[]}' }, { confirmResult: false },
   );
   declined.sandbox.readStoredJson(OPS_KEY);
   declined.store.set(OPS_KEY, '{"start":2,"events":[]}');
   declined.sandbox.writeStored(OPS_KEY, { start: 3, events: [] });
-  declined.sandbox.reloadLatestStorage();
+  await declined.sandbox.reloadLatestStorage();
   assert.equal(declined.reloads(), 0, 'declining keeps the older view open');
 
   const accepted = loadStorageFunctions(
@@ -2039,7 +2039,7 @@ test('reload action reloads latest records after confirmation', () => {
   accepted.sandbox.readStoredJson(OPS_KEY);
   accepted.store.set(OPS_KEY, '{"start":2,"events":[]}');
   accepted.sandbox.writeStored(OPS_KEY, { start: 3, events: [] });
-  accepted.sandbox.reloadLatestStorage();
+  await accepted.sandbox.reloadLatestStorage();
   assert.equal(accepted.reloads(), 1);
 
   // A freshly reloaded view reads the newer value and can save again.
@@ -2144,7 +2144,7 @@ test('restore preview lists every section, counts, and missing sections to clear
   assert.match(preview, /Alert settings: MISSING from backup — CLEAR.*default settings/);
   assert.match(preview, /WARNING: This older backup is missing 8 section\(s\)/);
   assert.match(preview, /Available storage could not be estimated/);
-  assert.match(indexHtml, /confirm\(restorePreviewText\(parsed,plan,preflight\)\)/);
+  assert.match(indexHtml, /showAppConfirm\(restorePreviewText\(parsed,plan,preflight\),\{title:'Restore this backup\?',confirmLabel:'Restore records',destructive:true\}\)/);
   assert.match(indexHtml, /downloadBackup\('_SAFETY_BEFORE_RESTORE'\)/,
     'safety backup offer is preserved');
 });
@@ -2332,7 +2332,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v49/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
 });
 
 
@@ -2424,18 +2424,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v49': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v50': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v49').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v50').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v49': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v50': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -2447,12 +2447,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v49': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v50': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v49').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v50').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -2476,12 +2476,12 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v49').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v50').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v49',
+    'bedc-substation-logbook-pwa-v50',
   ]);
   assert.equal(sw.self.claimed, true);
 
@@ -3013,10 +3013,197 @@ test('phase 7 dialogs trap focus, close with Escape and restore focus', () => {
   assert.match(indexHtml, /function closeModalDialog\(backdrop,restoreFocus=true\)/);
   assert.match(indexHtml, /event\.key==='Escape'/);
   assert.match(indexHtml, /event\.key!=='Tab'/);
-  assert.match(indexHtml, /modalReturnFocus\.focus\(\)/);
+  assert.match(indexHtml, /entry\.returnFocus\.focus\(\)/);
+  assert.match(indexHtml, /modalDialogStack/);
   assert.match(indexHtml, /openModalDialog\(\$\('modal'\),\$\('mFeeder'\)/);
   assert.match(indexHtml, /openModalDialog\(\$\('sessionModal'\),\$\('sessionStartInput'\)/);
   assert.match(indexHtml, /openModalDialog\(modal,area/);
+});
+
+
+test('all browser boxes are replaced with queued accessible in-app dialogs', async () => {
+  assert.doesNotMatch(indexHtml, /\b(?:alert|confirm|prompt)\s*\(/);
+  assert.doesNotMatch(indexHtml, /\bwindow\.(?:alert|confirm|prompt)\b/);
+  assert.match(indexHtml, /function showAppAlert\(/);
+  assert.match(indexHtml, /function showAppConfirm\(/);
+  assert.match(indexHtml, /function showAppPrompt\(/);
+  assert.match(indexHtml, /function showAppChoice\(/);
+
+  const makeElement = (tagName = 'div') => {
+    const classes = new Set();
+    const element = {
+      tagName: tagName.toUpperCase(), id: '', className: '', textContent: '', value: '',
+      hidden: false, disabled: false, removed: false, isConnected: true, offsetParent: {},
+      children: [], attributes: {}, listeners: {}, style: {}, dataset: {},
+      classList: {
+        add(name) { classes.add(name); },
+        remove(name) { classes.delete(name); },
+        contains(name) { return classes.has(name); },
+      },
+      setAttribute(name, value) { this.attributes[name] = value; },
+      appendChild(child) { child.parent = this; this.children.push(child); return child; },
+      append(...children) { children.forEach((child) => this.appendChild(child)); },
+      addEventListener(type, handler) { this.listeners[type] = handler; },
+      querySelectorAll(selector) {
+        const found = [];
+        const visit = (node) => {
+          for (const child of node.children || []) {
+            if (/button|input|select|textarea/.test(selector) && ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'].includes(child.tagName)) found.push(child);
+            visit(child);
+          }
+        };
+        visit(this);
+        return found;
+      },
+      contains(node) {
+        if (node === this) return true;
+        return (this.children || []).some((child) => child.contains?.(node));
+      },
+      focus() { document.activeElement = this; },
+      remove() {
+        this.removed = true; this.isConnected = false;
+        if (this.parent) this.parent.children = this.parent.children.filter((child) => child !== this);
+      },
+    };
+    return element;
+  };
+  const body = makeElement('body');
+  const documentListeners = {};
+  const document = {
+    body,
+    activeElement: null,
+    createElement: makeElement,
+    addEventListener(type, handler) { documentListeners[type] = handler; },
+    getElementById(id) {
+      const visit = (node) => {
+        if (node.id === id && !node.removed) return node;
+        for (const child of node.children || []) { const hit = visit(child); if (hit) return hit; }
+        return null;
+      };
+      return visit(body);
+    },
+  };
+  const opener = makeElement('button');
+  opener.id = 'opener'; opener.textContent = 'Open';
+  body.appendChild(opener);
+  opener.focus();
+  const sandbox = { console, document, setTimeout, clearTimeout };
+  vm.createContext(sandbox);
+  const keydownStart = indexHtml.indexOf("document.addEventListener('keydown'");
+  assert.notEqual(keydownStart, -1);
+  const keydownEnd = indexHtml.indexOf('\n});', keydownStart) + 4;
+  const code = [
+    'let appDialogQueue=[]; let appDialogActive=false; let appDialogSequence=0;',
+    'let activeModalBackdrop=null; let activeModalClose=null; let modalReturnFocus=null; let modalDialogStack=[];',
+    ...['queueAppDialog', 'processAppDialogQueue', 'showAppAlert', 'showAppConfirm', 'showAppChoice', 'showAppPrompt',
+      'modalFocusableElements', 'syncActiveModalDialog', 'openModalDialog', 'closeModalDialog']
+      .map((name) => extractFunction(indexHtml, name)),
+    indexHtml.slice(keydownStart, keydownEnd),
+  ].join('\n');
+  vm.runInContext(code, sandbox, { filename: 'extracted-app-dialogs.js' });
+  const dialogButtons = () => body.children.at(-1).children[0].children.at(-1).children;
+
+  // Destructive confirmation focuses Cancel; Escape dismisses and restores focus.
+  const destructive = sandbox.showAppConfirm('This cannot be undone.', {
+    title: 'Delete record?', confirmLabel: 'Delete record', destructive: true,
+  });
+  assert.equal(body.children.at(-1).children[0].attributes.role, 'alertdialog');
+  assert.deepEqual(dialogButtons().map((b) => b.textContent), ['Cancel', 'Delete record']);
+  assert.equal(document.activeElement.textContent, 'Cancel');
+  documentListeners.keydown({ key: 'Escape', preventDefault() {} });
+  assert.equal(await destructive, false);
+  assert.equal(document.activeElement, opener);
+
+  // Dialogs queue instead of stacking over each other.
+  const first = sandbox.showAppAlert('First message', { title: 'First' });
+  const second = sandbox.showAppAlert('Second message', { title: 'Second' });
+  assert.equal(body.children.filter((x) => x.className.includes('app-dialog-backdrop')).length, 1);
+  assert.match(body.children.at(-1).children[0].children[1].textContent, /First message/);
+  dialogButtons()[0].onclick();
+  assert.equal(await first, undefined);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.match(body.children.at(-1).children[0].children[1].textContent, /Second message/);
+  const secondBackdrop = body.children.at(-1);
+  secondBackdrop.listeners.click({ target: secondBackdrop });
+  assert.equal(await second, undefined);
+
+  // Required prompt stays open on blank input, then returns trimmed text.
+  const promptPromise = sandbox.showAppPrompt('Allowance exhausted.', {
+    title: 'Override reason required', label: 'Override reason', required: true,
+    errorMessage: 'Enter the override reason before switching ON.',
+    confirmLabel: 'Switch ON with override',
+  });
+  const promptDialog = body.children.at(-1).children[0];
+  const textarea = promptDialog.children[2].children[1];
+  assert.equal(document.activeElement, textarea);
+  dialogButtons()[1].onclick();
+  assert.equal(promptDialog.children[3].hidden, false);
+  assert.match(promptDialog.children[3].textContent, /Enter the override reason/);
+  textarea.value = '  Approved by control  ';
+  dialogButtons()[1].onclick();
+  assert.equal(await promptPromise, 'Approved by control');
+
+  // Restore safety choice uses explicit labels rather than OK/Cancel meanings.
+  const choice = sandbox.showAppChoice('Choose before restoring.', {
+    title: 'Safety backup before restore?', dismissValue: false,
+    actions: [
+      { label: 'Continue without safety backup', value: false, className: 'btn-light' },
+      { label: 'Download safety backup', value: true, className: 'btn-primary', initialFocus: true },
+    ],
+  });
+  assert.deepEqual(dialogButtons().map((b) => b.textContent), ['Continue without safety backup', 'Download safety backup']);
+  assert.equal(document.activeElement.textContent, 'Download safety backup');
+  dialogButtons()[0].onclick();
+  assert.equal(await choice, false);
+
+  // A dialog over an existing modal closes alone and returns focus into it.
+  const underlying = makeElement('div');
+  underlying.className = 'modal-backdrop';
+  const underlyingButton = makeElement('button');
+  underlyingButton.textContent = 'Save start time';
+  underlying.appendChild(underlyingButton);
+  body.appendChild(underlying);
+  let underlyingClosed = false;
+  sandbox.openModalDialog(underlying, underlyingButton, () => {
+    underlyingClosed = true;
+    sandbox.closeModalDialog(underlying);
+  });
+  const overModal = sandbox.showAppAlert('Check the date.', { title: 'Check session start' });
+  documentListeners.keydown({ key: 'Escape', preventDefault() {} });
+  assert.equal(await overModal, undefined);
+  assert.equal(underlyingClosed, false);
+  assert.equal(underlying.classList.contains('show'), true);
+  assert.equal(document.activeElement, underlyingButton);
+  documentListeners.keydown({ key: 'Escape', preventDefault() {} });
+  assert.equal(underlyingClosed, true);
+});
+
+test('zero allowance produces only exhausted alert and Trends wording is current', () => {
+  const sandbox = {
+    console,
+    alertSettings: { lowAllowanceMinutes: 60, phaseImbalancePercent: 20 },
+    operationalDateForData: () => '2026-12-17',
+    localDateKey: () => '2026-12-17',
+    completedOperationalDates: () => [],
+    formatDateKey: (value) => value,
+    loadData: { version: 2, days: {}, undated: {} },
+    countLoadReadings: () => ({ undated: 0 }),
+    activeOutgoing: () => [{ id: '11a', name: 'Distinct Feeder' }],
+    allowanceAt: () => 5,
+    now: () => 1000,
+    fmtDuration: (ms) => `${Math.round(ms / 60000)} mins`,
+    LEGACY_LOAD_MAP: { '11a': { R: 'r', Y: 'y', B: 'b' } },
+    latestHourlyReading: () => null,
+    phaseImbalance: () => null,
+    currentState: () => ({ states: { '11a': true }, used: { '11a': 5 * 3600000 } }),
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(extractFunction(indexHtml, 'collectOperationalAlerts'), sandbox);
+  assert.deepEqual([...sandbox.collectOperationalAlerts().map((x) => x.title)], ['Distinct Feeder: allowance exhausted']);
+  sandbox.currentState = () => ({ states: { '11a': true }, used: { '11a': 4.5 * 3600000 } });
+  assert.deepEqual([...sandbox.collectOperationalAlerts().map((x) => x.title)], ['Distinct Feeder: low supply allowance']);
+  assert.doesNotMatch(indexHtml, /does not (?:yet )?store dated daily load history/);
+  assert.match(indexHtml, /Dated readings are stored by operational date/);
 });
 
 test('phase 7 labels, touch targets and mobile tables are present', () => {
@@ -3058,7 +3245,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v49/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -3113,7 +3300,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v49/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v50/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -3235,7 +3422,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v49/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -3507,8 +3694,8 @@ test('rollover succeeds when the post-save Trends refresh fails', async () => {
     operationalDateForData: () => '2026-12-13',
     completedOperationalDates: () => ['2026-12-13'],
     formatDateKey: (dateKey) => dateKey,
-    confirm: () => true,
-    alert: (message) => alerts.push(message),
+    showAppConfirm: async () => true,
+    showAppAlert: async (message, options = {}) => alerts.push((options.title ? options.title + '. ' : '') + message),
     buildDailyReport: () => 'daily report',
     saveReportToArchive: () => store.set(ARCHIVE_KEY, 'archived-report'),
     downloadBackup: () => {},
@@ -3634,8 +3821,8 @@ test('rollover consumption fill is transactional and guarded', async () => {
       operationalDateForData: () => '2026-12-15',
       completedOperationalDates: () => ['2026-12-15'],
       formatDateKey: (dateKey) => dateKey,
-      confirm: (message) => {
-        confirms.push(message);
+      showAppConfirm: async (message, options = {}) => {
+        confirms.push((options.title ? options.title + '\n' : '') + message);
         const result = confirmResults[confirmIndex] ?? true;
         confirmIndex += 1;
         if (crossTabConsumption && confirmIndex === 2) {
@@ -3643,7 +3830,7 @@ test('rollover consumption fill is transactional and guarded', async () => {
         }
         return result;
       },
-      alert: (message) => alerts.push(message),
+      showAppAlert: async (message, options = {}) => alerts.push((options.title ? options.title + '. ' : '') + message),
       buildDailyReport: () => 'daily report',
       saveReportToArchive: () => store.set(ARCHIVE_KEY, 'archived-report'),
       downloadBackup: () => { downloadCalls += 1; },
@@ -3810,7 +3997,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v49/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
 
   const elements = {};
   const makeElement = () => ({
@@ -3894,7 +4081,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.equal(elements.loadZoomIn.disabled, false);
 });
 
-test('log Edit and Delete act on the exact feeder record after ID repair', () => {
+test('log Edit and Delete act on the exact feeder record after ID repair', async () => {
   const start = new Date(2026, 11, 14).getTime();
   const at = (hour, minute, second = 0) => new Date(2026, 11, 14, hour, minute, second).getTime();
   const original = [
@@ -3935,8 +4122,8 @@ test('log Edit and Delete act on the exact feeder record after ID repair', () =>
   };
   const alerts = [];
   app.$ = (id) => elements[id];
-  app.alert = (message) => alerts.push(message);
-  app.confirm = () => true;
+  app.showAppAlert = async (message) => alerts.push(message);
+  app.showAppConfirm = async () => true;
   app.save = () => true;
   app.FEEDERS = [
     { id: '33', name: 'Abraka 33kV feeder', budget: null },
@@ -4002,6 +4189,7 @@ test('log Edit and Delete act on the exact feeder record after ID repair', () =>
   const abrakaId = app.data.events.find((e) => e.feeder === '33').id;
   const fedId = app.data.events.find((e) => e.feeder === '11b').id;
   boundDeleteButtons[1].click();
+  await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual([...app.data.events.map((e) => e.feeder)], ['33', '11b'],
     'Delete removes only the tapped Orhoerha/Emonu record');
   assert.deepEqual([...app.data.events.map((e) => e.id)], [abrakaId, fedId]);
@@ -4119,7 +4307,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v49/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
 });
 
 
@@ -4171,5 +4359,5 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v49/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
 });

@@ -65,6 +65,7 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .modal{width:min(440px,100%);background:white;border-radius:15px;padding:20px;box-shadow:0 20px 60px #0003}.modal h3{margin:0 0 14px}
 .field{display:grid;gap:5px;margin:11px 0}.field label{font-size:12px;font-weight:750;color:#425464}.field input,.field select{width:100%;padding:11px;border:1px solid #cbd5df;border-radius:8px;font:inherit;background:white;color:#17212b}
 .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.app-dialog-backdrop{z-index:100001}.app-dialog{border-top:5px solid #246b8e}.app-dialog.destructive{border-top-color:#b93838}.app-dialog h3{color:#18384e;font-size:18px}.app-dialog-message{white-space:pre-wrap;overflow-wrap:anywhere;color:#334155;font-size:14px;line-height:1.55}.app-dialog-field{display:grid;gap:6px;margin-top:14px}.app-dialog-field label{font-size:12px;font-weight:750;color:#425464}.app-dialog-field textarea{width:100%;min-height:88px;resize:vertical;padding:11px;border:1px solid #cbd5df;border-radius:8px;font:inherit;background:white;color:#17212b}.app-dialog-error{margin-top:10px;padding:10px 12px;border:1px solid #f3b8b8;border-radius:8px;background:#fff1f2;color:#8f1d1d;font-size:13px;font-weight:600;line-height:1.4}.app-dialog-actions{flex-wrap:wrap}.app-dialog-actions button{flex:1 1 auto}
 .note{font-size:11px;color:#6d7d89;margin-top:12px}
 .form-validation{margin-top:12px;padding:10px 12px;border:1px solid #f3b8b8;border-radius:8px;background:#fff1f2;color:#8f1d1d;font-size:13px;font-weight:600;line-height:1.4}
 
@@ -609,7 +610,7 @@ input,select,textarea{font-size:16px}
       </div>
       <div class="trend-warning">This is an indicative phase-current imbalance calculation, not a protection relay setting or power-quality assessment. It excludes hours with missing phase readings or no phase current. Investigate persistent high imbalance using approved site procedures and instruments.</div>
     </div>
-    <div class="trend-warning">Analysis uses only the current hourly Load Record. The app does not yet store dated daily load history, so comparisons across previous days or months are not included.</div>
+    <div class="trend-warning">Analysis uses the selected date in the hourly Load Record. Dated readings are stored by operational date; this view does not combine previous days or months.</div>
   </section>
   <section id="archivePage" class="page-panel section" hidden>
     <div class="archive-intro"><h2>Historical Report Archive</h2><p>Keep dated snapshots of your daily and monthly reports. Archived reports keep the substation and feeder names used when they were saved, even if names change later. Open, copy or download an earlier report whenever you need it.</p></div>
@@ -900,8 +901,184 @@ function handleStorageEvent(event){
  markStorageStale(event.key,event.newValue);
 }
 if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',handleStorageEvent);
-function reloadLatestStorage(){
- if(!confirm('Reload the latest saved records?\n\nUnsaved changes in this older view may be lost. Newer records saved in the other tab or view will be loaded.'))return;
+let appDialogQueue=[];
+let appDialogActive=false;
+let appDialogSequence=0;
+function queueAppDialog(options){
+ return new Promise(resolve=>{
+  appDialogQueue.push({...options,resolve});
+  processAppDialogQueue();
+ });
+}
+function processAppDialogQueue(){
+ if(appDialogActive||!appDialogQueue.length)return;
+ if(typeof document==='undefined'||!document.body){
+  const item=appDialogQueue.shift();
+  item.resolve(item.dismissValue);
+  processAppDialogQueue();
+  return;
+ }
+ appDialogActive=true;
+ const item=appDialogQueue.shift();
+ const sequence=++appDialogSequence;
+ const backdrop=document.createElement('div');
+ backdrop.className='modal-backdrop app-dialog-backdrop';
+ backdrop.id='appDialog'+sequence;
+ const dialog=document.createElement('div');
+ dialog.className='modal app-dialog'+(item.destructive?' destructive':'');
+ dialog.setAttribute('role','alertdialog');
+ dialog.setAttribute('aria-modal','true');
+ dialog.setAttribute('aria-labelledby','appDialogTitle'+sequence);
+ dialog.setAttribute('aria-describedby','appDialogMessage'+sequence);
+ const heading=document.createElement('h3');
+ heading.id='appDialogTitle'+sequence;
+ heading.textContent=item.title||'Logbook message';
+ const message=document.createElement('div');
+ message.className='app-dialog-message';
+ message.id='appDialogMessage'+sequence;
+ message.textContent=String(item.message??'');
+ dialog.appendChild(heading);
+ dialog.appendChild(message);
+ let input=null;
+ let errorBox=null;
+ if(item.input){
+  const field=document.createElement('div');
+  field.className='app-dialog-field';
+  const label=document.createElement('label');
+  label.htmlFor='appDialogInput'+sequence;
+  label.textContent=item.input.label||'Enter a value';
+  input=document.createElement('textarea');
+  input.id=label.htmlFor;
+  input.value=item.input.value||'';
+  input.placeholder=item.input.placeholder||'';
+  if(item.input.maxLength)input.maxLength=item.input.maxLength;
+  if(item.input.required)input.required=true;
+  input.setAttribute('aria-describedby','appDialogMessage'+sequence);
+  field.appendChild(label);
+  field.appendChild(input);
+  dialog.appendChild(field);
+  errorBox=document.createElement('div');
+  errorBox.className='app-dialog-error';
+  errorBox.id='appDialogError'+sequence;
+  errorBox.setAttribute('role','alert');
+  errorBox.hidden=true;
+  dialog.appendChild(errorBox);
+ }
+ const actions=document.createElement('div');
+ actions.className='modal-actions app-dialog-actions';
+ const buttons=[];
+ let settled=false;
+ const finish=value=>{
+  if(settled)return;
+  settled=true;
+  buttons.forEach(button=>{button.disabled=true;});
+  closeModalDialog(backdrop,true);
+  backdrop.remove();
+  appDialogActive=false;
+  item.resolve(value);
+  setTimeout(processAppDialogQueue,0);
+ };
+ const actionList=Array.isArray(item.actions)&&item.actions.length?item.actions:[{label:'OK',value:true,className:'btn-primary'}];
+ actionList.forEach(action=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.className=action.className||'btn-light';
+  button.textContent=action.label;
+  if(action.id)button.id=action.id;
+  button.onclick=()=>{
+   if(input&&action.value===true){
+    const value=input.value.trim();
+    if(item.input.required&&!value){
+     errorBox.textContent=item.input.errorMessage||'Enter a value before continuing.';
+     errorBox.hidden=false;
+     input.setAttribute('aria-invalid','true');
+     input.setAttribute('aria-describedby','appDialogMessage'+sequence+' appDialogError'+sequence);
+     input.focus();
+     return;
+    }
+    finish(value);
+    return;
+   }
+   finish(action.value);
+  };
+  buttons.push(button);
+  actions.appendChild(button);
+ });
+ dialog.appendChild(actions);
+ backdrop.appendChild(dialog);
+ backdrop.addEventListener('click',event=>{
+  if(event.target===backdrop)finish(item.dismissValue);
+ });
+ if(input){
+  input.addEventListener('keydown',event=>{
+   if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){
+    event.preventDefault();
+    const confirmButton=buttons[actionList.findIndex(action=>action.value===true)];
+    if(confirmButton)confirmButton.onclick();
+   }
+  });
+ }
+ document.body.appendChild(backdrop);
+ const initialIndex=actionList.findIndex(action=>action.initialFocus);
+ const initialFocus=input||buttons[initialIndex>=0?initialIndex:0];
+ openModalDialog(backdrop,initialFocus,()=>finish(item.dismissValue));
+}
+function showAppAlert(message,options){
+ const opts=options||{};
+ return queueAppDialog({
+  title:opts.title||'Logbook message',
+  message,
+  destructive:!!opts.destructive,
+  dismissValue:undefined,
+  actions:[{label:opts.actionLabel||'OK',value:undefined,className:opts.destructive?'btn-danger':'btn-primary',initialFocus:true}]
+ });
+}
+function showAppConfirm(message,options){
+ const opts=options||{};
+ return queueAppDialog({
+  title:opts.title||'Please confirm',
+  message,
+  destructive:!!opts.destructive,
+  dismissValue:false,
+  actions:[
+   {label:opts.cancelLabel||'Cancel',value:false,className:'btn-light',initialFocus:true},
+   {label:opts.confirmLabel||'Continue',value:true,className:opts.destructive?'btn-danger':'btn-primary'}
+  ]
+ });
+}
+function showAppChoice(message,options){
+ const opts=options||{};
+ return queueAppDialog({
+  title:opts.title||'Choose an option',
+  message,
+  destructive:!!opts.destructive,
+  dismissValue:opts.dismissValue,
+  actions:opts.actions||[]
+ });
+}
+function showAppPrompt(message,options){
+ const opts=options||{};
+ return queueAppDialog({
+  title:opts.title||'Enter a value',
+  message,
+  destructive:!!opts.destructive,
+  dismissValue:null,
+  input:{
+   label:opts.label||'Value',
+   placeholder:opts.placeholder||'',
+   value:opts.value||'',
+   maxLength:opts.maxLength,
+   required:!!opts.required,
+   errorMessage:opts.errorMessage
+  },
+  actions:[
+   {label:opts.cancelLabel||'Cancel',value:null,className:'btn-light'},
+   {label:opts.confirmLabel||'Continue',value:true,className:opts.destructive?'btn-danger':'btn-primary'}
+  ]
+ });
+}
+async function reloadLatestStorage(){
+ if(!await showAppConfirm('Unsaved changes in this older view may be lost. Newer records saved in the other tab or view will be loaded.',{title:'Reload the latest saved records?',confirmLabel:'Reload records',destructive:true}))return;
  location.reload();
 }
 function storageLabel(key){return STORAGE_LABELS[key]||'saved records';}
@@ -1034,10 +1211,11 @@ function removeStored(key){
  }
 }
 function clearStorageBlocks(){storageBlocked.clear();storageStale.clear();storageSaveError=null;renderStorageWarning();}
-function discardDamagedStorage(){
+async function discardDamagedStorage(){
  if(!storageBlocked.size)return;
  const areas=[...storageBlocked.values()].map(x=>x.label).join(', ');
- if(!confirm('Discard the damaged saved data in: '+areas+'?\n\nA recovery copy will be kept on this device, but the app will restart with empty/default data for those areas. Restore a known-good backup instead if you have one.'))return;
+ if(!await showAppConfirm('Damaged saved data: '+areas+'.\n\nA recovery copy will be kept on this device, but the app will restart with empty/default data for those areas. Restore a known-good backup instead if you have one.',{title:'Discard damaged saved data?',confirmLabel:'Discard damaged data',destructive:true}))return;
+ if(!storageBlocked.size)return;
  for(const key of [...storageBlocked.keys()]){try{localStorage.removeItem(key);}catch(e){}}
  clearStorageBlocks();
  location.reload();
@@ -1143,7 +1321,7 @@ function renderTopologySettings(){
  for(let i=1;i<=2;i++){const sel=$('settingOutCount_'+i);if(sel)sel.onchange=()=>{for(const d of SLOT_DEFS.filter(x=>x.incomer===i)){const row=$('settingSlot_'+d.id);if(row)row.hidden=d.slot>Number(sel.value);}};}
  $('saveTopologyBtn').onclick=saveTopologySettings;
 }
-function saveTopologySettings(){
+async function saveTopologySettings(){
  const count=Number($('settingIncomerCount').value),next={incomerCount:count,incomers:defaultTopology().incomers.map((x)=>({...x,...(topology.incomers.find(y=>y.id===x.id)||{})}))},nextNames={...feederNames},nextAllowances=Object.fromEntries(SLOT_DEFS.map(d=>[d.id,currentAllowance(d.id)]));
  const supplyName=$('settingFeeder33Name').value.trim();if(!supplyName||supplyName.length>100){$('topologyStatus').textContent='Enter a valid 33kV supply feeder name.';return;}nextNames['33']=supplyName;
  for(let i=1;i<=count;i++){
@@ -1160,7 +1338,7 @@ function saveTopologySettings(){
  }
  const oldActive=activeOutgoing().map(x=>x.id),newActive=SLOT_DEFS.filter(d=>d.incomer<=count&&d.slot<=next.incomers[d.incomer-1].outgoingCount).map(d=>d.id);
  const removed=oldActive.filter(id=>!newActive.includes(id));
- if(removed.some(id=>currentState().states[id])){alert('Switch OFF all outgoing feeders that will be removed from the configuration before saving. Their historical records will be preserved.');return;}
+ if(removed.some(id=>currentState().states[id])){await showAppAlert('Switch OFF all outgoing feeders that will be removed from the configuration before saving. Their historical records will be preserved.',{title:'Feeder still ON'});return;}
  try{
   if([TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].some(k=>storageBlocked.has(k)))throw new Error('Damaged saved feeder configuration data is protected from being overwritten. Restore a known-good backup or discard the damaged data using the warning at the top of the page.');
   if(![TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].every(k=>checkStoredCurrent(k)))throw new Error('Feeder configuration changed in another tab or view. Reload the latest records using the warning at the top of the page before saving here.');
@@ -1770,17 +1948,17 @@ function remaining(id){
  if(id==='33')return Infinity;
  return Math.max(0,allowanceAt(id,now())*3600000-replay(now()).used[id]);
 }
-function switchFeeder(id,action){
+async function switchFeeder(id,action){
  const time=now();
  let candidate={feeder:id,action,time,source:'control'};
  let validation=validateSwitchEvent(candidate,data.events,{now:time});
  if(!validation.ok&&validation.override&&!validation.overrideReason){
-  const reason=prompt(validation.error+'\n\nEnter the override reason:','');
+  const reason=await showAppPrompt(validation.error,{title:'Override reason required',label:'Override reason',placeholder:'Enter the reason for this override ON',maxLength:500,required:true,errorMessage:'Enter the override reason before switching ON.',confirmLabel:'Switch ON with override'});
   if(reason===null)return;
   candidate={...candidate,overrideReason:reason};
   validation=validateSwitchEvent(candidate,data.events,{now:time});
  }
- if(!validation.ok){alert(validation.error);return;}
+ if(!validation.ok){await showAppAlert(validation.error,{title:'Switching not allowed'});return;}
  addEvent(id,action,time,'control',validation.event);
  normalizeTimeline();save();render();
 }
@@ -1906,13 +2084,22 @@ function renderLive(){
 let activeModalBackdrop=null;
 let activeModalClose=null;
 let modalReturnFocus=null;
+let modalDialogStack=[];
 function modalFocusableElements(backdrop){
  return [...backdrop.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')].filter(el=>!el.hidden&&el.offsetParent!==null);
 }
+function syncActiveModalDialog(){
+ const top=modalDialogStack[modalDialogStack.length-1]||null;
+ activeModalBackdrop=top?top.backdrop:null;
+ activeModalClose=top?top.close:null;
+ modalReturnFocus=top?top.returnFocus:null;
+}
 function openModalDialog(backdrop,initialFocus,close){
  if(!backdrop)return;
- if(activeModalBackdrop!==backdrop)modalReturnFocus=document.activeElement;
- activeModalBackdrop=backdrop;activeModalClose=close;
+ const existingIndex=modalDialogStack.findIndex(entry=>entry.backdrop===backdrop);
+ if(existingIndex>=0)modalDialogStack.splice(existingIndex,1);
+ modalDialogStack.push({backdrop,close,returnFocus:document.activeElement});
+ syncActiveModalDialog();
  backdrop.classList.add('show');
  const target=initialFocus||modalFocusableElements(backdrop)[0];
  if(target)target.focus();
@@ -1920,9 +2107,12 @@ function openModalDialog(backdrop,initialFocus,close){
 function closeModalDialog(backdrop,restoreFocus=true){
  if(!backdrop)return;
  backdrop.classList.remove('show');
- if(activeModalBackdrop===backdrop){activeModalBackdrop=null;activeModalClose=null;}
- if(restoreFocus&&modalReturnFocus&&modalReturnFocus.isConnected)modalReturnFocus.focus();
- if(restoreFocus)modalReturnFocus=null;
+ const index=modalDialogStack.findIndex(entry=>entry.backdrop===backdrop);
+ const entry=index>=0?modalDialogStack[index]:null;
+ const wasTop=index===modalDialogStack.length-1;
+ if(index>=0)modalDialogStack.splice(index,1);
+ syncActiveModalDialog();
+ if(restoreFocus&&wasTop&&entry&&entry.returnFocus&&entry.returnFocus.isConnected)entry.returnFocus.focus();
 }
 document.addEventListener('keydown',event=>{
  if(!activeModalBackdrop)return;
@@ -1939,11 +2129,11 @@ document.addEventListener('keydown',event=>{
  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
  else if(!activeModalBackdrop.contains(document.activeElement)){event.preventDefault();first.focus();}
 });
-function openModal(id=null){
+async function openModal(id=null){
  editingId=id;clearFormValidation('manualFormStatus');
  $('modalTitle').textContent=id?'Edit log record':'Add manual record';
  $('modalNote').textContent=id?'Change the event timestamp, feeder or action. The event will be repositioned chronologically and calculations will be updated.':'Manual events are inserted into the timeline and affect subsequent states, timers and calculations.';
- if(id){const e=data.events.find(x=>x.id===id);if(!e){editingId=null;alert('That log record is no longer available. Reload the logbook and try again.');return;}if(![...$('mFeeder').options].some(option=>option.value===e.feeder))$('mFeeder').insertAdjacentHTML('beforeend',`<option value="${feederEscape(e.feeder)}">${feederEscape(feederName(e.feeder))} (inactive)</option>`);$('mFeeder').value=e.feeder;$('mAction').value=e.action;$('mTime').value=inputDate(e.time);$('mOverrideReason').value=e.overrideReason||'';}
+ if(id){const e=data.events.find(x=>x.id===id);if(!e){editingId=null;await showAppAlert('That log record is no longer available. Reload the logbook and try again.',{title:'Record unavailable'});return;}if(![...$('mFeeder').options].some(option=>option.value===e.feeder))$('mFeeder').insertAdjacentHTML('beforeend',`<option value="${feederEscape(e.feeder)}">${feederEscape(feederName(e.feeder))} (inactive)</option>`);$('mFeeder').value=e.feeder;$('mAction').value=e.action;$('mTime').value=inputDate(e.time);$('mOverrideReason').value=e.overrideReason||'';}
  else{$('mFeeder').value='33';$('mAction').value='ON';$('mTime').value=inputDate(now());$('mOverrideReason').value='';}
  openModalDialog($('modal'),$('mFeeder'),()=>closeModal());
 }
@@ -1966,13 +2156,17 @@ function saveManual(){
  }
  normalizeTimeline();save();closeModal({restoreFocus:false});reportVisible=false;$('reports').innerHTML='<div class="empty">Press “Calculate availability” to generate the report.</div>';render();$('manualBtn').focus();
 }
-function deleteEvent(id){
- const existing=data.events.find(e=>e.id===id);
- if(!existing){alert('That log record is no longer available. Reload the logbook and try again.');return;}
- if(isGeneratedEvent(existing)){alert('This is an automatically generated record. Edit or delete the switching event that caused it instead.');return;}
- const validation=validateEventDeletion(id,data.events);
- if(!validation.ok){alert('This record cannot be deleted. '+validation.error);return;}
- if(!confirm('Delete this log record? Related feeder states and calculations will be recalculated.'))return;
+async function deleteEvent(id){
+ let existing=data.events.find(e=>e.id===id);
+ if(!existing){await showAppAlert('That log record is no longer available. Reload the logbook and try again.',{title:'Record unavailable'});return;}
+ if(isGeneratedEvent(existing)){await showAppAlert('This is an automatically generated record. Edit or delete the switching event that caused it instead.',{title:'Generated record'});return;}
+ let validation=validateEventDeletion(id,data.events);
+ if(!validation.ok){await showAppAlert('This record cannot be deleted. '+validation.error,{title:'Delete not allowed'});return;}
+ if(!await showAppConfirm('Related feeder states and calculations will be recalculated.',{title:'Delete this log record?',confirmLabel:'Delete record',destructive:true}))return;
+ existing=data.events.find(e=>e.id===id);
+ if(!existing||isGeneratedEvent(existing))return;
+ validation=validateEventDeletion(id,data.events);
+ if(!validation.ok){await showAppAlert('This record cannot be deleted. '+validation.error,{title:'Delete not allowed'});return;}
  data.events=data.events.filter(e=>e.id!==id);normalizeTimeline();save();reportVisible=false;$('reports').innerHTML='<div class="empty">Press “Calculate availability” to generate the report.</div>';render();
 }
 
@@ -1984,13 +2178,13 @@ function closeSessionModal(restoreFocus=true){closeModalDialog($('sessionModal')
 $('editSessionBtn').onclick=openSessionModal;
 $('cancelSessionModal').onclick=()=>closeSessionModal();
 $('sessionModal').addEventListener('click',e=>{if(e.target===$('sessionModal'))closeSessionModal();});
-$('saveSessionStart').onclick=()=>{
+$('saveSessionStart').onclick=async()=>{
   const value=$('sessionStartInput').value;
   const nextStart=new Date(value).getTime();
-  if(!value||!Number.isFinite(nextStart)){alert('Enter a valid session start date and time.');return;}
-  if(nextStart>now()){alert('Session start time cannot be in the future.');return;}
+  if(!value||!Number.isFinite(nextStart)){await showAppAlert('Enter a valid session start date and time.',{title:'Check session start'});return;}
+  if(nextStart>now()){await showAppAlert('Session start time cannot be in the future.',{title:'Check session start'});return;}
   const firstEvent=sorted()[0];
-  if(firstEvent&&nextStart>firstEvent.time){alert('Session start time cannot be later than the earliest recorded feeder event.');return;}
+  if(firstEvent&&nextStart>firstEvent.time){await showAppAlert('Session start time cannot be later than the earliest recorded feeder event.',{title:'Check session start'});return;}
   data.start=nextStart;
   data.operationalDate=localDateKey(nextStart);
   if(typeof setSelectedLoadDate==='function')setSelectedLoadDate(data.operationalDate<=localDateKey()?data.operationalDate:localDateKey());
@@ -2006,8 +2200,8 @@ $('cancelModal').onclick=closeModal;$('saveManual').onclick=saveManual;
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal();});
 $('calcBtn').onclick=()=>{reportVisible=true;renderReport();};
 $('clearCalcBtn').onclick=()=>{reportVisible=false;$('reports').innerHTML='<div class="empty">Press “Calculate availability” to generate the report.</div>';};
-$('resetBtn').onclick=()=>{
- if(!confirm('Reset the entire monitoring session? This permanently clears all feeder logs, availability calculations and countdown usage on this device.'))return;
+$('resetBtn').onclick=async()=>{
+ if(!await showAppConfirm('This permanently clears all feeder logs, availability calculations and countdown usage on this device.',{title:'Reset the entire monitoring session?',confirmLabel:'Reset session',destructive:true}))return;
  data=fresh();if(typeof setSelectedLoadDate==='function')setSelectedLoadDate(localDateKey());reportVisible=false;save();$('reports').innerHTML='<div class="empty">Press “Calculate availability” to generate the report.</div>';render();
 };
 window.addEventListener('error',e=>{
@@ -2291,21 +2485,25 @@ $('generateMissingReadingsBtn').addEventListener('click',()=>{
  $('generateMissingReadingsBtn').setAttribute('aria-expanded',String(!panel.hidden));
 });
 $('cancelMissingReadingsBtn').addEventListener('click',closeMissingReadingsPanel);
-function generateMissingReadings(){
+async function generateMissingReadings(){
  const startIndex=Number($('missingReadingsStart').value),endIndex=Number($('missingReadingsEnd').value);
- if(!Number.isInteger(startIndex)||!Number.isInteger(endIndex)||startIndex<0||endIndex>23||startIndex>endIndex){alert('Please select a valid time range. The start time must not be later than the end time.');return;}
+ if(!Number.isInteger(startIndex)||!Number.isInteger(endIndex)||startIndex<0||endIndex>23||startIndex>endIndex){await showAppAlert('Please select a valid time range. The start time must not be later than the end time.',{title:'Check time range'});return;}
  const fields=activeLoadColumns().map(c=>c.field);
  const rows=Array.from({length:24},(_,i)=>loadRow(i,selectedLoadDate));
  const events=sorted();
  const plans=planMissingReadings(rows,fields,startIndex,endIndex,(index,field)=>
   loadSlotTimestamp(index,selectedLoadDate)<=now()&&loadSlotInServiceAtReadingTime(index,field,selectedLoadDate,events));
  if(!plans.length){
-  alert('No missing readings could be estimated in the selected time range. Estimates are generated only for past hours between two actual readings in the same column when supply is ON at the reading time. Trip, Open and future hours are skipped. Existing readings were not changed.');
+  await showAppAlert('No missing readings could be estimated in the selected time range. Estimates are generated only for past hours between two actual readings in the same column when supply is ON at the reading time. Trip, Open and future hours are skipped. Existing readings were not changed.',{title:'No readings generated'});
   return;
  }
  const startTime=String((startIndex+1)%24).padStart(2,'0')+':00',endTime=String((endIndex+1)%24).padStart(2,'0')+':00';
  const count=plans.length;
- if(!confirm(`Generate ${count} estimated reading${count===1?'':'s'} between ${startTime} and ${endTime}?\n\nOnly past empty cells between actual readings will use linear interpolation when supply is ON at the reading time. Trip, Open and future hours will be skipped, and values will not be extrapolated beyond actual readings. Existing readings will not be changed. Generated values are included in daily report totals without a mark.`))return;
+ if(!await showAppConfirm(`Only past empty cells between actual readings will use linear interpolation when supply is ON at the reading time. Trip, Open and future hours will be skipped, and values will not be extrapolated beyond actual readings. Existing readings will not be changed. Generated values are included in daily report totals without a mark.`,{title:`Generate ${count} estimated reading${count===1?'':'s'} between ${startTime} and ${endTime}?`,confirmLabel:'Generate readings'}))return;
+ // Re-plan after confirmation so readings changed while the box was open are not overwritten.
+ const confirmedPlans=planMissingReadings(Array.from({length:24},(_,i)=>loadRow(i,selectedLoadDate)),fields,startIndex,endIndex,(index,field)=>loadSlotTimestamp(index,selectedLoadDate)<=now()&&loadSlotInServiceAtReadingTime(index,field,selectedLoadDate,sorted()));
+ if(confirmedPlans.length!==count){await showAppAlert('The available missing readings changed while the confirmation was open. No readings were generated. Check the Load table and try again.',{title:'Readings changed'});return;}
+ plans.splice(0,plans.length,...confirmedPlans);
  plans.forEach(plan=>{
   const row=loadRow(plan.index,selectedLoadDate,true);
   row[plan.field]=String(plan.value);
@@ -2316,25 +2514,29 @@ function generateMissingReadings(){
  if($('trendsPage')&&!$('trendsPage').hidden)renderLoadTrends();
  if($('dailyReportBox').classList.contains('show'))renderDailyReport();
  closeMissingReadingsPanel();
- alert(`${count} estimated reading${count===1?'':'s'} generated between ${startTime} and ${endTime}.`);
+ await showAppAlert(`${count} estimated reading${count===1?'':'s'} generated between ${startTime} and ${endTime}.`,{title:'Readings generated'});
 }
 $('runMissingReadingsBtn').addEventListener('click',generateMissingReadings);
-$('clearGeneratedReadingsBtn').addEventListener('click',()=>{
- const rows=loadDayRows(selectedLoadDate);
- const removed=Object.values(rows).reduce((total,row)=>total+Object.keys(row?._estimated||{}).filter(field=>row._estimated[field]&&Object.prototype.hasOwnProperty.call(row,field)).length,0);
- if(!removed){alert('There are no generated readings to clear for '+formatDateKey(selectedLoadDate)+'.');return;}
- if(!confirm(`Clear ${removed} generated reading${removed===1?'':'s'} for ${formatDateKey(selectedLoadDate)}? Actual manually entered readings will be kept.`))return;
+$('clearGeneratedReadingsBtn').addEventListener('click',async()=>{
+ const dateKey=selectedLoadDate;
+ let rows=loadDayRows(dateKey);
+ const countGenerated=()=>Object.values(rows).reduce((total,row)=>total+Object.keys(row?._estimated||{}).filter(field=>row._estimated[field]&&Object.prototype.hasOwnProperty.call(row,field)).length,0);
+ let removed=countGenerated();
+ if(!removed){await showAppAlert('There are no generated readings to clear for '+formatDateKey(dateKey)+'.',{title:'Nothing to clear'});return;}
+ if(!await showAppConfirm('Actual manually entered readings will be kept.',{title:`Clear ${removed} generated reading${removed===1?'':'s'} for ${formatDateKey(dateKey)}?`,confirmLabel:'Clear generated readings',destructive:true}))return;
+ rows=loadDayRows(dateKey);removed=countGenerated();
+ if(!removed)return;
  Object.keys(rows).forEach(key=>{
   const row=rows[key];if(!row||!row._estimated)return;
   Object.keys(row._estimated).forEach(field=>{if(row._estimated[field])delete row[field];});
   delete row._estimated;
   if(Object.keys(row).length===0)delete rows[key];
  });
- if(!Object.keys(rows).length)delete loadData.days[selectedLoadDate];
+ if(!Object.keys(rows).length)delete loadData.days[dateKey];
  saveReadings();renderLoadRows();renderDashboard();
  if($('trendsPage')&&!$('trendsPage').hidden)renderLoadTrends();
  if($('dailyReportBox').classList.contains('show'))renderDailyReport();
- alert(`${removed} generated reading${removed===1?'':'s'} cleared for ${formatDateKey(selectedLoadDate)}. Actual readings were preserved.`);
+ await showAppAlert(`${removed} generated reading${removed===1?'':'s'} cleared for ${formatDateKey(dateKey)}. Actual readings were preserved.`,{title:'Generated readings cleared'});
 });
 
 function numericReading(row,field){const value=Number(row?.[field]??0);return Number.isFinite(value)&&value>0?value:0;}
@@ -2417,7 +2619,7 @@ function renderLoadTrends(){
  const energyFields=outgoingSeries.map(x=>x.field);
  const energyValues=trendRows().flatMap(r=>energyFields.filter(f=>trendHas(r.values[f])).map(f=>trendNum(r.values[f]))),maxEnergy=energyValues.length?Math.max(...energyValues):null;
  summary.push(['Highest energy entry',maxEnergy!==null?trendFmt(maxEnergy)+' MWh':'Nil','Across configured outgoing feeder energy columns'],['Hours with load data',String(trendRows().filter(r=>Object.values(r.values).some(trendHas)).length),'Out of 24 hourly slots']);
- host.innerHTML=`<div class="trends-intro"><h2>Load Trend Analysis</h2><p>Review hourly phase currents and energy readings for the configured 11kV incomers and outgoing feeders.</p></div><div class="load-toolbar"><div><h2>Current and Energy Overview</h2><div class="muted">Calculated from the hourly readings currently saved in this logbook.</div></div><button class="btn-light" id="refreshTrendsDynamicBtn">Refresh analysis</button></div><div class="trend-summary-grid" id="trendSummaryDynamic">${summary.map(x=>`<div class="trend-kpi"><span>${feederEscape(x[0])}</span><strong>${feederEscape(x[1])}</strong><small>${feederEscape(x[2])}</small></div>`).join('')}</div><div class="trend-card"><div class="trend-card-head"><div><h3>Hourly Energy Readings</h3><p>Energy readings for configured incomers and outgoing feeders.</p></div></div><div class="trend-legend" id="trendEnergyLegendDynamic"></div><div class="trend-chart" id="trendEnergyDynamic"></div></div>${outgoing.map((f,i)=>{const m=LEGACY_LOAD_MAP[f.id];return `<div class="trend-card"><div class="trend-card-head"><div><h3>${feederEscape(f.name)} Phase Currents</h3><p>Hourly R, Y and B phase current readings in amperes.</p></div></div><div class="trend-legend"><span><i style="background:#dc5353"></i>R phase</span><span><i style="background:#d6a12e"></i>Y phase</span><span><i style="background:#347bb5"></i>B phase</span></div><div class="trend-chart" id="trendCurrent_${f.id}"></div><div class="trend-stat-list" id="trendStats_${f.id}"></div><div class="trend-stat-list" id="trendBalance_${f.id}"></div></div>`;}).join('')}<div class="trend-warning">Phase imbalance is the difference between the highest and lowest phase currents divided by the three-phase average. It is calculated for hours with all three phase readings present and at least one phase above zero. This is an indicative calculation, not a protection relay setting or power-quality assessment. Investigate persistent high imbalance using approved site procedures and instruments.</div><div class="trend-warning">Analysis uses only the current hourly Load Record. The app does not store dated daily load history, so comparisons across previous days or months are not included.</div>`;
+ host.innerHTML=`<div class="trends-intro"><h2>Load Trend Analysis</h2><p>Review hourly phase currents and energy readings for the configured 11kV incomers and outgoing feeders.</p></div><div class="load-toolbar"><div><h2>Current and Energy Overview</h2><div class="muted">Calculated from the hourly readings currently saved in this logbook.</div></div><button class="btn-light" id="refreshTrendsDynamicBtn">Refresh analysis</button></div><div class="trend-summary-grid" id="trendSummaryDynamic">${summary.map(x=>`<div class="trend-kpi"><span>${feederEscape(x[0])}</span><strong>${feederEscape(x[1])}</strong><small>${feederEscape(x[2])}</small></div>`).join('')}</div><div class="trend-card"><div class="trend-card-head"><div><h3>Hourly Energy Readings</h3><p>Energy readings for configured incomers and outgoing feeders.</p></div></div><div class="trend-legend" id="trendEnergyLegendDynamic"></div><div class="trend-chart" id="trendEnergyDynamic"></div></div>${outgoing.map((f,i)=>{const m=LEGACY_LOAD_MAP[f.id];return `<div class="trend-card"><div class="trend-card-head"><div><h3>${feederEscape(f.name)} Phase Currents</h3><p>Hourly R, Y and B phase current readings in amperes.</p></div></div><div class="trend-legend"><span><i style="background:#dc5353"></i>R phase</span><span><i style="background:#d6a12e"></i>Y phase</span><span><i style="background:#347bb5"></i>B phase</span></div><div class="trend-chart" id="trendCurrent_${f.id}"></div><div class="trend-stat-list" id="trendStats_${f.id}"></div><div class="trend-stat-list" id="trendBalance_${f.id}"></div></div>`;}).join('')}<div class="trend-warning">Phase imbalance is the difference between the highest and lowest phase currents divided by the three-phase average. It is calculated for hours with all three phase readings present and at least one phase above zero. This is an indicative calculation, not a protection relay setting or power-quality assessment. Investigate persistent high imbalance using approved site procedures and instruments.</div><div class="trend-warning">Analysis uses the selected date in the hourly Load Record. Dated readings are stored by operational date; this view does not combine previous days or months.</div>`;
  const refreshButton=$('refreshTrendsDynamicBtn');if(refreshButton)refreshButton.onclick=renderLoadTrends;
  const energyLegend=$('trendEnergyLegendDynamic');if(energyLegend)energyLegend.innerHTML=energySeries.map(x=>`<span><i style="background:${x.color}"></i>${feederEscape(x.label)}</span>`).join('');
  trendSeriesChart('trendEnergyDynamic',energySeries,'MWh');
@@ -2479,12 +2681,12 @@ function renderDashboard(){
  $('dashboardUpdated').textContent='Updated '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' · Today, split at midnight';
 }
 
-function printAvailabilityReport(kind){
+async function printAvailabilityReport(kind){
  const isDaily=kind==='daily';
  const contentId=isDaily?'dailyReportContent':'monthlyReportContent';
  const content=$(contentId);
  if(!content||!content.textContent.trim()){
-  alert('Generate the '+(isDaily?'daily':'monthly')+' report before printing.');
+  await showAppAlert('Generate the '+(isDaily?'daily':'monthly')+' report before printing.',{title:'Report not generated'});
   return;
  }
  const raw=content.textContent.trim();
@@ -2519,7 +2721,7 @@ function printAvailabilityReport(kind){
  <div class="footer">BEDC Substation Logbook · Operational report · Handle as confidential work data</div>
  <script>window.addEventListener('load',()=>{setTimeout(()=>window.print(),350)});<\/script></body></html>`;
  const win=window.open('','_blank');
- if(!win){alert('The browser blocked the print window. Allow pop-ups for this app, then try again.');return;}
+ if(!win){await showAppAlert('The browser blocked the print window. Allow pop-ups for this app, then try again.',{title:'Print window blocked'});return;}
  win.document.open();win.document.write(doc);win.document.close();
 }
 $('printDailyReportBtn').onclick=()=>printAvailabilityReport('daily');
@@ -2540,7 +2742,7 @@ function buildDailyReport(dateKey=selectedLoadDate){
  const overrideLines=overrides.length?'\n\n*Overrides*\n'+overrides.map(e=>`${dateTime(e.time)} ${feederName(e.feeder)} ON (${overrideReasonLabels(e.overrideReasons)}): ${e.overrideReason||''}`).join('\n'):'';
  return `*${substationShortName()} Daily Availability Report on*\n*${formatDateKey(dateKey,'slash')}*\n\n${sections.join('\n\n')}\n\n*${feederName('33')}*\nAvailability = ${abrakaOn===0?'Nil':fmtDuration(abrakaOn)}\n${incomerEnergyLines}${overrideLines}`;
 }
-function renderDailyReport(dateKey=selectedLoadDate){
+async function renderDailyReport(dateKey=selectedLoadDate){
  // A button tap passes an event object to onclick handlers. Never treat a
  // non-string argument as a date; fall back to the selected Load date.
  const reportDate=typeof dateKey==='string'?dateKey:selectedLoadDate;
@@ -2549,7 +2751,7 @@ function renderDailyReport(dateKey=selectedLoadDate){
   $('dailyReportContent').textContent=report;
   $('dailyReportContent').dataset.reportDate=reportDate;
   $('dailyReportBox').classList.add('show');
- }catch(error){alert(error.message);}
+ }catch(error){await showAppAlert(error.message,{title:'Daily report not generated'});}
 }
 
 async function copyDailyReport(){
@@ -2582,7 +2784,7 @@ async function copyDailyReport(){
   const report=$('dailyReportContent');
   const selection=window.getSelection();const range=document.createRange();
   range.selectNodeContents(report);selection.removeAllRanges();selection.addRange(range);
-  alert('Automatic copying is unavailable in this browser. The report text is selected. Tap Copy from the text selection menu.');
+  await showAppAlert('Automatic copying is unavailable in this browser. The report text is selected. Tap Copy from the text selection menu.',{title:'Copy the selected report'});
  }
 }
 $('exportLogCsvBtn').onclick=exportOperationsLogCsv;
@@ -2710,20 +2912,20 @@ async function startNewOperationalDay(){
  const todayKey=localDateKey();
  const operationalDate=operationalDateForData();
  if(operationalDate>todayKey){
-  alert('The operational date is in the future ('+formatDateKey(operationalDate)+'). Check the session start date before starting a new day. No records were changed.');return;
+  await showAppAlert('The operational date is in the future ('+formatDateKey(operationalDate)+'). Check the session start date before starting a new day. No records were changed.',{title:'Check operational date'});return;
  }
  const completedDates=completedOperationalDates(operationalDate,todayKey);
  if(!completedDates.length){
-  alert('The current operational day is already '+formatDateKey(todayKey)+'. No records were changed.');return;
+  await showAppAlert('The current operational day is already '+formatDateKey(todayKey)+'. No records were changed.',{title:'Already on today'});return;
  }
  const eligibleConsumptionDates=completedDates.filter(dateKey=>dateKey>=AUTO_CONSUMPTION_AVAILABILITY_START_DATE);
  const crossesMonth=completedDates.some(dateKey=>{const [year,month,day]=dateKey.split('-').map(Number);return new Date(year,month-1,day+1).getMonth()!==month-1;});
  const consumptionUpdateNeeded=eligibleConsumptionDates.length>0||crossesMonth;
  if(storageStale.has(KEY)||storageStale.has(LOAD_KEY)||storageStale.has(ARCHIVE_KEY)||(consumptionUpdateNeeded&&storageStale.has(CONSUMPTION_KEY))){
-  alert('Rollover stopped because records changed in another tab or view. Reload the latest records using the warning at the top of the page, then try again. No records were changed.');return;
+  await showAppAlert('Rollover stopped because records changed in another tab or view. Reload the latest records using the warning at the top of the page, then try again. No records were changed.',{title:'Rollover stopped'});return;
  }
  if(consumptionUpdateNeeded&&storageBlocked.has(CONSUMPTION_KEY)){
-  alert('Rollover stopped because damaged saved Consumption data is protected and cannot be updated during rollover. Restore a known-good backup or discard the damaged data using the warning at the top of the page, then try again. No records were changed.');return;
+  await showAppAlert('Rollover stopped because damaged saved Consumption data is protected and cannot be updated during rollover. Restore a known-good backup or discard the damaged data using the warning at the top of the page, then try again. No records were changed.',{title:'Rollover stopped'});return;
  }
  const dateList=completedDates.map(d=>formatDateKey(d)).join(', ');
  const consumptionDateList=eligibleConsumptionDates.map(d=>formatDateKey(d)).join(', ');
@@ -2744,7 +2946,7 @@ async function startNewOperationalDay(){
    feederIds,
   );
  }catch(error){
-  alert('Rollover stopped. '+error.message+' No records were changed.');return;
+  await showAppAlert('Rollover stopped. '+error.message+' No records were changed.',{title:'Rollover stopped'});return;
  }
  const carriedMonths=consumptionPlan.carriedMonths||[];
  const consumptionChanged=consumptionPlan.filledDates.length>0||carriedMonths.length>0;
@@ -2752,7 +2954,8 @@ async function startNewOperationalDay(){
  if(consumptionPlan.filledDates.length)consumptionMessageParts.push('Consumption availability will be entered for '+consumptionDateList+'.');
  if(carriedMonths.length)consumptionMessageParts.push('Present energy readings will be copied to Previous for '+carriedMonths.map(x=>monthKeyLabel(x.toMonth)).join(', ')+', overwriting any manually entered Previous readings there. Blank, invalid or zero Present readings will leave Previous unchanged.');
  const consumptionMessage=consumptionMessageParts.length?consumptionMessageParts.join(' '):'Monthly consumption data will be preserved.';
- if(!confirm(`Start the operational day for ${formatDateKey(todayKey)}?\n\nA full backup will be downloaded first. Daily reports for ${completedDates.length} completed day${completedDates.length===1?'':'s'} (${dateList}) will be archived.\n\nFeeders that were ON at midnight will remain ON. Events and hourly readings already recorded for today will be preserved. Archived-day events and readings will then be cleared from the current session.\n\nOutage records, equipment inspections and historical reports will be preserved. ${consumptionMessage}`))return;
+ if(!await showAppConfirm(`A full backup will be downloaded first. Daily reports for ${completedDates.length} completed day${completedDates.length===1?'':'s'} (${dateList}) will be archived.\n\nFeeders that were ON at midnight will remain ON. Events and hourly readings already recorded for today will be preserved. Archived-day events and readings will then be cleared from the current session.\n\nOutage records, equipment inspections and historical reports will be preserved. ${consumptionMessage}`,{title:`Start the operational day for ${formatDateKey(todayKey)}?`,confirmLabel:'Start new day'}))return;
+ if(localStorage.getItem(KEY)!==oldOperationsRaw||localStorage.getItem(LOAD_KEY)!==oldLoadRaw||localStorage.getItem(ARCHIVE_KEY)!==oldArchive||localStorage.getItem(CONSUMPTION_KEY)!==oldConsumptionRaw){await showAppAlert('Records changed in another tab or view while the confirmation was open. Reload the latest records and try again. No records were changed.',{title:'Rollover stopped'});return;}
 
  let archivedRaw=null,attemptedOperationsRaw=null,attemptedLoadRaw=null,attemptedConsumptionRaw=null;
  try{
@@ -2761,7 +2964,7 @@ async function startNewOperationalDay(){
   archivedRaw=localStorage.getItem(ARCHIVE_KEY);
 
   downloadBackup('_Before_New_Day');
-  if(!confirm('The backup download has been started. Check that the JSON backup file has been saved before continuing.\n\nChoose OK to archive the completed day'+(completedDates.length===1?'':'s')+' and start today. Choose Cancel to keep the current records.')) {
+  if(!await showAppConfirm('Check that the JSON backup file has been saved before continuing.\n\nContinue to archive the completed day'+(completedDates.length===1?'':'s')+' and start today. Cancel keeps the current records.',{title:'Backup download started',confirmLabel:'Continue rollover'})) {
    rollbackRawIfUnchanged(ARCHIVE_KEY,[archivedRaw],oldArchive);
    return;
   }
@@ -2795,7 +2998,7 @@ async function startNewOperationalDay(){
   $('dailyReportBox').classList.remove('show');
   const carried=plan.carryEvents.map(e=>feederName(e.feeder));
   const filledMessage=(consumptionPlan.filledDates.length?' Consumption availability filled for '+consumptionDateList+'.':'')+(carriedMonths.length?' Present energy readings copied to Previous for '+carriedMonths.map(x=>monthKeyLabel(x.toMonth)).join(', ')+'.':'');
-  alert('Operational day started for '+formatDateKey(todayKey)+'. Archived '+completedDates.length+' completed day'+(completedDates.length===1?'':'s')+': '+dateList+'. '+(carried.length?'Carried ON across midnight: '+carried.join(', ')+'.':'No feeder was ON at midnight.')+filledMessage+' Today\'s existing events and readings were preserved. Check that the JSON backup file was saved.');
+  await showAppAlert('Archived '+completedDates.length+' completed day'+(completedDates.length===1?'':'s')+': '+dateList+'. '+(carried.length?'Carried ON across midnight: '+carried.join(', ')+'.':'No feeder was ON at midnight.')+filledMessage+' Today\'s existing events and readings were preserved. Check that the JSON backup file was saved.',{title:'Operational day started for '+formatDateKey(todayKey)});
  }catch(error){
   data=oldData;loadData=oldLoad;consumptionData=oldConsumption;
   try{
@@ -2806,7 +3009,7 @@ async function startNewOperationalDay(){
   }catch(rollbackError){}
   render();renderLoadRows();
   if(consumptionChanged){try{renderConsumption();}catch(renderError){}}
-  alert('The new day could not be started. Existing records have been restored. Details: '+error.message);
+  await showAppAlert('Existing records have been restored. Details: '+error.message,{title:'New day could not be started',destructive:true});
  }
 }
 $('startNewDayBtn').addEventListener('click',startNewOperationalDay);
@@ -2823,9 +3026,9 @@ $('alertsTab').onclick=()=>showPage('alerts');
 $('dashboardDailyReport').onclick=()=>{showPage('load');renderDailyReport();};
 $('logTab').onclick=()=>showPage('log');$('loadTab').onclick=()=>showPage('load');$('consumptionTab').onclick=()=>showPage('consumption');$('backupTab').onclick=()=>showPage('backup');
 $('saveSubstationNameBtn').onclick=()=>{const value=$('settingSubstationName').value.trim();if(!value){$('substationNameStatus').textContent='Enter a substation name before saving.';return;}if(value.length>100){$('substationNameStatus').textContent='The substation name must not exceed 100 characters.';return;}try{if(!writeStored(SUBSTATION_SETTINGS_KEY,{name:value}))throw new Error('save failed');substationName=value;applySubstationName();$('substationNameStatus').textContent='Substation name saved successfully.';if($('dailyReportContent').textContent.trim())renderDailyReport();if($('monthlyReportContent').textContent.trim())renderMonthlyReport();}catch(e){$('substationNameStatus').textContent='Could not save the substation name. Check available browser storage.';}};
-$('clearLoadBtn').onclick=()=>{if(!confirm('Clear hourly feeder load readings for '+formatDateKey(selectedLoadDate)+'? Other dates and undated legacy readings will be preserved. This cannot be undone.'))return;delete loadData.days[selectedLoadDate];saveReadings();renderLoadRows();renderLoadTrends();renderDashboard();if($('dailyReportBox').classList.contains('show'))renderDailyReport();};
-$('loadDateInput').addEventListener('change',event=>{const value=event.target.value;if(!isValidDateKey(value)||value>localDateKey()){alert('Select today or an earlier date.');event.target.value=selectedLoadDate;return;}setSelectedLoadDate(value);});
-$('assignUndatedReadingsBtn').addEventListener('click',()=>{const counts=countLoadReadings(loadData);if(!counts.undated)return;if(!confirm('Assign '+counts.undated+' undated legacy reading'+(counts.undated===1?'':'s')+' to '+formatDateKey(selectedLoadDate)+'? Existing readings for that date will not be overwritten; conflicting undated values will remain preserved separately.'))return;const result=assignUndatedReadings(loadData,selectedLoadDate);loadData=result.data;saveReadings();renderLoadRows();renderDashboard();if($('dailyReportBox').classList.contains('show'))renderDailyReport();alert(result.moved+' undated reading'+(result.moved===1?'':'s')+' assigned to '+formatDateKey(selectedLoadDate)+'.'+(result.remaining?' '+result.remaining+' conflicting reading'+(result.remaining===1?' remains':'s remain')+' preserved as undated.':''));});
+$('clearLoadBtn').onclick=async()=>{const dateKey=selectedLoadDate;if(!await showAppConfirm('Other dates and undated legacy readings will be preserved. This cannot be undone.',{title:'Clear hourly feeder load readings for '+formatDateKey(dateKey)+'?',confirmLabel:'Clear readings',destructive:true}))return;delete loadData.days[dateKey];saveReadings();renderLoadRows();renderLoadTrends();renderDashboard();if($('dailyReportBox').classList.contains('show'))renderDailyReport();};
+$('loadDateInput').addEventListener('change',async event=>{const value=event.target.value;if(!isValidDateKey(value)||value>localDateKey()){event.target.value=selectedLoadDate;await showAppAlert('Select today or an earlier date.',{title:'Check Load date'});return;}setSelectedLoadDate(value);});
+$('assignUndatedReadingsBtn').addEventListener('click',async()=>{const dateKey=selectedLoadDate;let counts=countLoadReadings(loadData);if(!counts.undated)return;if(!await showAppConfirm('Existing readings for that date will not be overwritten; conflicting undated values will remain preserved separately.',{title:'Assign '+counts.undated+' undated legacy reading'+(counts.undated===1?'':'s')+' to '+formatDateKey(dateKey)+'?',confirmLabel:'Assign readings'}))return;counts=countLoadReadings(loadData);if(!counts.undated)return;const result=assignUndatedReadings(loadData,dateKey);loadData=result.data;saveReadings();renderLoadRows();renderDashboard();if($('dailyReportBox').classList.contains('show'))renderDailyReport();await showAppAlert(result.moved+' undated reading'+(result.moved===1?'':'s')+' assigned to '+formatDateKey(dateKey)+'.'+(result.remaining?' '+result.remaining+' conflicting reading'+(result.remaining===1?' remains':'s remain')+' preserved as undated.':''),{title:'Undated readings assigned'});});
 $('refreshLoadBtn').onclick=()=>refreshLoadRowsManually();
 $('refreshTrendsBtn').onclick=renderLoadTrends;
 loadData=loadReadings();
@@ -3442,18 +3645,18 @@ $('restoreBackupFile').addEventListener('change',async event=>{
    $('backupStatus').textContent='Restore stopped before writing. Estimated available storage is about '+Math.floor(preflight.available/1024)+' KB, but about '+Math.ceil(preflight.requiredBytes/1024)+' KB of additional space is needed. Free up storage and try again. No restore writes were attempted.';
    return;
   }
-  if(!confirm(restorePreviewText(parsed,plan,preflight))){
+  if(!await showAppConfirm(restorePreviewText(parsed,plan,preflight),{title:'Restore this backup?',confirmLabel:'Restore records',destructive:true})){
    event.target.value='';
    $('backupStatus').textContent='Restore cancelled before writing. No restore writes were attempted.';
    return;
   }
-  const makeSafetyBackup=confirm('Would you like to download a safety backup of your CURRENT records before restoring?\\n\\nOK = Download safety backup\\nCancel = Continue without downloading a safety backup');
+  const makeSafetyBackup=await showAppChoice('Download a safety backup of your CURRENT records before restoring, or continue without one.',{title:'Safety backup before restore?',dismissValue:false,actions:[{label:'Continue without safety backup',value:false,className:'btn-light'},{label:'Download safety backup',value:true,className:'btn-primary',initialFocus:true}]});
   if(makeSafetyBackup){
    try{
     const safetyBackup=downloadBackup('_SAFETY_BEFORE_RESTORE');
     $('backupStatus').textContent=backupDownloadMessage(safetyBackup.filename,'Safety backup')+' Restoring selected backup…';
    }catch(downloadError){
-    if(!confirm('The safety backup could not be downloaded. Do you want to continue restoring without it?')){
+    if(!await showAppConfirm('The safety backup could not be downloaded. Continue restoring without it?',{title:'Safety backup failed',confirmLabel:'Continue without safety backup',cancelLabel:'Cancel restore',destructive:true})){
      event.target.value='';
      $('backupStatus').textContent='Restore cancelled before writing. No restore writes were attempted.';
      return;
@@ -3522,11 +3725,11 @@ async function copyMonthlyReport(){
   area.remove();
  }
  if(copied){const old=button.textContent;button.textContent='Copied';setTimeout(()=>button.textContent=old,1600);}
- else{const report=$('monthlyReportContent'),selection=window.getSelection(),range=document.createRange();range.selectNodeContents(report);selection.removeAllRanges();selection.addRange(range);alert('Automatic copying is unavailable in this browser. The report text is selected. Tap Copy from the text selection menu.');}
+ else{const report=$('monthlyReportContent'),selection=window.getSelection(),range=document.createRange();range.selectNodeContents(report);selection.removeAllRanges();selection.addRange(range);await showAppAlert('Automatic copying is unavailable in this browser. The report text is selected. Tap Copy from the text selection menu.',{title:'Copy the selected report'});}
 }
 $('monthlyReportBtn').onclick=renderMonthlyReport;
 $('copyMonthlyReportBtn').onclick=copyMonthlyReport;
-$('clearConsumptionBtn').onclick=()=>{if(!confirm('Clear all consumption sheet entries? This cannot be undone.'))return;consumptionData=blankConsumption(consumptionData.monthKey);saveConsumption();renderConsumption();$('monthlyReportBox').classList.remove('show');};
+$('clearConsumptionBtn').onclick=async()=>{const monthKey=consumptionData.monthKey;if(!await showAppConfirm('This cannot be undone.',{title:'Clear all consumption sheet entries?',confirmLabel:'Clear entries',destructive:true}))return;consumptionData=blankConsumption(monthKey);saveConsumption();renderConsumption();$('monthlyReportBox').classList.remove('show');};
 
 const ARCHIVE_KEY='bedc_substation_report_archive_v1';
 function archiveSignature(item){
@@ -3647,7 +3850,7 @@ function archiveDownload(item,button){
  a.click();
  setTimeout(()=>{a.remove();URL.revokeObjectURL(url);if(button)button.disabled=false;},1500);
 }
-$('saveDailyArchiveBtn').addEventListener('click',(event)=>{
+$('saveDailyArchiveBtn').addEventListener('click',async(event)=>{
  event.preventDefault();event.stopPropagation();
  const btn=$('saveDailyArchiveBtn');
  const now=Date.now();
@@ -3659,10 +3862,10 @@ $('saveDailyArchiveBtn').addEventListener('click',(event)=>{
   const result=saveReportToArchive('daily',`Daily Availability Report · ${formatDateKey(dateKey)}`,$('dailyReportContent').textContent);
   $('dailyArchiveStatus').textContent=result.duplicate?'This exact report is already in the archive. No duplicate was added.':'Report saved to Historical Archive.';
   renderArchive();
- }catch(e){alert(e.message);}
+ }catch(e){await showAppAlert(e.message,{title:'Daily report not saved'});}
  finally{btn.dataset.saving='0';setTimeout(()=>{btn.disabled=false;},1200);}
 });
-$('saveMonthlyArchiveBtn').addEventListener('click',(event)=>{
+$('saveMonthlyArchiveBtn').addEventListener('click',async(event)=>{
  event.preventDefault();event.stopPropagation();
  const btn=$('saveMonthlyArchiveBtn');
  const now=Date.now();
@@ -3675,7 +3878,7 @@ $('saveMonthlyArchiveBtn').addEventListener('click',(event)=>{
   const result=saveReportToArchive('monthly',`Monthly Availability Report · ${match?match[1]:'Generated report'}`,text);
   $('monthlyArchiveStatus').textContent=result.duplicate?'This exact report is already in the archive. No duplicate was added.':'Report saved to Historical Archive.';
   renderArchive();
- }catch(e){alert(e.message);}
+ }catch(e){await showAppAlert(e.message,{title:'Monthly report not saved'});}
  finally{btn.dataset.saving='0';setTimeout(()=>{btn.disabled=false;},1200);}
 });
 $('archiveList').addEventListener('click',async ev=>{
@@ -3691,7 +3894,7 @@ $('archiveList').addEventListener('click',async ev=>{
   archiveDownload(item,btn);
   setTimeout(()=>{btn.dataset.downloading='0';},1500);
  }
- if(btn.dataset.archive==='delete'){if(!confirm('Delete this archived report? This cannot be undone.'))return;writeReportArchive(readReportArchive().filter(x=>x.id!==item.id));renderArchive();}
+ if(btn.dataset.archive==='delete'){if(!await showAppConfirm('This cannot be undone.',{title:'Delete this archived report?',confirmLabel:'Delete report',destructive:true}))return;const current=readReportArchive();if(!current.some(x=>x.id===item.id))return;try{writeReportArchive(current.filter(x=>x.id!==item.id));renderArchive();}catch(e){await showAppAlert(e.message,{title:'Archived report not deleted',destructive:true});}}
 });
 $('archiveTypeFilter').addEventListener('change',renderArchive);
 $('archiveSearch').addEventListener('input',renderArchive);
@@ -3760,11 +3963,12 @@ $('faultForm').addEventListener('submit',event=>{
  try{saveFaultRecords();resetFaultForm();renderFaultRegister();}catch(e){$('faultFormStatus').textContent='Could not save record: '+e.message;}
 });
 $('cancelFaultEditBtn').onclick=resetFaultForm;
-$('faultTableHost').addEventListener('click',event=>{
+$('faultTableHost').addEventListener('click',async event=>{
  const btn=event.target.closest('button[data-fault-action]');if(!btn)return;
  const item=faultRecords.find(x=>x.id===btn.dataset.id);if(!item)return;
  if(btn.dataset.faultAction==='delete'){
-  if(!confirm('Delete this outage/fault record? This cannot be undone.'))return;
+  if(!await showAppConfirm('This cannot be undone.',{title:'Delete this outage/fault record?',confirmLabel:'Delete record',destructive:true}))return;
+  if(!faultRecords.some(x=>x.id===item.id))return;
   faultRecords=faultRecords.filter(x=>x.id!==item.id);saveFaultRecords();renderFaultRegister();
  }
  if(btn.dataset.faultAction==='edit'){
@@ -3851,11 +4055,12 @@ $('equipmentForm').addEventListener('submit',event=>{
  try{saveEquipmentRecords();resetEquipmentForm();renderEquipmentRegister();}catch(e){$('equipmentFormStatus').textContent='Could not save inspection: '+e.message;}
 });
 $('cancelEquipmentEditBtn').onclick=resetEquipmentForm;
-$('equipmentTableHost').addEventListener('click',event=>{
+$('equipmentTableHost').addEventListener('click',async event=>{
  const btn=event.target.closest('button[data-equipment-action]');if(!btn)return;
  const item=equipmentRecords.find(x=>x.id===btn.dataset.id);if(!item)return;
  if(btn.dataset.equipmentAction==='delete'){
-  if(!confirm('Delete this inspection record? This cannot be undone.'))return;
+  if(!await showAppConfirm('This cannot be undone.',{title:'Delete this inspection record?',confirmLabel:'Delete record',destructive:true}))return;
+  if(!equipmentRecords.some(x=>x.id===item.id))return;
   equipmentRecords=equipmentRecords.filter(x=>x.id!==item.id);saveEquipmentRecords();renderEquipmentRegister();
  }
  if(btn.dataset.equipmentAction==='edit'){
@@ -3923,8 +4128,8 @@ function collectOperationalAlerts(){
  if(undatedCount)alerts.push({level:'warning',title:'Undated legacy load readings preserved',detail:undatedCount+' reading'+(undatedCount===1?' has':'s have')+' no reliable date and '+(undatedCount===1?'is':'are')+' not counted in daily reports. Select the correct date in Load and assign them.',target:'load'});
  for(const f of activeOutgoing()){
   const left=Math.max(0,allowanceAt(f.id,now())*3600000-r.used[f.id]);
-  if(r.states[f.id]&&left<=threshold*60000)alerts.push({level:left<=15*60000?'critical':'warning',title:`${f.name}: low supply allowance`,detail:`${fmtDuration(left)} remaining. Monitor the allowance and follow the approved operating procedure.`,target:'log'});
   if(r.states[f.id]&&left===0)alerts.push({level:'critical',title:`${f.name}: allowance exhausted`,detail:'The feeder allowance has been exhausted. A further ON event is an override and requires a reason.',target:'log'});
+  else if(r.states[f.id]&&left<=threshold*60000)alerts.push({level:left<=15*60000?'critical':'warning',title:`${f.name}: low supply allowance`,detail:`${fmtDuration(left)} remaining. Monitor the allowance and follow the approved operating procedure.`,target:'log'});
  }
  if(typeof faultRecords!=='undefined')faultRecords.filter(x=>x.restoredAt===null).forEach(x=>alerts.push({level:'warning',title:`Ongoing outage: ${faultFeederName(x.feeder)}`,detail:`${x.cause}. Open for ${faultDuration(x.startAt,null)}. ${x.description||'No additional description recorded.'}`,target:'faults'}));
  if(typeof equipmentRecords!=='undefined'){

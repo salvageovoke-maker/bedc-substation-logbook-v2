@@ -1,5 +1,11 @@
 # BEDC Substation Logbook PWA
 
+## Unreleased approved updates
+
+- Every browser alert, confirmation and prompt box is replaced with an accessible in-app box. Destructive actions focus Cancel first, Escape and backdrop taps cancel, dialogs queue in order, and the override reason is entered in an in-app form. Restore safety-backup choices and the three Start New Day steps use clear action labels. Records, backup format and calculations are unchanged.
+- A feeder at exactly zero allowance now shows only the allowance-exhausted alert, not both low-allowance and exhausted alerts.
+- Trends wording now states that dated readings are stored by operational date and that the view uses the selected date without combining previous days or months.
+
 ## Release 1.2.6
 
 Android version name **1.2.6**, version code **9**. This release prepares the update made since version 1.2.5 for a signed Android APK and AAB build:
