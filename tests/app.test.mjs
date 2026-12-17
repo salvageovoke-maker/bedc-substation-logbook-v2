@@ -1328,7 +1328,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v51/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -2332,7 +2332,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v51/);
 });
 
 
@@ -2424,18 +2424,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v50': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v51': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v50').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v51').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v50': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v51': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -2447,12 +2447,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v50': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v51': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v50').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v51').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -2476,15 +2476,18 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v50').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v51').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v50',
+    'bedc-substation-logbook-pwa-v51',
   ]);
   assert.equal(sw.self.claimed, true);
 
+  const versionReplies = [];
+  await sw.dispatchLifecycle('message', { data: { type: 'GET_VERSION' }, ports: [{ postMessage: (data) => versionReplies.push(data) }] });
+  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v51' }]);
   await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
   assert.equal(sw.self.skipWaitingCalls, 1);
 });
@@ -2565,10 +2568,19 @@ function loadPwaFunctions({ capacitor = null } = {}) {
     setInterval(handler, delay) { intervals.push({ handler, delay }); return intervals.length; },
     setTimeout(handler, delay) { timeouts.push({ handler, delay }); return timeouts.length; },
     clearTimeout() {},
+    MessageChannel: class {
+      constructor() {
+        this.port1 = { onmessage: null };
+        this.port2 = { postMessage: (data) => this.port1.onmessage?.({ data }) };
+      }
+    },
   };
   vm.createContext(sandbox);
   const names = [
     'isNativeCapacitorApp',
+    'pwaWorkerVersionLabel', 'requestPwaWorkerVersion', 'updatePwaBannerVersion',
+    'waitForPwaWorkerToSettle', 'withPwaTimeout', 'newestPwaWaitingWorker',
+    'schedulePwaUpdateFallback', 'handlePwaUpdateFallback',
     'showPwaUpdateNotice',
     'reloadPwaOnce',
     'closePwaUpdateConfirmation',
@@ -2579,18 +2591,18 @@ function loadPwaFunctions({ capacitor = null } = {}) {
     'clearNativeWebCache',
     'registerPwaServiceWorker',
   ];
-  const code = 'let pwaWaitingWorker=null;let pwaRegistration=null;let pwaUpdateDismissedWorker=null;let pwaUpdateReloadRequested=false;let pwaReloading=false;let pwaUpdateFallbackTimer=null;\n' +
+  const code = 'let pwaWaitingWorker=null;let pwaRegistration=null;let pwaUpdateDismissedWorker=null;let pwaUpdateReloadRequested=false;let pwaReloading=false;let pwaUpdateFallbackTimer=null;let pwaUpdateControllerAtConfirm=null;let pwaUpdateFallbackAttempts=0;\n' +
     names.map((name) => extractFunction(indexHtml, name)).join('\n');
   vm.runInContext(code, sandbox, { filename: 'extracted-pwa-functions.js' });
   const confirmation = () => document.getElementById('pwaUpdateConfirmModal');
   const confirmationButton = (id) => document.getElementById(id);
-  const clickUpdateAndConfirm = (banner) => {
+  const clickUpdateAndConfirm = async (banner) => {
     const updateButton = banner.children.find((child) => child.id === 'pwaUpdateBtn');
     updateButton.focus();
     updateButton.onclick();
     const confirmButton = confirmationButton('pwaUpdateConfirmBtn');
     assert.ok(confirmButton, 'in-app update confirmation opens');
-    confirmButton.onclick();
+    await confirmButton.onclick();
     return updateButton;
   };
   return {
@@ -2603,7 +2615,7 @@ function loadPwaFunctions({ capacitor = null } = {}) {
 test('PWA update notice activates waiting worker and reloads only once', async () => {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { postMessage(message) { messages.push(message); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v51' }); } };
   let updateCalls = 0;
   const registrationListeners = {};
   const registration = {
@@ -2628,7 +2640,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 
   const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
   assert.ok(banner, 'waiting worker shows an update notice');
-  assert.match(banner.children[0].textContent, /newer version/);
+  assert.match(banner.children[0].textContent, /newer version.*update v51/);
   assert.equal(updateCalls, 1, 'checks for updates on load');
   assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
   pwa.documentListeners.visibilitychange();
@@ -2638,16 +2650,15 @@ test('PWA update notice activates waiting worker and reloads only once', async (
   const updateButton = banner.children.find((child) => child.id === 'pwaUpdateBtn');
   updateButton.focus();
   updateButton.onclick();
-  assert.equal(messages.length, 0, 'worker waits for in-app confirmation');
+  assert.equal(messages.filter((m) => m.type === 'SKIP_WAITING').length, 0, 'worker waits for in-app confirmation');
   const confirmation = pwa.confirmation();
   assert.ok(confirmation, 'in-app confirmation opens');
   assert.equal(confirmation.children[0].attributes.role, 'alertdialog');
   assert.equal(confirmation.children[0].attributes['aria-modal'], 'true');
   assert.match(pwa.document.getElementById('pwaUpdateConfirmNote').textContent, /Unsaved edits/);
   assert.equal(pwa.document.activeElement.id, 'pwaUpdateCancelBtn', 'Cancel receives initial focus');
-  pwa.confirmationButton('pwaUpdateConfirmBtn').onclick();
-  assert.equal(messages.length, 1);
-  assert.equal(messages[0].type, 'SKIP_WAITING');
+  await pwa.confirmationButton('pwaUpdateConfirmBtn').onclick();
+  assert.equal(messages.filter((m) => m.type === 'SKIP_WAITING').length, 1);
   assert.equal(updateButton.disabled, true, 'update button disabled while updating');
   serviceWorkerListeners.controllerchange();
   serviceWorkerListeners.controllerchange();
@@ -2658,7 +2669,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 async function setupPwaUpdate() {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message) { messages.push(message); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v51' }); } };
   const registration = {
     waiting: waitingWorker,
     installing: null,
@@ -2684,8 +2695,8 @@ test('PWA update prompt does not repeat when the waiting worker already activate
   // registration no longer has a waiting worker. Messaging the stale worker
   // would do nothing and leave the prompt up through every reload.
   registration.waiting = null;
-  const updateButton = pwa.clickUpdateAndConfirm(banner);
-  assert.equal(messages.length, 0, 'stale worker is not messaged');
+  const updateButton = await pwa.clickUpdateAndConfirm(banner);
+  assert.equal(messages.filter((m) => m.type === 'SKIP_WAITING').length, 0, 'stale worker is not messaged');
   assert.equal(pwa.sandbox.location.reloadCalls, 1, 'reloads once onto the activated version');
   assert.equal(banner.removed, true, 'prompt is cleared');
   updateButton.onclick();
@@ -2693,18 +2704,71 @@ test('PWA update prompt does not repeat when the waiting worker already activate
   assert.equal(pwa.sandbox.location.reloadCalls, 1, 'no reload loop');
 });
 
-test('PWA update prompt clears even if controllerchange is missed', async () => {
-  const { pwa, messages, serviceWorkerListeners, banner } = await setupPwaUpdate();
-  const updateButton = pwa.clickUpdateAndConfirm(banner);
+test('PWA update fallback reposts while waiting, then reloads once', async () => {
+  const { pwa, messages, registration, serviceWorkerListeners, banner } = await setupPwaUpdate();
+  const updateButton = await pwa.clickUpdateAndConfirm(banner);
   updateButton.onclick();
-  assert.equal(messages.length, 1, 'only one SKIP_WAITING is sent');
-  assert.equal(pwa.timeouts.length, 1, 'a fallback reload is armed');
-  pwa.timeouts[0].handler();
-  assert.equal(pwa.sandbox.location.reloadCalls, 1, 'fallback reloads once');
+  const skipCount = () => messages.filter((m) => m.type === 'SKIP_WAITING').length;
+  assert.equal(skipCount(), 1, 'one SKIP_WAITING is sent at confirm');
+  let fallbacks = pwa.timeouts.filter((t) => t.delay === 4000);
+  assert.equal(fallbacks.length, 1, 'a fallback check is armed');
+  fallbacks[0].handler();
+  assert.equal(skipCount(), 2, 'slow activation reposts instead of reloading into same prompt');
+  assert.equal(pwa.sandbox.location.reloadCalls, 0);
+  assert.equal(banner.removed, false);
+  fallbacks = pwa.timeouts.filter((t) => t.delay === 4000);
+  fallbacks.at(-1).handler();
+  assert.equal(skipCount(), 3, 'second bounded repost');
+  registration.waiting = null;
+  fallbacks = pwa.timeouts.filter((t) => t.delay === 4000);
+  fallbacks.at(-1).handler();
+  assert.equal(pwa.sandbox.location.reloadCalls, 1, 'reloads once when no worker remains waiting');
   assert.equal(banner.removed, true, 'prompt is cleared');
   serviceWorkerListeners.controllerchange();
-  pwa.timeouts[0].handler();
   assert.equal(pwa.sandbox.location.reloadCalls, 1, 'no reload loop after fallback');
+});
+
+test('PWA update confirm coalesces a successor worker into one consent', async () => {
+  const { pwa, messages, waitingWorker, registration, banner } = await setupPwaUpdate();
+  const successorMessages = [];
+  const successor = {
+    state: 'installing',
+    listeners: {},
+    addEventListener(type, handler) { this.listeners[type] = handler; },
+    postMessage(message, ports) {
+      successorMessages.push(message);
+      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v52' });
+    },
+  };
+  registration.installing = successor;
+  registration.update = async () => {
+    successor.state = 'installed';
+    registration.waiting = successor;
+    registration.installing = null;
+    successor.listeners.statechange?.();
+  };
+  await pwa.clickUpdateAndConfirm(banner);
+  assert.equal(messages.filter((m) => m.type === 'SKIP_WAITING').length, 0, 'intermediate worker is not activated');
+  assert.equal(successorMessages.filter((m) => m.type === 'SKIP_WAITING').length, 1, 'newest worker receives the single consent');
+  assert.equal(waitingWorker.state, 'installed');
+});
+
+test('PWA update confirm does not hang when installing worker never settles', async () => {
+  const { pwa, messages, registration, banner } = await setupPwaUpdate();
+  registration.installing = { state: 'installing', addEventListener() {} };
+  registration.update = async () => {};
+  const updateButton = banner.children.find((child) => child.id === 'pwaUpdateBtn');
+  updateButton.focus(); updateButton.onclick();
+  const confirming = pwa.confirmationButton('pwaUpdateConfirmBtn').onclick();
+  await new Promise((resolve) => setImmediate(resolve));
+  let settleTimers = pwa.timeouts.filter((t) => t.delay === 3000);
+  assert.ok(settleTimers.length, 'bounded update wait is armed');
+  settleTimers.at(-1).handler();
+  await new Promise((resolve) => setImmediate(resolve));
+  settleTimers = pwa.timeouts.filter((t) => t.delay === 3000);
+  settleTimers.at(-1).handler();
+  await confirming;
+  assert.equal(messages.filter((m) => m.type === 'SKIP_WAITING').length, 1, 'falls back to current waiting worker');
 });
 
 test('PWA update Later stays dismissed until a different worker waits', async () => {
@@ -2739,7 +2803,7 @@ test('PWA update keeps the prompt when the in-app warning is cancelled', async (
   pwa.confirmationButton('pwaUpdateCancelBtn').onclick();
   assert.equal(pwa.confirmation(), null, 'Cancel closes the confirmation');
   assert.equal(pwa.document.activeElement, updateButton, 'focus returns to Update now');
-  assert.equal(messages.length, 0);
+  assert.equal(messages.filter((m) => m.type === 'SKIP_WAITING').length, 0);
   assert.equal(pwa.sandbox.location.reloadCalls, 0);
   assert.equal(banner.removed, false, 'prompt stays so the user can update later');
   assert.notEqual(updateButton.disabled, true, 'prompt remains usable after Cancel');
@@ -2756,7 +2820,7 @@ test('PWA update keeps the prompt when the in-app warning is cancelled', async (
   pwa.modalState.close();
   assert.equal(pwa.confirmation(), null, 'Escape close handler cancels');
   assert.equal(pwa.document.activeElement, updateButton, 'focus returns after Escape');
-  assert.equal(messages.length, 0);
+  assert.equal(messages.filter((m) => m.type === 'SKIP_WAITING').length, 0);
   assert.equal(pwa.sandbox.location.reloadCalls, 0);
   assert.equal(banner.removed, false);
 });
@@ -3245,7 +3309,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v51/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -3300,7 +3364,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v50/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v51/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -3422,7 +3486,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v51/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -3997,7 +4061,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v51/);
 
   const elements = {};
   const makeElement = () => ({
@@ -4307,7 +4371,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v51/);
 });
 
 
@@ -4359,5 +4423,5 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v50/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v51/);
 });

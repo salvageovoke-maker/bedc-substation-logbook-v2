@@ -4,6 +4,7 @@
 
 - Every browser alert, confirmation and prompt box is replaced with an accessible in-app box. Destructive actions focus Cancel first, Escape and backdrop taps cancel, dialogs queue in order, and the override reason is entered in an in-app form. Restore safety-backup choices and the three Start New Day steps use clear action labels. Records, backup format and calculations are unchanged.
 - A feeder at exactly zero allowance now shows only the allowance-exhausted alert, not both low-allowance and exhausted alerts.
+- PWA update confirmation now checks for and waits briefly for a successor worker, then activates the newest waiting worker with one consent. Slow activation reposts the activation request instead of reloading into the same prompt. The update banner names the update cache version when the worker reports it. Offline fallback and local records are preserved.
 - Trends wording now states that dated readings are stored by operational date and that the view uses the selected date without combining previous days or months.
 
 ## Release 1.2.6
