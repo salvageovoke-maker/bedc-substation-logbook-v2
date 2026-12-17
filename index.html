@@ -4195,11 +4195,90 @@ let pwaUpdateDismissedWorker=null;
 let pwaUpdateReloadRequested=false;
 let pwaReloading=false;
 let pwaUpdateFallbackTimer=null;
+let pwaUpdateControllerAtConfirm=null;
+let pwaUpdateFallbackAttempts=0;
+function pwaWorkerVersionLabel(cacheName){
+ const match=String(cacheName||'').match(/-v(\d+)$/);
+ return match?' (update v'+match[1]+')':'';
+}
+function requestPwaWorkerVersion(worker){
+ return new Promise(resolve=>{
+  if(!worker||typeof worker.postMessage!=='function'||typeof MessageChannel==='undefined'){resolve('');return;}
+  let settled=false;
+  const channel=new MessageChannel();
+  const finish=value=>{if(settled)return;settled=true;resolve(value||'');};
+  channel.port1.onmessage=event=>finish(event&&event.data&&event.data.cacheName);
+  try{worker.postMessage({type:'GET_VERSION'},[channel.port2]);}
+  catch(e){finish('');return;}
+  if(typeof setTimeout==='function')setTimeout(()=>finish(''),1000);
+ });
+}
+function updatePwaBannerVersion(worker){
+ requestPwaWorkerVersion(worker).then(cacheName=>{
+  if(!cacheName||worker!==pwaWaitingWorker)return;
+  const banner=document.getElementById('pwaUpdateBanner');
+  if(!banner||!banner.children||!banner.children[0])return;
+  banner.children[0].textContent='A newer version of the logbook is ready'+pwaWorkerVersionLabel(cacheName)+'. Update when you have finished entering records.';
+ });
+}
+function waitForPwaWorkerToSettle(worker,timeoutMs){
+ return new Promise(resolve=>{
+  if(!worker||worker.state==='installed'||worker.state==='activated'||worker.state==='redundant'){resolve();return;}
+  let settled=false;
+  const finish=()=>{if(settled)return;settled=true;resolve();};
+  if(typeof worker.addEventListener==='function'){
+   worker.addEventListener('statechange',()=>{
+    if(worker.state==='installed'||worker.state==='activated'||worker.state==='redundant')finish();
+   });
+  }
+  if(typeof setTimeout==='function')setTimeout(finish,timeoutMs);
+  else finish();
+ });
+}
+function withPwaTimeout(promise,timeoutMs){
+ if(typeof setTimeout!=='function')return Promise.resolve(promise);
+ let timer=null;
+ const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),timeoutMs);});
+ return Promise.race([Promise.resolve(promise),timeout]).finally(()=>{
+  if(timer!==null&&typeof clearTimeout==='function')clearTimeout(timer);
+ });
+}
+async function newestPwaWaitingWorker(){
+ const registration=pwaRegistration;
+ if(!registration)return pwaWaitingWorker;
+ try{
+  if(typeof registration.update==='function')await withPwaTimeout(registration.update(),3000);
+ }catch(e){}
+ if(registration.installing)await waitForPwaWorkerToSettle(registration.installing,3000);
+ return registration.waiting||null;
+}
+function schedulePwaUpdateFallback(){
+ if(typeof setTimeout==='function')pwaUpdateFallbackTimer=setTimeout(handlePwaUpdateFallback,4000);
+}
+function handlePwaUpdateFallback(){
+ pwaUpdateFallbackTimer=null;
+ if(pwaReloading)return;
+ const registration=pwaRegistration;
+ const worker=registration?registration.waiting:pwaWaitingWorker;
+ const controller=typeof navigator!=='undefined'&&navigator.serviceWorker?navigator.serviceWorker.controller:null;
+ if(worker&&worker.state!=='redundant'&&worker.state!=='activated'&&controller===pwaUpdateControllerAtConfirm&&pwaUpdateFallbackAttempts<2){
+  // Activation is slow or controllerchange was missed while the same worker
+  // is still waiting. Ask that worker again instead of reloading into the
+  // same prompt and making the user consent a second time.
+  pwaUpdateFallbackAttempts+=1;
+  pwaWaitingWorker=worker;
+  worker.postMessage({type:'SKIP_WAITING'});
+  schedulePwaUpdateFallback();
+  return;
+ }
+ reloadPwaOnce();
+}
 function showPwaUpdateNotice(worker){
  if(worker&&(worker.state==='redundant'||worker.state==='activated'))return;
  if(worker&&worker===pwaUpdateDismissedWorker)return;
  if(worker)pwaWaitingWorker=worker;
- if(typeof document==='undefined'||document.getElementById('pwaUpdateBanner'))return;
+ if(typeof document==='undefined')return;
+ if(document.getElementById('pwaUpdateBanner')){updatePwaBannerVersion(worker);return;}
  const banner=document.createElement('div');
  banner.id='pwaUpdateBanner';banner.setAttribute('role','alert');
  banner.style.cssText='margin:0 0 14px;padding:12px 13px;border-radius:11px;background:#e0f2fe;border:1px solid #7dd3fc;color:#0c4a6e;font-size:13px;line-height:1.45';
@@ -4216,6 +4295,7 @@ function showPwaUpdateNotice(worker){
  laterBtn.onclick=()=>{pwaUpdateDismissedWorker=pwaWaitingWorker;banner.remove();};banner.appendChild(laterBtn);
  const main=document.querySelector('main');
  if(main)main.prepend(banner);else document.body.prepend(banner);
+ updatePwaBannerVersion(worker);
 }
 function reloadPwaOnce(){
  if(pwaReloading)return;
@@ -4270,7 +4350,7 @@ function applyPwaUpdate(){
  if(pwaReloading||pwaUpdateReloadRequested)return;
  showPwaUpdateConfirmation();
 }
-function confirmPwaUpdate(){
+async function confirmPwaUpdate(){
  if(pwaReloading||pwaUpdateReloadRequested)return;
  pwaUpdateReloadRequested=true;
  const confirmation=document.getElementById('pwaUpdateConfirmModal');
@@ -4288,17 +4368,17 @@ function confirmPwaUpdate(){
   if(updateBtn){updateBtn.disabled=true;updateBtn.textContent='Updating...';}
   if(laterBtn)laterBtn.disabled=true;
  }
- // Use the registration's current waiting worker, not the reference captured
- // when the banner first appeared: that worker may since have activated or
- // become redundant, in which case messaging it does nothing and the prompt
- // would stay on screen through every reload.
- const worker=pwaRegistration?pwaRegistration.waiting:pwaWaitingWorker;
+ // Coalesce back-to-back publishes: check once more and wait briefly for an
+ // installing worker, then message the newest waiting worker. This prevents
+ // one consent activating an intermediate worker and immediately prompting
+ // again for its successor after reload.
+ const worker=await newestPwaWaitingWorker();
  if(worker&&worker.state!=='redundant'&&worker.state!=='activated'){
   pwaWaitingWorker=worker;
+  pwaUpdateControllerAtConfirm=typeof navigator!=='undefined'&&navigator.serviceWorker?navigator.serviceWorker.controller:null;
+  pwaUpdateFallbackAttempts=0;
   worker.postMessage({type:'SKIP_WAITING'});
-  // If controllerchange is missed, reload once anyway so the prompt cannot
-  // repeat forever. reloadPwaOnce guards against reload loops.
-  if(typeof setTimeout==='function')pwaUpdateFallbackTimer=setTimeout(reloadPwaOnce,4000);
+  schedulePwaUpdateFallback();
  }else{
   // No worker is waiting: the update has already activated, so a single
   // reload puts this view on the newest version and clears the prompt.
