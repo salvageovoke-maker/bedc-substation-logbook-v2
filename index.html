@@ -3910,7 +3910,8 @@ function renderMonthlyReport(){
    parts.push(`\n*${feederName(c.id).trim().toUpperCase()}*\nTotal Availability = ${monthlyReportDurationSeconds(v.totalSeconds)}\nAvg. Availability = ${monthlyReportDurationSeconds(v.averageSeconds)}`);
    return;
   }
-  let section=`\n*${feederName(c.id).toUpperCase()}*\nTotal Availability = ${monthlyReportDurationSeconds(v.totalSeconds)}\nAvg. Availability = ${monthlyReportDurationSeconds(v.averageSeconds)}\n*Energy*\nPrevious = ${monthlyReportEnergy(v.previous)}MWh\nPresent = ${monthlyReportEnergy(v.present)}MWh\n*Consumption* = ${monthlyReportEnergy(v.consumption)}MWh`;
+  const energyHeading=c.id==='33'?'Incomer Energy':'Energy';
+  let section=`\n*${feederName(c.id).toUpperCase()}*\nTotal Availability = ${monthlyReportDurationSeconds(v.totalSeconds)}\nAvg. Availability = ${monthlyReportDurationSeconds(v.averageSeconds)}\n*${energyHeading}*\nPrevious = ${monthlyReportEnergy(v.previous)}MWh\nPresent = ${monthlyReportEnergy(v.present)}MWh\n*Consumption* = ${monthlyReportEnergy(v.consumption)}MWh`;
   if(v.invalidEntries.length)section+=`\nInvalid duration entries excluded: ${v.invalidEntries.map(x=>'day '+x.day+' ('+x.value+')').join(', ')}`;
   if(v.energyWarning)section+=`\nWarning: ${v.energyWarning}`;
   parts.push(section);

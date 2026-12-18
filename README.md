@@ -6,6 +6,7 @@ Android version name **1.3.1**, version code **11**. This release prepares the u
 
 - In-app boxes are now centred vertically and horizontally on small screens instead of sitting against the top edge. Tall boxes stay inside the screen and scroll internally, so their buttons remain reachable. Records, calculations, storage and backup format are unchanged.
 - When an incomer is named **Isolator** and its outgoing feeder name ends with **Isolator**, that incomer's and feeder's Load energy and current cells are disabled because those readings cannot be entered. Daily and monthly reports show availability only for the isolator, without energy, load or consumption lines, and report warnings do not ask for the missing isolator readings. Existing stored readings are preserved but are not shown in those report sections. Other feeders are unchanged.
+- In the monthly report, the 33kV incomer section now labels its Previous, Present and Consumption values **Incomer Energy**. Outgoing feeder sections keep the **Energy** label, and no values or calculations change.
 
 Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
 
