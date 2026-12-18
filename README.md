@@ -1,5 +1,13 @@
 # BEDC Substation Logbook PWA
 
+## Release 1.3.2
+
+Android version name **1.3.2**, version code **12**. This release prepares the update made since the signed 1.3.1 build for a signed Android APK and AAB build:
+
+- In the monthly report, the 33kV incomer section labels its Previous, Present and Consumption values **Incomer Energy**. Outgoing feeder sections keep the **Energy** label. Records, calculations, storage and backup format are unchanged.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
+
 ## Release 1.3.1
 
 Android version name **1.3.1**, version code **11**. This release prepares the update made since version 1.3.0 for a signed Android APK and AAB build:
