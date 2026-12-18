@@ -2667,17 +2667,36 @@ function feederLoadSummary(prefix,fields,energyField,onTime,dateKey=selectedLoad
  }
  const lastEnergyRow=[...rows].reverse().find(row=>row.values[energyField]!==undefined&&row.values[energyField]!==null&&String(row.values[energyField]).trim()!==''&&!readingValueError(row.values[energyField]));
  const energyText=lastEnergyRow?formatReadingNumber(lastEnergyRow.values[energyField]):'Nil';
- const maxLoadText=hasCurrentReading?formatReadingNumber(maxLoad):'Nil';
- const maxTimeText=hasCurrentReading?maxLoadTime:'Nil';
- const totalText=hasCurrentReading?formatReadingNumber(totalLoad):'Nil';
- const mwText=hasCurrentReading?(totalLoad/60).toFixed(1):'Nil';
- return `*${prefix} Feeder*\nAvailability = ${onTime===0?'Nil':fmtDuration(onTime)}\nEnergy = ${energyText}MWh\nMax Load @${maxTimeText}hrs = ${maxLoadText}A\nTotal Load = ${totalText}A\nMegawatts = ${mwText}MW`;
+ const loadLines=hasCurrentReading
+  ?`Max Load @${maxLoadTime}hrs = ${formatReadingNumber(maxLoad)}A\nTotal Load = ${formatReadingNumber(totalLoad)}A\nMegawatts = ${(totalLoad/60).toFixed(1)}MW`
+  :'Max Load = Nil\nTotal Load = Nil\nMegawatts = Nil';
+ return `*${prefix} Feeder*\nAvailability = ${onTime===0?'Nil':fmtDuration(onTime)}\nEnergy = ${energyText}MWh\n${loadLines}`;
 }
 
 function latestLoadValue(field,dateKey=selectedLoadDate){
  const rows=Array.from({length:24},(_,i)=>({time:String((i+1)%24).padStart(2,'0'),values:loadSlotTimestamp(i,dateKey)>now()?{}:effectiveLoadValues(i,dateKey)}));
  const row=[...rows].reverse().find(x=>x.values[field]!==undefined&&x.values[field]!==null&&String(x.values[field]).trim()!=='');
  return row?{value:row.values[field],time:row.time+':00'}:null;
+}
+function latestValidEnergyReading(field,dateKey=selectedLoadDate){
+ const rows=Array.from({length:24},(_,i)=>({time:String((i+1)%24).padStart(2,'0'),values:loadSlotTimestamp(i,dateKey)>now()?{}:effectiveLoadValues(i,dateKey)}));
+ const row=[...rows].reverse().find(x=>x.values[field]!==undefined&&x.values[field]!==null&&String(x.values[field]).trim()!==''&&!readingValueError(x.values[field]));
+ return row?{value:row.values[field],time:row.time+':00'}:null;
+}
+function missingDailyReportEnergy(dateKey=selectedLoadDate){
+ const missing=[];
+ for(const f of outgoingTableOrder()){
+  if(isIsolatorOutgoing(f.id))continue;
+  if(!latestValidEnergyReading(LEGACY_LOAD_MAP[f.id].energy,dateKey))missing.push(feederName(f.id));
+ }
+ const reportableIncomers=activeIncomers().map((inc,i)=>({inc,i})).filter(({i})=>!isIsolatorIncomer(i));
+ for(const {inc,i} of reportableIncomers){
+  const field=i===0?'incomer':'incomer2';
+  if(!latestValidEnergyReading(field,dateKey)){
+   missing.push(reportableIncomers.length===1?feederName('33')+' (Incomer Energy)':inc.name+' Energy');
+  }
+ }
+ return missing;
 }
 function peakPhase(fields,dateKey=localDateKey()){
  const rows=Array.from({length:24},(_,i)=>({time:String((i+1)%24).padStart(2,'0'),values:loadSlotTimestamp(i,dateKey)>now()?{}:effectiveLoadValues(i,dateKey)}));
@@ -2710,9 +2729,13 @@ async function printAvailabilityReport(kind){
  const isDaily=kind==='daily';
  const contentId=isDaily?'dailyReportContent':'monthlyReportContent';
  const content=$(contentId);
+ if(isDaily){
+  const reportDate=(content&&content.dataset&&content.dataset.reportDate)||selectedLoadDate;
+  if(!await renderDailyReport(reportDate,{forceAlert:true}))return false;
+ }
  if(!content||!content.textContent.trim()){
   await showAppAlert('Generate the '+(isDaily?'daily':'monthly')+' report before printing.',{title:'Report not generated'});
-  return;
+  return false;
  }
  const raw=content.textContent.trim();
  const substation=$('pdfSubstationName').value.trim()||'Orogun Injection Substation';
@@ -2746,14 +2769,19 @@ async function printAvailabilityReport(kind){
  <div class="footer">BEDC Substation Logbook · Operational report · Handle as confidential work data</div>
  <script>window.addEventListener('load',()=>{setTimeout(()=>window.print(),350)});<\/script></body></html>`;
  const win=window.open('','_blank');
- if(!win){await showAppAlert('The browser blocked the print window. Allow pop-ups for this app, then try again.',{title:'Print window blocked'});return;}
+ if(!win){await showAppAlert('The browser blocked the print window. Allow pop-ups for this app, then try again.',{title:'Print window blocked'});return false;}
  win.document.open();win.document.write(doc);win.document.close();
+ return true;
 }
 $('printDailyReportBtn').onclick=()=>printAvailabilityReport('daily');
 $('printMonthlyReportBtn').onclick=()=>printAvailabilityReport('monthly');
 
 function buildDailyReport(dateKey=selectedLoadDate){
  if(!isValidDateKey(dateKey)||dateKey>localDateKey())throw new Error('Select today or an earlier date for the daily report.');
+ const missingEnergy=missingDailyReportEnergy(dateKey);
+ if(missingEnergy.length){
+  throw new Error('Enter at least one energy reading for '+missingEnergy.join(', ')+' for '+formatDateKey(dateKey,'slash')+' before preparing the daily report. Energy cannot be Nil.');
+ }
  const r=replayOperationalDay(dateKey);
  const sections=outgoingTableOrder().map(f=>{
   if(isIsolatorOutgoing(f.id))return `*${String(f.name).trim()}*\nAvailability = ${r.totals[f.id].on===0?'Nil':fmtDuration(r.totals[f.id].on)}`;
@@ -2764,8 +2792,8 @@ function buildDailyReport(dateKey=selectedLoadDate){
  const reportableIncomers=activeIncomers().map((inc,i)=>({inc,i})).filter(({i})=>!isIsolatorIncomer(i));
  const incomerEnergyLines=reportableIncomers.map(({inc,i})=>{
   const field=i===0?'incomer':'incomer2';
-  const latest=latestLoadValue(field,dateKey);
-  const value=latest&&String(latest.value).trim()!==''&&!readingValueError(latest.value)?`${formatReadingNumber(latest.value)}MWh`:'Nil';
+  const latest=latestValidEnergyReading(field,dateKey);
+  const value=latest?`${formatReadingNumber(latest.value)}MWh`:'Nil';
   return reportableIncomers.length===1?`Incomer Energy = ${value}`:`${inc.name} Energy = ${value}`;
  }).join('\n');
  const overrides=overrideEventsForDate(dateKey);
@@ -2913,7 +2941,11 @@ function renderReportQuality(kind,warnings){
 }
 async function shareReport(kind){
  const isDaily=kind==='daily';
- if(isDaily&&typeof renderDailyReport==='function'&&$('dailyReportContent')&&$('dailyReportContent').textContent.trim())await renderDailyReport();
+ if(isDaily&&typeof renderDailyReport==='function'){
+  const existing=$('dailyReportContent');
+  const reportDate=(existing&&existing.dataset&&existing.dataset.reportDate)||selectedLoadDate;
+  if(!await renderDailyReport(reportDate,{forceAlert:true}))return false;
+ }
  if(!isDaily&&typeof renderMonthlyReport==='function'&&$('monthlyReportContent')&&$('monthlyReportContent').textContent.trim())renderMonthlyReport();
  const content=$(isDaily?'dailyReportContent':'monthlyReportContent');
  const status=$(isDaily?'dailyArchiveStatus':'monthlyArchiveStatus');
@@ -2943,21 +2975,43 @@ async function shareReport(kind){
   return false;
  }
 }
-async function renderDailyReport(dateKey=selectedLoadDate){
+async function renderDailyReport(dateKey=selectedLoadDate,options){
  // A button tap passes an event object to onclick handlers. Never treat a
  // non-string argument as a date; fall back to the selected Load date.
  const reportDate=typeof dateKey==='string'?dateKey:selectedLoadDate;
+ const opts=options||{};
  try{
   const report=buildDailyReport(reportDate);
   $('dailyReportContent').textContent=report;
   $('dailyReportContent').dataset.reportDate=reportDate;
+  renderDailyReport.lastError='';
   renderReportQuality('daily',reportQualityWarnings('daily',{dateKey:reportDate}));
   $('dailyReportBox').classList.add('show');
- }catch(error){await showAppAlert(error.message,{title:'Daily report not generated'});}
+  return true;
+ }catch(error){
+  // Clear any stale report so copy, share, print and archive cannot use a
+  // report that no longer passes the required Energy reading check.
+  const content=$('dailyReportContent');
+  if(content){content.textContent='';if(content.dataset)content.dataset.reportDate='';}
+  renderReportQuality('daily',[]);
+  const message=error&&error.message?error.message:'The daily report could not be generated.';
+  if(opts.forceAlert||renderDailyReport.lastError!==message){
+   renderDailyReport.lastError=message;
+   await showAppAlert(message,{title:'Daily report not generated'});
+  }
+  return false;
+ }
 }
 
 async function copyDailyReport(){
+ const existing=$('dailyReportContent');
+ const reportDate=(existing&&existing.dataset&&existing.dataset.reportDate)||selectedLoadDate;
+ if(!await renderDailyReport(reportDate,{forceAlert:true}))return false;
  const text=$('dailyReportContent').textContent;
+ if(!text.trim()){
+  await showAppAlert('Generate the daily report before copying.',{title:'Report not generated'});
+  return false;
+ }
  const button=$('copyDailyReportBtn');
  let copied=false;
  // Try the modern clipboard API first. Some Android browsers expose it but
@@ -2988,9 +3042,10 @@ async function copyDailyReport(){
   range.selectNodeContents(report);selection.removeAllRanges();selection.addRange(range);
   await showAppAlert('Automatic copying is unavailable in this browser. The report text is selected. Tap Copy from the text selection menu.',{title:'Copy the selected report'});
  }
+ return copied;
 }
 $('exportLogCsvBtn').onclick=exportOperationsLogCsv;
-$('dailyReportBtn').onclick=()=>renderDailyReport(selectedLoadDate);
+$('dailyReportBtn').onclick=()=>renderDailyReport(selectedLoadDate,{forceAlert:true});
 $('copyDailyReportBtn').onclick=copyDailyReport;
 $('shareDailyReportBtn').onclick=()=>shareReport('daily');
 
@@ -3226,7 +3281,7 @@ $('archiveTab').onclick=()=>showPage('archive');
 $('faultsTab').onclick=()=>showPage('faults');
 $('equipmentTab').onclick=()=>showPage('equipment');
 $('alertsTab').onclick=()=>showPage('alerts');
-$('dashboardDailyReport').onclick=()=>{showPage('load');renderDailyReport();};
+$('dashboardDailyReport').onclick=()=>{showPage('load');renderDailyReport(selectedLoadDate,{forceAlert:true});};
 $('logTab').onclick=()=>showPage('log');$('loadTab').onclick=()=>showPage('load');$('consumptionTab').onclick=()=>showPage('consumption');$('backupTab').onclick=()=>showPage('backup');
 $('saveSubstationNameBtn').onclick=()=>{const value=$('settingSubstationName').value.trim();if(!value){$('substationNameStatus').textContent='Enter a substation name before saving.';return;}if(value.length>100){$('substationNameStatus').textContent='The substation name must not exceed 100 characters.';return;}try{if(!writeStored(SUBSTATION_SETTINGS_KEY,{name:value}))throw new Error('save failed');substationName=value;applySubstationName();$('substationNameStatus').textContent='Substation name saved successfully.';if($('dailyReportContent').textContent.trim())renderDailyReport();if($('monthlyReportContent').textContent.trim())renderMonthlyReport();}catch(e){$('substationNameStatus').textContent='Could not save the substation name. Check available browser storage.';}};
 $('clearLoadBtn').onclick=async()=>{const dateKey=selectedLoadDate;if(!await showAppConfirm('Other dates and undated legacy readings will be preserved. This cannot be undone.',{title:'Clear hourly feeder load readings for '+formatDateKey(dateKey)+'?',confirmLabel:'Clear readings',destructive:true}))return;delete loadData.days[dateKey];saveReadings();renderLoadRows();renderLoadTrends();renderDashboard();if($('dailyReportBox').classList.contains('show'))renderDailyReport();};
@@ -4068,6 +4123,7 @@ $('saveDailyArchiveBtn').addEventListener('click',async(event)=>{
  btn.dataset.saving='1';btn.disabled=true;
  try{
   const dateKey=$('dailyReportContent').dataset.reportDate||selectedLoadDate;
+  if(!await renderDailyReport(dateKey,{forceAlert:true}))return;
   const result=saveReportToArchive('daily',`Daily Availability Report · ${formatDateKey(dateKey)}`,$('dailyReportContent').textContent);
   $('dailyArchiveStatus').textContent=result.duplicate?'This exact report is already in the archive. No duplicate was added.':'Report saved to Historical Archive.';
   renderArchive();

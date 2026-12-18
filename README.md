@@ -5,6 +5,7 @@
 Android version name **1.3.2**, version code **12**. This release prepares the update made since the signed 1.3.1 build for a signed Android APK and AAB build:
 
 - In the monthly report, the 33kV incomer section labels its Previous, Present and Consumption values **Incomer Energy**. Outgoing feeder sections keep the **Energy** label. Records, calculations, storage and backup format are unchanged.
+- In the daily report, a normal feeder with no load readings now shows **Max Load = Nil**, **Total Load = Nil** and **Megawatts = Nil**, without false time or units. Energy and Incomer Energy cannot be Nil: if a normal feeder or reportable incomer has no energy reading for the report date, the daily report is not prepared and the app asks for at least one energy reading first. The Isolator feeder remains availability only. Records, calculations, storage and backup format are unchanged.
 
 Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
 
