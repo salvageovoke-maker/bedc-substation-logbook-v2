@@ -1295,6 +1295,28 @@ let feederAllowances=loadFeederAllowances();
 function activeOutgoing(){return SLOT_DEFS.filter(d=>d.incomer<=topology.incomerCount&&d.slot<=topology.incomers[d.incomer-1].outgoingCount).map(d=>({...d,name:feederNames[d.id]||d.defaultName,allowance:allowanceAt(d.id,Date.now())}));}
 function activeIncomers(){return topology.incomers.slice(0,topology.incomerCount);}
 function outgoingTableOrder(){return activeOutgoing().sort((a,b)=>a.incomer-b.incomer||(a.incomer===1?b.slot-a.slot:a.slot-b.slot));}
+function isIsolatorNamePair(incomerName,outgoingName){
+ return String(incomerName||'').trim().toLowerCase()==='isolator'&&/(?:^|\s)isolator$/i.test(String(outgoingName||'').trim());
+}
+function isolatorOutgoingFeeders(){
+ const incomers=activeIncomers();
+ return activeOutgoing().filter(f=>isIsolatorNamePair(incomers[f.incomer-1]?.name,f.name));
+}
+function isIsolatorOutgoing(feeder){
+ const id=typeof feeder==='string'?feeder:feeder?.id;
+ return isolatorOutgoingFeeders().some(f=>f.id===id);
+}
+function isIsolatorIncomer(index){return isolatorOutgoingFeeders().some(f=>f.incomer===index+1);}
+function isolatorLoadFields(){
+ const fields=new Set();
+ for(const f of isolatorOutgoingFeeders()){
+  fields.add(f.incomer===1?'incomer':'incomer2');
+  const map=LEGACY_LOAD_MAP[f.id];
+  if(map)['R','Y','B','energy'].forEach(key=>fields.add(map[key]));
+ }
+ return fields;
+}
+function isIsolatorLoadField(field){return isolatorLoadFields().has(field);}
 function feederName(id){if(id==='33')return feederNames['33']||DEFAULT_FEEDER_NAMES['33'];const f=activeOutgoing().find(x=>x.id===id)||SLOT_DEFS.find(x=>x.id===id);return f?(feederNames[id]||f.defaultName):'Unknown feeder';}
 function feederEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function feederBaseName(id){return feederName(id).replace(/\s+feeder$/i,'').trim();}
@@ -2309,10 +2331,11 @@ function setSelectedLoadDate(dateKey){
  return true;
 }
 function activeLoadColumns(){
- const cols=[];
+ const cols=[],isolatorFields=isolatorLoadFields();
  activeIncomers().forEach((inc,i)=>{
-  cols.push({field:i===0?'incomer':'incomer2',label:inc.name+' Energy (MWh)',cls:'energy-in'});
-  outgoingTableOrder().filter(f=>f.incomer===i+1).forEach(f=>{const m=LEGACY_LOAD_MAP[f.id],colorClass=({'11a':'orho','11b':'fed','11c':'out2a','11d':'out2b'})[f.id]||'fed';['R','Y','B','energy'].forEach((phase)=>cols.push({field:m[phase],label:phase==='energy'?f.name+' Energy (MWh)':f.name+' '+phase+'(A)',cls:colorClass}));});
+  const incomerField=i===0?'incomer':'incomer2';
+  cols.push({field:incomerField,label:inc.name+' Energy (MWh)',cls:'energy-in',isolator:isolatorFields.has(incomerField)});
+  outgoingTableOrder().filter(f=>f.incomer===i+1).forEach(f=>{const m=LEGACY_LOAD_MAP[f.id],colorClass=({'11a':'orho','11b':'fed','11c':'out2a','11d':'out2b'})[f.id]||'fed';['R','Y','B','energy'].forEach((phase)=>cols.push({field:m[phase],label:phase==='energy'?f.name+' Energy (MWh)':f.name+' '+phase+'(A)',cls:colorClass,isolator:isolatorFields.has(m[phase])}));});
  });
  return cols;
 }
@@ -2430,7 +2453,7 @@ function loadActivationSignature(dateKey=selectedLoadDate,currentTime=now(),even
   }).join('/');
   return (future?'F':'D')+statuses;
  });
- return [dateKey,cols.map(c=>c.field).join(','),...slots].join('|');
+ return [dateKey,cols.map(c=>c.field+(c.isolator?'!isolator':'')).join(','),...slots].join('|');
 }
 function loadInputNeedsProtection(){
  if(typeof document==='undefined')return false;
@@ -2464,7 +2487,7 @@ function renderLoadRows(){
  const rowsForDate=loadDayRows(selectedLoadDate);
  $('loadHead').innerHTML='<tr><th class="time-head">Time</th>'+cols.map(c=>`<th>${feederEscape(c.label)}</th>`).join('')+'</tr>';
  const times=Array.from({length:24},(_,i)=>String((i+1)%24).padStart(2,'0')+':00');
- $('loadRows').innerHTML=times.map((time,i)=>{const key=String(i).padStart(2,'0'),vals=rowsForDate[key]||{},future=loadSlotTimestamp(i,selectedLoadDate)>now();return `<tr><th scope="row">${time}</th>${cols.map(c=>{const estimated=!!(vals._estimated&&vals._estimated[c.field]),isCurrentField=Object.prototype.hasOwnProperty.call(LOAD_CURRENT_FIELD_FEEDERS,c.field),feederId=isCurrentField?LOAD_CURRENT_FIELD_FEEDERS[c.field]:null,status=isCurrentField?loadSlotFeederStatus(i,feederId,selectedLoadDate):null,disabled=future||(isCurrentField&&!!(status&&status.disabled)),hasReading=vals[c.field]!==undefined&&vals[c.field]!==null&&vals[c.field]!=='',hiddenStoredCurrent=!future&&isCurrentField&&!!(status&&status.disabled)&&hasReading,displayValue=future?(hasReading?vals[c.field]:''):(isCurrentField&&status&&status.disabled?status.text:(vals[c.field]??'')),showEstimated=false,type=disabled?'text':'number',disabledReason=future?'Future time slot. Entry opens after this time and future readings are not counted as current.':(status?status.text+' · Current entry unavailable while the feeder is out of service.':''),ariaSuffix=disabled?' '+(future?(hasReading?'reading retained':'future time slot'):(hiddenStoredCurrent?status.text+', stored current reading hidden':status.text)):'',titleText=disabled?(future&&hasReading?'Existing reading retained. '+disabledReason:(hiddenStoredCurrent?'Stored current reading hidden while '+status.text+'. '+disabledReason:disabledReason)):'';return `<td class="${c.cls}"><input class="${showEstimated?'estimated-reading':''}" type="${type}" ${disabled?'disabled':''} ${disabled?'':'inputmode="decimal" step="any" min="0" max="1000000000000"'} data-load-time="${key}" data-load-field="${c.field}" aria-label="${formatDateKey(selectedLoadDate)} ${time} ${feederEscape(c.label)}${ariaSuffix}" title="${titleText}" value="${feederEscape(displayValue)}"></td>`;}).join('')}</tr>`;}).join('');
+ $('loadRows').innerHTML=times.map((time,i)=>{const key=String(i).padStart(2,'0'),vals=rowsForDate[key]||{},future=loadSlotTimestamp(i,selectedLoadDate)>now();return `<tr><th scope="row">${time}</th>${cols.map(c=>{const estimated=!!(vals._estimated&&vals._estimated[c.field]),isCurrentField=Object.prototype.hasOwnProperty.call(LOAD_CURRENT_FIELD_FEEDERS,c.field),feederId=isCurrentField?LOAD_CURRENT_FIELD_FEEDERS[c.field]:null,status=isCurrentField?loadSlotFeederStatus(i,feederId,selectedLoadDate):null,isolator=!!c.isolator,disabled=isolator||future||(isCurrentField&&!!(status&&status.disabled)),hasReading=vals[c.field]!==undefined&&vals[c.field]!==null&&vals[c.field]!=='',hiddenStoredCurrent=!future&&isCurrentField&&!!(status&&status.disabled)&&hasReading,displayValue=isolator?'':(future?(hasReading?vals[c.field]:''):(isCurrentField&&status&&status.disabled?status.text:(vals[c.field]??''))),showEstimated=false,type=disabled?'text':'number',disabledReason=isolator?'Isolator entry unavailable. Energy and current cannot be entered for this isolator.':(future?'Future time slot. Entry opens after this time and future readings are not counted as current.':(status?status.text+' · Current entry unavailable while the feeder is out of service.':'')),ariaSuffix=disabled?' '+(isolator?('isolator entry unavailable'+(hasReading?', stored reading hidden':'')):(future?(hasReading?'reading retained':'future time slot'):(hiddenStoredCurrent?status.text+', stored current reading hidden':status.text))):'',titleText=disabled?(isolator?(hasReading?'Stored reading hidden. '+disabledReason:disabledReason):(future&&hasReading?'Existing reading retained. '+disabledReason:(hiddenStoredCurrent?'Stored current reading hidden while '+status.text+'. '+disabledReason:disabledReason))):'';return `<td class="${c.cls}"><input class="${showEstimated?'estimated-reading':''}" type="${type}" ${disabled?'disabled':''} ${disabled?'':'inputmode="decimal" step="any" min="0" max="1000000000000"'} data-load-time="${key}" data-load-field="${c.field}" aria-label="${formatDateKey(selectedLoadDate)} ${time} ${feederEscape(c.label)}${ariaSuffix}" title="${titleText}" value="${feederEscape(displayValue)}"></td>`;}).join('')}</tr>`;}).join('');
  document.querySelectorAll('[data-load-field]:not(:disabled)').forEach(input=>{
   const validate=()=>{const error=readingValueError(input.value);input.setCustomValidity(error);if(error)$('loadSaveStatus').textContent=error+' The invalid value was not saved.';return !error;};
   input.addEventListener('focus',()=>{if(input.dataset.loadDirty!=='1')input.dataset.loadInitialValue=input.value;});
@@ -2490,11 +2513,11 @@ $('cancelMissingReadingsBtn').addEventListener('click',closeMissingReadingsPanel
 async function generateMissingReadings(){
  const startIndex=Number($('missingReadingsStart').value),endIndex=Number($('missingReadingsEnd').value);
  if(!Number.isInteger(startIndex)||!Number.isInteger(endIndex)||startIndex<0||endIndex>23||startIndex>endIndex){await showAppAlert('Please select a valid time range. The start time must not be later than the end time.',{title:'Check time range'});return;}
- const fields=activeLoadColumns().map(c=>c.field);
+ const fields=activeLoadColumns().filter(c=>!c.isolator).map(c=>c.field);
  const rows=Array.from({length:24},(_,i)=>loadRow(i,selectedLoadDate));
  const events=sorted();
  const plans=planMissingReadings(rows,fields,startIndex,endIndex,(index,field)=>
-  loadSlotTimestamp(index,selectedLoadDate)<=now()&&loadSlotInServiceAtReadingTime(index,field,selectedLoadDate,events));
+  !isIsolatorLoadField(field)&&loadSlotTimestamp(index,selectedLoadDate)<=now()&&loadSlotInServiceAtReadingTime(index,field,selectedLoadDate,events));
  if(!plans.length){
   await showAppAlert('No missing readings could be estimated in the selected time range. Estimates are generated only for past hours between two actual readings in the same column when supply is ON at the reading time. Trip, Open and future hours are skipped. Existing readings were not changed.',{title:'No readings generated'});
   return;
@@ -2503,7 +2526,7 @@ async function generateMissingReadings(){
  const count=plans.length;
  if(!await showAppConfirm(`Only past empty cells between actual readings will use linear interpolation when supply is ON at the reading time. Trip, Open and future hours will be skipped, and values will not be extrapolated beyond actual readings. Existing readings will not be changed. Generated values are included in daily report totals without a mark.`,{title:`Generate ${count} estimated reading${count===1?'':'s'} between ${startTime} and ${endTime}?`,confirmLabel:'Generate readings'}))return;
  // Re-plan after confirmation so readings changed while the box was open are not overwritten.
- const confirmedPlans=planMissingReadings(Array.from({length:24},(_,i)=>loadRow(i,selectedLoadDate)),fields,startIndex,endIndex,(index,field)=>loadSlotTimestamp(index,selectedLoadDate)<=now()&&loadSlotInServiceAtReadingTime(index,field,selectedLoadDate,sorted()));
+ const confirmedPlans=planMissingReadings(Array.from({length:24},(_,i)=>loadRow(i,selectedLoadDate)),fields,startIndex,endIndex,(index,field)=>!isIsolatorLoadField(field)&&loadSlotTimestamp(index,selectedLoadDate)<=now()&&loadSlotInServiceAtReadingTime(index,field,selectedLoadDate,sorted()));
  if(confirmedPlans.length!==count){await showAppAlert('The available missing readings changed while the confirmation was open. No readings were generated. Check the Load table and try again.',{title:'Readings changed'});return;}
  plans.splice(0,plans.length,...confirmedPlans);
  plans.forEach(plan=>{
@@ -2704,7 +2727,7 @@ async function printAvailabilityReport(kind){
   if(!t)return '<div class="gap"></div>';
   const clean=t.replace(/\*/g,'');
   if(/ISS (Daily|Monthly) Availability Report/i.test(clean))return `<h2>${safe(clean)}</h2>`;
-  if(/FEEDER|INCOMER/i.test(clean)&&!/^.*Availability Report/i.test(clean))return `<h3>${safe(clean)}</h3>`;
+  if(/FEEDER|INCOMER|ISOLATOR/i.test(clean)&&!/^.*Availability Report/i.test(clean))return `<h3>${safe(clean)}</h3>`;
   return `<p>${safe(clean)}</p>`;
  }).join('');
  const doc=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BEDC ${reportTitle}</title><style>
@@ -2732,17 +2755,22 @@ $('printMonthlyReportBtn').onclick=()=>printAvailabilityReport('monthly');
 function buildDailyReport(dateKey=selectedLoadDate){
  if(!isValidDateKey(dateKey)||dateKey>localDateKey())throw new Error('Select today or an earlier date for the daily report.');
  const r=replayOperationalDay(dateKey);
- const sections=outgoingTableOrder().map(f=>{const m=LEGACY_LOAD_MAP[f.id];return feederLoadSummary(feederBaseName(f.id),[m.R,m.Y,m.B],m.energy,r.totals[f.id].on,dateKey);});
+ const sections=outgoingTableOrder().map(f=>{
+  if(isIsolatorOutgoing(f.id))return `*${String(f.name).trim()}*\nAvailability = ${r.totals[f.id].on===0?'Nil':fmtDuration(r.totals[f.id].on)}`;
+  const m=LEGACY_LOAD_MAP[f.id];
+  return feederLoadSummary(feederBaseName(f.id),[m.R,m.Y,m.B],m.energy,r.totals[f.id].on,dateKey);
+ });
  const abrakaOn=r.totals['33'].on;
- const incomerEnergyLines=activeIncomers().map((inc,i)=>{
+ const reportableIncomers=activeIncomers().map((inc,i)=>({inc,i})).filter(({i})=>!isIsolatorIncomer(i));
+ const incomerEnergyLines=reportableIncomers.map(({inc,i})=>{
   const field=i===0?'incomer':'incomer2';
   const latest=latestLoadValue(field,dateKey);
   const value=latest&&String(latest.value).trim()!==''&&!readingValueError(latest.value)?`${formatReadingNumber(latest.value)}MWh`:'Nil';
-  return topology.incomerCount===1?`Incomer Energy = ${value}`:`${inc.name} Energy = ${value}`;
+  return reportableIncomers.length===1?`Incomer Energy = ${value}`:`${inc.name} Energy = ${value}`;
  }).join('\n');
  const overrides=overrideEventsForDate(dateKey);
  const overrideLines=overrides.length?'\n\n*Overrides*\n'+overrides.map(e=>`${dateTime(e.time)} ${feederName(e.feeder)} ON (${overrideReasonLabels(e.overrideReasons)}): ${e.overrideReason||''}`).join('\n'):'';
- return `*${substationShortName()} Daily Availability Report on*\n*${formatDateKey(dateKey,'slash')}*\n\n${sections.join('\n\n')}\n\n*${feederName('33')}*\nAvailability = ${abrakaOn===0?'Nil':fmtDuration(abrakaOn)}\n${incomerEnergyLines}${overrideLines}`;
+ return `*${substationShortName()} Daily Availability Report on*\n*${formatDateKey(dateKey,'slash')}*\n\n${sections.join('\n\n')}\n\n*${feederName('33')}*\nAvailability = ${abrakaOn===0?'Nil':fmtDuration(abrakaOn)}${incomerEnergyLines?'\n'+incomerEnergyLines:''}${overrideLines}`;
 }
 function reportQualityTime(index){
  return String((index+1)%24).padStart(2,'0')+':00';
@@ -2769,7 +2797,7 @@ function reportQualityWarnings(kind,options){
   if(dateKey!==operationalDate){
    warnings.push({code:'report-date',message:'This daily report is for '+formatDateKey(dateKey)+', while the current operational date is '+formatDateKey(operationalDate)+'. Check that this is the intended report date.',target:'load',targetLabel:'Open Load'});
   }
-  const columns=activeLoadColumns();
+  const columns=activeLoadColumns().filter(column=>!column.isolator);
   const blankByColumn=new Map();
   for(const column of columns){
    for(let index=0;index<24;index++){
@@ -2787,6 +2815,7 @@ function reportQualityWarnings(kind,options){
    warnings.push({code:'blank-load',message:label+': blank at '+times.join(', ')+' while supply was ON at the reading time.',target:'load',targetLabel:'Open Load'});
   }
   for(const feeder of outgoingTableOrder()){
+   if(isIsolatorOutgoing(feeder.id))continue;
    const map=LEGACY_LOAD_MAP[feeder.id];
    if(!map)continue;
    const partialTimes=[];
@@ -2828,12 +2857,13 @@ function reportQualityWarnings(kind,options){
   }
   for(const column of activeConsumptionCols()){
    const feederLabel=String(column.label).replace(/\s+Availability$/i,'');
+   const isolator=isIsolatorOutgoing(column.id);
    const invalid=consumptionInvalidEntries(column.col);
    const previous=consumptionData.previous[column.col];
    const present=consumptionData.present[column.col];
    const invalidEnergy=[];
-   if(previous!==''&&previous!==null&&previous!==undefined&&readingValueError(previous))invalidEnergy.push('Previous ('+previous+')');
-   if(present!==''&&present!==null&&present!==undefined&&readingValueError(present))invalidEnergy.push('Present ('+present+')');
+   if(!isolator&&previous!==''&&previous!==null&&previous!==undefined&&readingValueError(previous))invalidEnergy.push('Previous ('+previous+')');
+   if(!isolator&&present!==''&&present!==null&&present!==undefined&&readingValueError(present))invalidEnergy.push('Present ('+present+')');
    if(invalid.length||invalidEnergy.length){
     const parts=[];
     if(invalid.length)parts.push('invalid duration entries excluded: '+invalid.map(x=>'day '+x.day+' ('+x.value+')').join(', '));
@@ -2842,7 +2872,7 @@ function reportQualityWarnings(kind,options){
    }
    const hasPrevious=previous!==''&&previous!==null&&previous!==undefined&&!readingValueError(previous);
    const hasPresent=present!==''&&present!==null&&present!==undefined&&!readingValueError(present);
-   if(hasPrevious&&hasPresent&&Number(present)<Number(previous)){
+   if(!isolator&&hasPrevious&&hasPresent&&Number(present)<Number(previous)){
     warnings.push({code:'present-below-previous',message:feederLabel+': Present energy ('+formatReadingNumber(present)+' MWh) is below Previous energy ('+formatReadingNumber(previous)+' MWh). Check for a meter reset, replacement or entry error.',target:'consumption',targetLabel:'Open Consumption'});
    }
   }
@@ -3876,6 +3906,10 @@ function renderMonthlyReport(){
  const parts=[`*${(substationShortName()+' Monthly Availability Report').toUpperCase()} FOR ${monthKeyLabel(monthKey).toUpperCase()}*`];
  activeConsumptionCols().forEach(c=>{
   const v=monthlyReportValues(c.col);
+  if(isIsolatorOutgoing(c.id)){
+   parts.push(`\n*${feederName(c.id).trim().toUpperCase()}*\nTotal Availability = ${monthlyReportDurationSeconds(v.totalSeconds)}\nAvg. Availability = ${monthlyReportDurationSeconds(v.averageSeconds)}`);
+   return;
+  }
   let section=`\n*${feederName(c.id).toUpperCase()}*\nTotal Availability = ${monthlyReportDurationSeconds(v.totalSeconds)}\nAvg. Availability = ${monthlyReportDurationSeconds(v.averageSeconds)}\n*Energy*\nPrevious = ${monthlyReportEnergy(v.previous)}MWh\nPresent = ${monthlyReportEnergy(v.present)}MWh\n*Consumption* = ${monthlyReportEnergy(v.consumption)}MWh`;
   if(v.invalidEntries.length)section+=`\nInvalid duration entries excluded: ${v.invalidEntries.map(x=>'day '+x.day+' ('+x.value+')').join(', ')}`;
   if(v.energyWarning)section+=`\nWarning: ${v.energyWarning}`;

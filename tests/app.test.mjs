@@ -185,8 +185,20 @@ function loadAppFunctions(loadData = {}, options = {}) {
     },
     outgoingTableOrder: () => [{ id: '11b' }, { id: '11a' }],
     activeIncomers: () => [{ name: '11kV Incomer 1' }],
-    feederBaseName: (id) => id === '11a' ? 'Orhoerha/Emonu' : 'Fed. Polytechnic',
-    feederName: (id) => id === '33' ? 'Abraka 33kV feeder' : id,
+    feederBaseName: (id) => {
+      const names = {
+        '33': 'Abraka 33kV feeder', '11a': 'Orhoerha/Emonu feeder',
+        '11b': 'Fed. Polytechnic feeder', '11c': '11kV Feeder 3', '11d': '11kV Feeder 4',
+      };
+      return String((options.feederNames || {})[id] || names[id] || id).replace(/\s+feeder$/i, '').trim();
+    },
+    feederName: (id) => {
+      const names = {
+        '33': 'Abraka 33kV feeder', '11a': 'Orhoerha/Emonu feeder',
+        '11b': 'Fed. Polytechnic feeder', '11c': '11kV Feeder 3', '11d': '11kV Feeder 4',
+      };
+      return (options.feederNames || {})[id] || names[id] || id;
+    },
     substationShortName: () => 'Orogun ISS',
     BACKUP_REMINDER_DAYS: 7,
     alertSettings: options.alertSettings || { lowAllowanceMinutes: 60, phaseImbalancePercent: 20 },
@@ -234,8 +246,8 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'loadDayRows', 'loadRow',
     'countLoadReadings', 'assignUndatedReadings',
     'loadSlotTimestamp', 'loadSlotFeederStatus', 'loadFieldFeederId', 'loadSlotInServiceAtReadingTime', 'loadSlotInService', 'effectiveLoadValues', 'readingValueError', 'formatReadingNumber', 'planMissingReadings', 'trendRows', 'trendHas', 'trendNum', 'phaseImbalance', 'imbalanceStats', 'feederLoadSummary', 'latestLoadValue', 'dashboardEnergy', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'faultDuration', 'faultDateInputValue', 'equipmentDueDateLabel',
-    'activeOutgoing', 'activeIncomers', 'outgoingTableOrder',
-    'buildDailyReport', 'renderDailyReport', 'blankConsumptionSheet', 'normalizeConsumptionSheet',
+    'activeOutgoing', 'activeIncomers', 'outgoingTableOrder', 'isIsolatorNamePair', 'isolatorOutgoingFeeders', 'isIsolatorOutgoing', 'isIsolatorIncomer', 'isolatorLoadFields', 'isIsolatorLoadField',
+    'buildDailyReport', 'renderDailyReport', 'durationText', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'renderMonthlyReport', 'blankConsumptionSheet', 'normalizeConsumptionSheet',
     'activeLoadColumns', 'activeConsumptionCols', 'consumptionInvalidEntries',
     'reportQualityTime', 'reportBackupQualityWarning', 'reportQualityWarnings', 'renderReportQuality', 'shareReport',
     'collectOperationalAlerts', 'loadNotificationState', 'saveNotificationState', 'notificationIdForKey',
@@ -1017,6 +1029,175 @@ test('pre-report quality check warns only with exact-time and estimate exclusion
   assert.match(indexHtml, /Warnings only\. The report was still generated; nothing was filled, corrected or blocked\./);
 });
 
+test('Isolator pair disables Load entry and reports availability only', () => {
+  const dateKey = '2026-12-17';
+  const start = new Date(2026, 11, 17).getTime();
+  const at = (hour, minute = 0) => new Date(2026, 11, 17, hour, minute).getTime();
+  const topology = {
+    incomerCount: 2,
+    incomers: [
+      { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+      { id: 'inc2', name: ' Isolator ', outgoingCount: 1 },
+    ],
+  };
+  const feederNames = {
+    '33': 'Abraka 33kV Feeder',
+    '11a': 'Orhoerha/Emonu Feeder',
+    '11b': 'Fed. Polytechnic Feeder',
+    '11c': 'Orogun Main Town Isolator',
+  };
+  const stored = {
+    '00': {
+      incomer: '200', fedR: '3', fedY: '3', fedB: '3', fedEnergy: '100',
+      orhoR: '12', orhoY: '12', orhoB: '12', orhoEnergy: '108',
+      incomer2: '999', out2aR: '44', out2aEnergy: '888',
+    },
+    '01': {
+      incomer: '209', fedR: '3.9', fedY: '3', fedB: '3', fedEnergy: '101',
+      orhoR: '12.2', orhoY: '12', orhoB: '12', orhoEnergy: '109',
+      incomer2: '900', out2aEnergy: '800',
+    },
+    '02': { incomer2: '901', out2aR: '45', out2aY: '45', out2aB: '45', out2aEnergy: '801' },
+  };
+  const consumptionData = {
+    monthKey: '2026-12', months: {},
+    durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
+    previous: [178, 86, 93, 500, ''], present: [180, 90, 100, 400, ''],
+  };
+  consumptionData.durations[0] = ['24:00', '24:00', '24:00', '24:00', ''];
+  consumptionData.durations[1] = ['24:00', '24:00', '4:08', '3:30', ''];
+  const app = loadAppFunctions(stored, {
+    selectedLoadDate: dateKey,
+    topology,
+    feederNames,
+    consumptionData,
+    data: {
+      start, operationalDate: '2026-12-18',
+      events: [
+        { id: 'on33', feeder: '33', action: 'ON', time: start, order: 1 },
+        { id: 'onfed', feeder: '11b', action: 'ON', time: start, order: 2 },
+        { id: 'onorho', feeder: '11a', action: 'ON', time: start, order: 3 },
+        { id: 'oniso', feeder: '11c', action: 'ON', time: start, order: 4 },
+        { id: 'offorho', feeder: '11a', action: 'OFF', time: at(3, 33), order: 5 },
+        { id: 'offiso', feeder: '11c', action: 'OFF', time: at(3, 18), order: 6 },
+        { id: 'offfed', feeder: '11b', action: 'OFF', time: at(12, 31), order: 7 },
+        { id: 'off33', feeder: '33', action: 'OFF', time: at(12, 32), order: 8 },
+      ],
+    },
+    now: () => new Date(2026, 11, 18, 8).getTime(),
+  });
+
+  // Predicate: exact incomer name and outgoing ending word, trim/case safe.
+  assert.equal(app.isIsolatorNamePair(' Isolator ', 'Orogun Main Town isolator '), true);
+  assert.equal(app.isIsolatorNamePair('Isolator 1', 'Orogun Main Town Isolator'), false);
+  assert.equal(app.isIsolatorNamePair('Isolator', 'Orogun Isolator Feeder'), false);
+  assert.equal(app.isIsolatorNamePair('Isolator', 'Orogun MainIsolator'), false);
+  assert.equal(app.isIsolatorNamePair('11kV Incomer 2', 'Orogun Main Town Isolator'), false);
+  assert.deepEqual(plain(app.isolatorOutgoingFeeders().map((f) => f.id)), ['11c']);
+  assert.equal(app.isIsolatorIncomer(0), false);
+  assert.equal(app.isIsolatorIncomer(1), true);
+  assert.deepEqual(
+    plain(app.activeLoadColumns().filter((c) => c.isolator).map((c) => c.field)),
+    ['incomer2', 'out2aR', 'out2aY', 'out2aB', 'out2aEnergy'],
+  );
+
+  // Load rendering: isolator cells blank/disabled even with stored values and
+  // even where Trip/Open would otherwise apply; normal cells stay editable.
+  const elements = { loadHead: { innerHTML: '' }, loadRows: { innerHTML: '' } };
+  app.$ = (id) => elements[id];
+  app.document = { querySelectorAll: () => [] };
+  app.renderLoadDateControls = () => {};
+  app.renderLoadRows();
+  const input = (timeKey, field) => {
+    const match = elements.loadRows.innerHTML.match(
+      new RegExp(`<input[^>]*data-load-time="${timeKey}" data-load-field="${field}"[^>]*>`),
+    );
+    assert.ok(match, `missing ${field} at ${timeKey}`);
+    return match[0];
+  };
+  for (const field of ['incomer2', 'out2aR', 'out2aY', 'out2aB', 'out2aEnergy']) {
+    assert.match(input('00', field), / disabled /);
+    assert.match(input('00', field), / value=""/);
+    assert.match(input('00', field), /isolator entry unavailable/);
+  }
+  assert.match(input('00', 'out2aR'), /stored reading hidden/);
+  assert.doesNotMatch(input('00', 'fedR'), / disabled /);
+  assert.match(input('00', 'fedR'), / value="3"/);
+  assert.deepEqual(plain(app.loadData.days[dateKey]), stored, 'stored isolator readings are preserved');
+
+  // Generate Missing Readings eligibility/plans skip isolator fields.
+  const rows = Array.from({ length: 24 }, (_, i) => app.loadRow(i, dateKey));
+  const fields = app.activeLoadColumns().filter((c) => !c.isolator).map((c) => c.field);
+  const plans = app.planMissingReadings(rows, fields, 0, 2,
+    (index, field) => !app.isIsolatorLoadField(field));
+  assert.ok(plans.every((plan) => !app.isIsolatorLoadField(plan.field)));
+  assert.match(indexHtml, /activeLoadColumns\(\)\.filter\(c=>!c\.isolator\)/);
+
+  // Daily report: exact isolator and Abraka sections; other feeders unchanged.
+  const daily = app.buildDailyReport(dateKey);
+  assert.match(daily, /\*Fed\. Polytechnic Feeder\*\nAvailability = 12hrs 31mins\nEnergy = 101MWh/);
+  assert.match(daily, /\*Orhoerha\/Emonu Feeder\*\nAvailability = 3hrs 33mins\nEnergy = 109MWh/);
+  assert.ok(daily.includes('*Orogun Main Town Isolator*\nAvailability = 3hrs 18mins\n\n*Abraka 33kV Feeder*\nAvailability = 12hrs 32mins\nIncomer Energy = 209MWh'));
+  assert.doesNotMatch(daily, /Orogun Main Town Isolator Feeder|Isolator Energy|888MWh|900MWh|44A/);
+
+  // Daily warnings ignore blank/partial/decreasing isolator readings.
+  const dailyWarnings = app.reportQualityWarnings('daily', {
+    dateKey, operationalDate: dateKey,
+    nowMs: new Date(2026, 11, 18, 8).getTime(),
+    lastBackupAt: new Date(2026, 11, 18, 8).getTime(),
+  });
+  assert.doesNotMatch(dailyWarnings.map((w) => w.message).join('\n'), /Isolator|Orogun Main Town/);
+
+  // Monthly report: isolator availability only; other sections keep energy.
+  const monthlyElements = {
+    monthlyReportContent: { textContent: '' },
+    monthlyReportBox: { classList: { add() {}, remove() {} } },
+  };
+  app.$ = (id) => monthlyElements[id];
+  app.renderReportQuality = () => {};
+  app.renderMonthlyReport();
+  const monthly = monthlyElements.monthlyReportContent.textContent;
+  assert.ok(monthly.includes('*OROGUN MAIN TOWN ISOLATOR*\nTotal Availability = 27hrs 30mins\nAvg. Availability = 0hrs 53mins'));
+  assert.doesNotMatch(monthly, /Previous = 500MWh|Present = 400MWh|Consumption\* = -100MWh/);
+  assert.match(monthly, /\*ABRAKA 33KV FEEDER\*[\s\S]*\*Energy\*\nPrevious = 178MWh\nPresent = 180MWh\n\*Consumption\* = 2MWh/);
+  assert.match(monthly, /\*FED\. POLYTECHNIC FEEDER\*[\s\S]*\*Consumption\* = 4MWh/);
+
+  // Monthly warnings suppress isolator energy warnings but keep invalid
+  // availability-duration warnings; other feeders still warn.
+  app.consumptionData.durations[2][3] = '25:00';
+  app.consumptionData.present[1] = 80;
+  const monthlyWarnings = app.reportQualityWarnings('monthly', {
+    monthKey: '2026-12', operationalDate: '2026-12-18',
+    nowMs: new Date(2026, 11, 18, 8).getTime(),
+    lastBackupAt: new Date(2026, 11, 18, 8).getTime(),
+  });
+  const monthlyMessages = monthlyWarnings.map((w) => w.message).join('\n');
+  assert.match(monthlyMessages, /Orogun Main Town Isolator: invalid duration entries excluded: day 3 \(25:00\)/);
+  assert.doesNotMatch(monthlyMessages, /Orogun Main Town Isolator:.*(Present energy|invalid energy)/);
+  assert.match(monthlyMessages, /Fed\. Polytechnic Feeder: Present energy \(80 MWh\) is below Previous energy \(86 MWh\)/);
+  app.consumptionData.present[3] = 'bad';
+  const invalidEnergyWarnings = app.reportQualityWarnings('monthly', {
+    monthKey: '2026-12', operationalDate: '2026-12-18',
+    nowMs: new Date(2026, 11, 18, 8).getTime(),
+    lastBackupAt: new Date(2026, 11, 18, 8).getTime(),
+  });
+  assert.doesNotMatch(invalidEnergyWarnings.map((w) => w.message).join('\n'), /invalid energy entries excluded: Present \(bad\)/);
+
+  // No pair, no special behaviour.
+  const normal = loadAppFunctions({}, {
+    topology: {
+      incomerCount: 2,
+      incomers: [
+        { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+        { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 1 },
+      ],
+    },
+    feederNames,
+  });
+  assert.deepEqual(plain(normal.isolatorOutgoingFeeders()), []);
+  assert.ok(normal.activeLoadColumns().every((c) => !c.isolator));
+});
+
 test('direct report sharing uses share sheet and copy fallback message', async () => {
   const app = loadAppFunctions();
   const elements = {
@@ -1326,7 +1507,7 @@ test('daily report and CSV mark override events with reasons', () => {
   });
   const report = app.buildDailyReport('2026-12-14');
   assert.match(report, /\*Overrides\*/);
-  assert.match(report, /11a ON \(33kV supply OFF\): Breaker indication confirmed/);
+  assert.match(report, /Orhoerha\/Emonu feeder ON \(33kV supply OFF\): Breaker indication confirmed/);
   assert.match(indexHtml, /\['Date and Time','Feeder','Action','Event Source','Override','Override Reason'\]/);
   assert.match(indexHtml, /Override: \$\{feederEscape\(overrideReasonLabels\(e\.overrideReasons\)\)\}/);
 });
@@ -1455,7 +1636,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v56/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v57/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1948,6 +2129,7 @@ test('monthly report totals above 24 hours and dynamic bottom rows stay aligned'
     autoFitConsumptionColumns: () => {},
     reportQualityWarnings: () => [],
     renderReportQuality: () => {},
+    isIsolatorOutgoing: () => false,
   };
   vm.createContext(sandbox);
   vm.runInContext([
@@ -2461,7 +2643,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v56/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v57/);
 });
 
 
@@ -2553,18 +2735,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v56': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v57': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v56').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v57').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v56': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v57': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -2576,12 +2758,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v56': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v57': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v56').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v57').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -2605,18 +2787,18 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v56').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v57').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v56',
+    'bedc-substation-logbook-pwa-v57',
   ]);
   assert.equal(sw.self.claimed, true);
 
   const versionReplies = [];
   await sw.dispatchLifecycle('message', { data: { type: 'GET_VERSION' }, ports: [{ postMessage: (data) => versionReplies.push(data) }] });
-  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v56' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v57' }]);
   await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
   assert.equal(sw.self.skipWaitingCalls, 1);
 });
@@ -2744,7 +2926,7 @@ function loadPwaFunctions({ capacitor = null } = {}) {
 test('PWA update notice activates waiting worker and reloads only once', async () => {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v56' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v57' }); } };
   let updateCalls = 0;
   const registrationListeners = {};
   const registration = {
@@ -2769,7 +2951,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 
   const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
   assert.ok(banner, 'waiting worker shows an update notice');
-  assert.match(banner.children[0].textContent, /newer version.*update v56/);
+  assert.match(banner.children[0].textContent, /newer version.*update v57/);
   assert.equal(updateCalls, 1, 'checks for updates on load');
   assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
   pwa.documentListeners.visibilitychange();
@@ -2798,7 +2980,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 async function setupPwaUpdate() {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v56' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v57' }); } };
   const registration = {
     waiting: waitingWorker,
     installing: null,
@@ -2866,7 +3048,7 @@ test('PWA update confirm coalesces a successor worker into one consent', async (
     addEventListener(type, handler) { this.listeners[type] = handler; },
     postMessage(message, ports) {
       successorMessages.push(message);
-      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v56' });
+      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v57' });
     },
   };
   registration.installing = successor;
@@ -3579,7 +3761,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v56/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v57/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -3634,7 +3816,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v56/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v57/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -3756,7 +3938,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v56/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v57/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -4331,7 +4513,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v56/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v57/);
 
   const elements = {};
   const makeElement = () => ({
@@ -4641,7 +4823,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v56/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v57/);
 });
 
 
@@ -4693,5 +4875,5 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v56/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v57/);
 });
