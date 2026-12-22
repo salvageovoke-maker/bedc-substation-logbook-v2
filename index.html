@@ -358,6 +358,20 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .alert-banner{margin:0 0 14px;padding:11px 13px;border-radius:11px;background:linear-gradient(110deg,#fff3dd,#fffaf0);border:1px solid #f0d8a9;color:#79551d;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .alert-banner strong{font-size:13px}
 @media(max-width:600px){.alerts-summary{grid-template-columns:1fr 1fr}.alert-settings{grid-template-columns:1fr}}
+.schedule-feeder{border:1px solid #cbd8e0;border-radius:12px;padding:14px;margin-top:12px;background:#fbfdff}
+.schedule-feeder legend{font-weight:850;color:#1c3b51;padding:0 6px}
+.schedule-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;align-items:end}
+.schedule-controls label{font-size:11px;font-weight:750;color:#536a79}
+.schedule-controls select{display:block;width:100%;margin-top:5px;border:1px solid #cbd8e0;border-radius:9px;padding:10px 11px;background:#fff;color:#20394a;font:inherit}
+.schedule-enable{display:flex;align-items:center;gap:9px;min-height:44px;font-size:13px!important;color:#20394a!important}
+.schedule-enable input{width:22px;height:22px;accent-color:#26704c}
+.schedule-hours{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:12px}
+.schedule-hour{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid #cbd8e0;border-radius:9px;background:#fff;color:#536a79;font-size:12px;font-weight:800;cursor:pointer}
+.schedule-hour input{width:19px;height:19px;accent-color:#26704c}
+.schedule-hour:has(input:checked){background:#e7f5ec;border-color:#7db894;color:#175c38}
+.schedule-summary{margin-top:11px;font-size:12px;line-height:1.55;color:#40596b}
+.schedule-warning{color:#8a5a00;font-weight:800}
+@media(max-width:700px){.schedule-controls{grid-template-columns:1fr}.schedule-hours{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 
 
@@ -775,6 +789,10 @@ input,select,textarea{font-size:16px}
       <div class="trend-card-head"><div><h3>11kV Feeder Configuration</h3><p>Choose one or two 11kV incomers, configure up to two outgoing feeders under each, and set each outgoing feeder's name and independent supply allowance.</p></div></div>
       <div id="topologySettingsHost"></div>
     </div>
+    <div class="trend-card" style="margin-top:14px">
+      <div class="trend-card-head"><div><h3>Regimented Load Schedule</h3><p>Set the band and hourly ON/OFF schedule for each configured 11kV feeder. Isolators are excluded. Band and scheduled hours are for reference; the separate feeder allowance above still controls automatic ON.</p></div></div>
+      <div id="scheduleSettingsHost"></div>
+    </div>
   </section>
 
   <section id="backupPage" class="page-panel section" hidden>
@@ -838,6 +856,7 @@ const DEFAULT_FEEDER_NAMES={'33':'Abraka 33kV feeder','11a':'Orhoerha/Emonu feed
 const FEEDER_NAMES_KEY='bedc_substation_feeder_names_v1';
 const FEEDER_ALLOWANCES_KEY='bedc_substation_feeder_allowances_v1';
 const TOPOLOGY_KEY='bedc_substation_feeder_topology_v1';
+const SCHEDULE_KEY='bedc_substation_feeder_schedules_v1';
 const LEGACY_ALLOWANCES={'11a':5,'11b':16};
 const LEGACY_NAME_IDS=['11a','11b'];
 // Storage protection: damaged saved data is copied to a recovery key and the
@@ -854,7 +873,8 @@ const STORAGE_LABELS={
  'bedc_substation_identity_v1':'substation name',
  'bedc_substation_feeder_names_v1':'feeder names',
  'bedc_substation_feeder_allowances_v1':'feeder allowances',
- 'bedc_substation_feeder_topology_v1':'feeder configuration'
+ 'bedc_substation_feeder_topology_v1':'feeder configuration',
+ 'bedc_substation_feeder_schedules_v1':'feeder schedules'
 };
 const storageBlocked=new Map();
 // Cross-view protection: remember the exact stored value this view last read
@@ -1321,6 +1341,248 @@ function feederName(id){if(id==='33')return feederNames['33']||DEFAULT_FEEDER_NA
 function feederEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function feederBaseName(id){return feederName(id).replace(/\s+feeder$/i,'').trim();}
 function feederBaseFromName(name){return String(name||'').replace(/\s+feeder$/i,'').trim();}
+const SCHEDULE_BAND_RANGES={A:[20,24],B:[16,20],C:[12,16],D:[8,12],E:[4,8]};
+const SCHEDULE_DEFAULTS={
+ 'fed. polytechnic':{band:'B',hours:[1,1,1,1,1,1,0,0,0,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1]},
+ 'orhoerha/emonu':{band:'E',hours:[1,1,1,0,0,0,0,1,1,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0]}
+};
+let feederSchedules=null;
+let scheduleAutomationReady=false;
+let scheduleReconcileCache={signature:'',nextDue:0};
+function scheduleBandRange(band){return SCHEDULE_BAND_RANGES[band]||SCHEDULE_BAND_RANGES.E;}
+function scheduleHoursTotal(hours){return (Array.isArray(hours)?hours:[]).reduce((sum,value)=>sum+(value?1:0),0);}
+function normalizeScheduleHours(hours){
+ if(!Array.isArray(hours)||hours.length!==24||hours.some(value=>![0,1,true,false].includes(value)))return null;
+ return hours.map(value=>value?1:0);
+}
+function normalizeScheduleEntry(entry,index=0){
+ if(!isPlainObject(entry))return null;
+ const hours=normalizeScheduleHours(entry.hours);
+ if(!hours||typeof entry.enabled!=='boolean'||!SCHEDULE_BAND_RANGES[entry.band]||!Number.isFinite(entry.effectiveAt)||entry.effectiveAt<0)return null;
+ return {
+  id:typeof entry.id==='string'&&entry.id.trim()&&entry.id.length<=128?entry.id:'schedule-history-'+index,
+  effectiveAt:entry.effectiveAt,
+  order:Number.isFinite(entry.order)?entry.order:index,
+  enabled:entry.enabled,
+  band:entry.band,
+  hours,
+  ...(entry.suspended===true?{suspended:true}:{})
+ };
+}
+function normalizeFeederSchedules(value){
+ if(!isPlainObject(value)||value.version!==1||!Number.isFinite(value.activatedAt)||value.activatedAt<0||!isPlainObject(value.feeders))return null;
+ const feeders={};
+ for(const slot of SLOT_DEFS){
+  const raw=value.feeders[slot.id];
+  if(raw===undefined){
+   feeders[slot.id]={history:[{id:'schedule-default-'+slot.id,effectiveAt:value.activatedAt,order:0,enabled:false,band:'E',hours:Array(24).fill(0)}],deletedPeriods:{}};
+   continue;
+  }
+  if(!isPlainObject(raw)||!Array.isArray(raw.history)||!raw.history.length||!isPlainObject(raw.deletedPeriods||{}))return null;
+  const history=raw.history.map(normalizeScheduleEntry);
+  if(history.some(entry=>!entry))return null;
+  const ids=new Set();
+  for(const entry of history){if(ids.has(entry.id))return null;ids.add(entry.id);}
+  history.sort((a,b)=>a.effectiveAt-b.effectiveAt||a.order-b.order||a.id.localeCompare(b.id));
+  const deletedPeriods={};
+  for(const [key,record] of Object.entries(raw.deletedPeriods||{})){
+   if(!key||key.length>160||!isPlainObject(record)||!Number.isFinite(record.deletedAt)||record.deletedAt<0||(record.eventId!==undefined&&(typeof record.eventId!=='string'||record.eventId.length>128)))return null;
+   deletedPeriods[key]={deletedAt:record.deletedAt,...(record.eventId?{eventId:record.eventId}:{})};
+  }
+  feeders[slot.id]={history,deletedPeriods};
+ }
+ if(Object.keys(value.feeders).some(id=>!SLOT_DEFS.some(slot=>slot.id===id)))return null;
+ return {version:1,activatedAt:value.activatedAt,feeders};
+}
+function defaultScheduleDataset(activatedAt=Date.now(),names=feederNames,topologyValue=topology){
+ const dayStart=new Date(activatedAt);dayStart.setHours(0,0,0,0);
+ const incomers=(topologyValue&&Array.isArray(topologyValue.incomers)?topologyValue.incomers:[]).slice(0,topologyValue?.incomerCount||1);
+ const feeders={};
+ for(const slot of SLOT_DEFS){
+  const active=slot.incomer<=(topologyValue?.incomerCount||1)&&slot.slot<=(topologyValue?.incomers?.[slot.incomer-1]?.outgoingCount||0);
+  const name=String(names?.[slot.id]||slot.defaultName);
+  const base=name.trim().replace(/\s+feeder$/i,'').trim().toLowerCase();
+  const preset=SCHEDULE_DEFAULTS[base];
+  const isolator=active&&isIsolatorNamePair(incomers[slot.incomer-1]?.name,name);
+  feeders[slot.id]={
+   history:[{
+    id:'schedule-default-'+slot.id,
+    effectiveAt:dayStart.getTime(),
+    order:0,
+    enabled:!!(active&&preset&&!isolator),
+    band:preset?preset.band:'E',
+    hours:preset?[...preset.hours]:Array(24).fill(0)
+   }],
+   deletedPeriods:{}
+  };
+ }
+ return {version:1,activatedAt,feeders};
+}
+function loadFeederSchedules(){
+ const stored=readStoredJson(SCHEDULE_KEY);
+ if(stored.missing){
+  feederSchedules=defaultScheduleDataset(Date.now());
+  if(writeStored(SCHEDULE_KEY,feederSchedules))scheduleAutomationReady=true;
+  return feederSchedules;
+ }
+ if(!stored.ok){
+  feederSchedules=defaultScheduleDataset(Date.now());
+  scheduleAutomationReady=false;
+  return feederSchedules;
+ }
+ const normalized=normalizeFeederSchedules(stored.value);
+ if(!normalized){
+  rejectStoredShape(SCHEDULE_KEY,stored.raw);
+  feederSchedules=defaultScheduleDataset(Date.now());
+  scheduleAutomationReady=false;
+  return feederSchedules;
+ }
+ feederSchedules=normalized;
+ scheduleAutomationReady=true;
+ return feederSchedules;
+}
+function saveFeederSchedules(next){
+ const normalized=normalizeFeederSchedules(next);
+ if(!normalized||!writeStored(SCHEDULE_KEY,normalized))return false;
+ feederSchedules=normalized;
+ scheduleAutomationReady=true;
+ return true;
+}
+function scheduleHistory(id,dataset=feederSchedules){
+ return dataset?.feeders?.[id]?.history||[];
+}
+function scheduleVersionAt(id,time=Date.now(),dataset=feederSchedules){
+ const history=[...scheduleHistory(id,dataset)].sort((a,b)=>a.effectiveAt-b.effectiveAt||a.order-b.order||a.id.localeCompare(b.id));
+ let current=null;
+ for(const entry of history){
+  if(entry.effectiveAt<=time)current=entry;
+  else break;
+ }
+ return current;
+}
+function schedulePendingVersion(id,time=Date.now(),dataset=feederSchedules){
+ return [...scheduleHistory(id,dataset)].filter(entry=>entry.effectiveAt>time).sort((a,b)=>a.effectiveAt-b.effectiveAt||a.order-b.order)[0]||null;
+}
+function scheduleStateAt(id,time=Date.now(),dataset=feederSchedules){
+ const version=scheduleVersionAt(id,time,dataset);
+ if(!version)return {enabled:false,band:'E',hours:Array(24).fill(0),desired:null,version:null};
+ const hour=new Date(time).getHours();
+ return {...version,desired:version.enabled?(version.hours[hour]?'ON':'OFF'):null,version};
+}
+function nextScheduleHourBoundary(time=Date.now()){
+ const date=new Date(time);
+ date.setMinutes(0,0,0);
+ date.setHours(date.getHours()+1);
+ return date.getTime();
+}
+function scheduleHourLabel(hour){
+ const pad=value=>String(value).padStart(2,'0');
+ return pad(hour)+':00 to '+pad((hour+1)%24)+':00';
+}
+function scheduleSummaryText(band,hours){
+ const total=scheduleHoursTotal(hours),range=scheduleBandRange(band);
+ const warning=total<range[0]||total>range[1];
+ return {
+  total,range,warning,
+  text:'Scheduled ON total: '+total+' hour(s). Band '+band+' range: '+range[0]+' to '+range[1]+' hours.'+(warning?' Warning: scheduled total is outside the selected band range. You can still save it.':'')
+ };
+}
+function renderScheduleSettings(){
+ const host=$('scheduleSettingsHost');if(!host)return;
+ if(!feederSchedules)loadFeederSchedules();
+ const eligible=activeOutgoing().filter(feeder=>!isIsolatorOutgoing(feeder));
+ if(!eligible.length){
+  host.innerHTML='<p class="muted">No configured non Isolator 11kV feeder is available for a regimented schedule.</p>';
+  return;
+ }
+ host.innerHTML=eligible.map(feeder=>{
+  const pending=schedulePendingVersion(feeder.id);
+  const version=pending||scheduleVersionAt(feeder.id)||{enabled:false,band:'E',hours:Array(24).fill(0)};
+  const current=scheduleStateAt(feeder.id);
+  const summary=scheduleSummaryText(version.band,version.hours);
+  const currentText=current.enabled?'Current schedule: Band '+current.band+', scheduled '+current.desired+' now.':'Current schedule: automatic operation off.';
+  const pendingText=pending?' Saved change applies from '+dateTime(pending.effectiveAt)+'.':'';
+  return `<fieldset class="schedule-feeder" data-schedule-feeder="${feeder.id}">
+   <legend>${feederEscape(feeder.name)}</legend>
+   <div class="schedule-controls">
+    <label class="schedule-enable" for="scheduleEnabled_${feeder.id}"><input id="scheduleEnabled_${feeder.id}" type="checkbox" ${version.enabled?'checked':''}> Automatic schedule</label>
+    <label for="scheduleBand_${feeder.id}">Band<select id="scheduleBand_${feeder.id}">${Object.keys(SCHEDULE_BAND_RANGES).map(band=>`<option value="${band}" ${version.band===band?'selected':''}>Band ${band} (${SCHEDULE_BAND_RANGES[band][0]} to ${SCHEDULE_BAND_RANGES[band][1]} hours)</option>`).join('')}</select></label>
+    <div class="muted">Separate supply allowance: ${currentAllowance(feeder.id)} hour(s). Schedule hours do not replace it.</div>
+   </div>
+   <div class="schedule-hours" role="group" aria-label="${feederEscape(feeder.name)} hourly schedule">
+    ${version.hours.map((value,hour)=>`<label class="schedule-hour" for="scheduleHour_${feeder.id}_${hour}"><input id="scheduleHour_${feeder.id}_${hour}" type="checkbox" ${value?'checked':''} aria-label="${feederEscape(feeder.name)} ${scheduleHourLabel(hour)} ON"> ${String(hour).padStart(2,'0')}:00 ${value?'ON':'OFF'}</label>`).join('')}
+   </div>
+   <div class="schedule-summary" id="scheduleSummary_${feeder.id}">${feederEscape(currentText+pendingText)}<br><span class="${summary.warning?'schedule-warning':''}">${feederEscape(summary.text)}</span></div>
+   <div class="archive-actions" style="margin-top:12px"><button class="btn-primary" type="button" data-save-schedule="${feeder.id}">Save ${feederEscape(feederBaseName(feeder.id))} Schedule</button></div>
+   <div class="muted" id="scheduleStatus_${feeder.id}" role="status" aria-live="polite" style="margin-top:8px">Changes apply from the next hour boundary.</div>
+  </fieldset>`;
+ }).join('');
+ for(const feeder of eligible){
+  const update=()=>{
+   const band=$('scheduleBand_'+feeder.id).value;
+   const hours=Array.from({length:24},(_,hour)=>{
+    const input=$('scheduleHour_'+feeder.id+'_'+hour);
+    if(input&&input.parentElement)input.parentElement.lastChild.textContent=' '+String(hour).padStart(2,'0')+':00 '+(input.checked?'ON':'OFF');
+    return input&&input.checked?1:0;
+   });
+   const summary=scheduleSummaryText(band,hours);
+   const el=$('scheduleSummary_'+feeder.id);
+   if(el){
+    const current=scheduleStateAt(feeder.id),pending=schedulePendingVersion(feeder.id);
+    const currentText=current.enabled?'Current schedule: Band '+current.band+', scheduled '+current.desired+' now.':'Current schedule: automatic operation off.';
+    const pendingText=pending?' Saved change applies from '+dateTime(pending.effectiveAt)+'.':'';
+    el.innerHTML=feederEscape(currentText+pendingText)+'<br><span class="'+(summary.warning?'schedule-warning':'')+'">'+feederEscape(summary.text)+'</span>';
+   }
+  };
+  $('scheduleBand_'+feeder.id).onchange=update;
+  for(let hour=0;hour<24;hour++)$('scheduleHour_'+feeder.id+'_'+hour).onchange=update;
+  document.querySelector('[data-save-schedule="'+feeder.id+'"]').onclick=()=>saveScheduleSettings(feeder.id);
+ }
+}
+function saveScheduleSettings(id){
+ const status=$('scheduleStatus_'+id);
+ const feeder=activeOutgoing().find(item=>item.id===id);
+ if(!feeder||isIsolatorOutgoing(feeder)){if(status)status.textContent='This feeder is not available for a regimented schedule.';return;}
+ if(!feederSchedules)loadFeederSchedules();
+ const enabled=!!$('scheduleEnabled_'+id)?.checked;
+ const band=$('scheduleBand_'+id)?.value;
+ const hours=Array.from({length:24},(_,hour)=>$('scheduleHour_'+id+'_'+hour)?.checked?1:0);
+ if(!SCHEDULE_BAND_RANGES[band]){if(status)status.textContent='Select a valid band.';return;}
+ const effectiveAt=nextScheduleHourBoundary(Date.now());
+ const next=JSON.parse(JSON.stringify(feederSchedules));
+ const record=next.feeders[id]||(next.feeders[id]={history:[],deletedPeriods:{}});
+ record.history=record.history.filter(entry=>entry.effectiveAt<=Date.now());
+ const order=Math.max(0,...record.history.map(entry=>Number(entry.order)||0))+1;
+ record.history.push({id:uid(),effectiveAt,order,enabled,band,hours});
+ if(!saveFeederSchedules(next)){
+  if(status)status.textContent='Schedule could not be saved. Reload the latest records or export a backup and free up device storage.';
+  return;
+ }
+ normalizeTimeline();save();render();renderScheduleSettings();
+ const nextStatus=$('scheduleStatus_'+id);
+ if(nextStatus)nextStatus.textContent='Saved. This schedule applies from '+dateTime(effectiveAt)+'.';
+}
+function suspendIneligibleSchedules(){
+ if(!feederSchedules)loadFeederSchedules();
+ if(!scheduleAutomationReady)return false;
+ const activeIds=new Set(activeOutgoing().filter(feeder=>!isIsolatorOutgoing(feeder)).map(feeder=>feeder.id));
+ let changed=false;
+ const next=JSON.parse(JSON.stringify(feederSchedules));
+ for(const slot of SLOT_DEFS){
+  if(activeIds.has(slot.id))continue;
+  const current=scheduleVersionAt(slot.id,Date.now(),next);
+  if(current&&current.enabled){
+   const record=next.feeders[slot.id];
+   record.history=record.history.filter(entry=>entry.effectiveAt<=Date.now());
+   record.history.push({
+    id:uid(),effectiveAt:Date.now(),order:Math.max(0,...record.history.map(entry=>Number(entry.order)||0))+1,
+    enabled:false,band:current.band,hours:[...current.hours],suspended:true
+   });
+   changed=true;
+  }
+ }
+ return changed?saveFeederSchedules(next):true;
+}
 function allOperationalFeeders(){return [{id:'33',name:feederName('33'),budget:null},...activeOutgoing().map(f=>({id:f.id,name:f.name,budget:f.allowance*3600000,incomer:f.incomer,slot:f.slot}))];}
 let FEEDERS=allOperationalFeeders();
 function refreshFeederModel(){FEEDERS=allOperationalFeeders();}
@@ -1339,7 +1601,7 @@ function syncFeederSelects(){
 function renderTopologySettings(){
  const host=$('topologySettingsHost');if(!host)return;
  const incs=defaultTopology().incomers.map((baseInc,i)=>{const inc=topology.incomers.find(x=>x.id===baseInc.id)||baseInc;return `<div id="incomerConfig_${i+1}" class="trend-card" style="margin-top:12px" ${i+1>topology.incomerCount?'hidden':''}><div class="trend-card-head"><div><h3>11kV Incomer ${i+1}</h3><p>This name appears as an energy column in the Load table.</p></div></div><div class="report-meta-grid"><label for="settingIncName_${i+1}">Incomer name<input id="settingIncName_${i+1}" maxlength="100" value="${feederEscape(inc.name)}"></label><label for="settingOutCount_${i+1}">Outgoing feeders under this incomer<select id="settingOutCount_${i+1}"><option value="1" ${inc.outgoingCount===1?'selected':''}>1 outgoing feeder</option><option value="2" ${inc.outgoingCount===2?'selected':''}>2 outgoing feeders</option></select></label></div>${SLOT_DEFS.filter(d=>d.incomer===i+1).map(d=>`<div class="report-meta-grid" style="margin-top:10px" id="settingSlot_${d.id}" ${d.slot>inc.outgoingCount?'hidden':''}><label for="settingName_${d.id}">Outgoing feeder ${d.slot} name<input id="settingName_${d.id}" maxlength="100" value="${feederEscape(feederNames[d.id]||d.defaultName)}"></label><label for="settingAllowance_${d.id}">Supply allowance (hours)<input id="settingAllowance_${d.id}" type="number" min="0.25" max="744" step="0.25" value="${currentAllowance(d.id)}"></label></div>`).join('')}</div>`;}).join('');
- host.innerHTML=`<div class="report-meta-grid"><label for="settingFeeder33Name">33kV supply feeder name<input id="settingFeeder33Name" maxlength="100" value="${feederEscape(feederNames['33']||DEFAULT_FEEDER_NAMES['33'])}"></label><label for="settingIncomerCount">Number of 11kV incomers<select id="settingIncomerCount"><option value="1" ${topology.incomerCount===1?'selected':''}>1 incomer</option><option value="2" ${topology.incomerCount===2?'selected':''}>2 incomers</option></select></label><div class="muted" style="align-self:end">One 33kV supply is retained. Each 11kV incomer can have up to two outgoing feeders. 11kV incomers appear only in the Load table; outgoing feeders appear on the Dashboard and reports.</div></div>${incs}<p class="muted" style="margin-top:12px">Each outgoing feeder has an independent ON-time allowance. When its allowance is exhausted, it switches OFF automatically and the event is logged. Allowance changes take effect when saved and do not rewrite earlier hours. Increasing an allowance after exhaustion does not switch the feeder ON automatically. An ON event during 33kV OFF or allowance exhaustion is an override and requires a reason. The 33kV supply has no time limit. Opening the 33kV supply automatically switches OFF every outgoing feeder that is ON. Reclosing the 33kV supply does not automatically reclose those feeders.</p><div class="archive-actions" style="margin-top:14px"><button class="btn-primary" id="saveTopologyBtn" type="button">Save Feeder Configuration</button></div><div class="muted" id="topologyStatus" role="status" aria-live="polite" style="margin-top:9px">Current configuration: ${topology.incomerCount} 11kV incomer(s), ${activeOutgoing().length} outgoing feeder(s).</div>`;
+ host.innerHTML=`<div class="report-meta-grid"><label for="settingFeeder33Name">33kV supply feeder name<input id="settingFeeder33Name" maxlength="100" value="${feederEscape(feederNames['33']||DEFAULT_FEEDER_NAMES['33'])}"></label><label for="settingIncomerCount">Number of 11kV incomers<select id="settingIncomerCount"><option value="1" ${topology.incomerCount===1?'selected':''}>1 incomer</option><option value="2" ${topology.incomerCount===2?'selected':''}>2 incomers</option></select></label><div class="muted" style="align-self:end">One 33kV supply is retained. Each 11kV incomer can have up to two outgoing feeders. 11kV incomers appear only in the Load table; outgoing feeders appear on the Dashboard and reports.</div></div>${incs}<p class="muted" style="margin-top:12px">Each outgoing feeder has an independent ON-time allowance. When its allowance is exhausted, it switches OFF automatically and the event is logged. Allowance changes take effect when saved and do not rewrite earlier hours. Increasing an allowance after exhaustion does not switch the feeder ON automatically unless an enabled regimented schedule period is ON and allowance is again available. An ON event during 33kV OFF, allowance exhaustion or scheduled OFF is an override and requires a reason. The 33kV supply has no time limit. Opening the 33kV supply automatically switches OFF every outgoing feeder that is ON. Reclosing the 33kV supply does not automatically reclose those feeders unless an enabled schedule period is ON and allowance remains.</p><div class="archive-actions" style="margin-top:14px"><button class="btn-primary" id="saveTopologyBtn" type="button">Save Feeder Configuration</button></div><div class="muted" id="topologyStatus" role="status" aria-live="polite" style="margin-top:9px">Current configuration: ${topology.incomerCount} 11kV incomer(s), ${activeOutgoing().length} outgoing feeder(s).</div>`;
  $('settingIncomerCount').onchange=()=>{const count=Number($('settingIncomerCount').value);const second=$('incomerConfig_2');if(second)second.hidden=count===1;};
  for(let i=1;i<=2;i++){const sel=$('settingOutCount_'+i);if(sel)sel.onchange=()=>{for(const d of SLOT_DEFS.filter(x=>x.incomer===i)){const row=$('settingSlot_'+d.id);if(row)row.hidden=d.slot>Number(sel.value);}};}
  $('saveTopologyBtn').onclick=saveTopologySettings;
@@ -1367,9 +1629,9 @@ async function saveTopologySettings(){
   if(![TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].every(k=>checkStoredCurrent(k)))throw new Error('Feeder configuration changed in another tab or view. Reload the latest records using the warning at the top of the page before saving here.');
   const allowanceEffectiveAt=Date.now(),nextAllowanceHistory=JSON.parse(JSON.stringify(feederAllowanceHistory));let allowanceOrder=Math.max(0,...nextAllowanceHistory.map(x=>Number(x.order)||0));for(const d of SLOT_DEFS){if(newActive.includes(d.id)&&Number(nextAllowances[d.id])!==currentAllowance(d.id))nextAllowanceHistory.push({id:uid(),feeder:d.id,allowance:Number(nextAllowances[d.id]),effectiveAt:allowanceEffectiveAt,order:++allowanceOrder});}const nextAllowanceDataset=feederAllowanceDataset(nextAllowances,nextAllowanceHistory);
   if(!writeStored(TOPOLOGY_KEY,next)||!writeStored(FEEDER_NAMES_KEY,nextNames)||!writeStored(FEEDER_ALLOWANCES_KEY,nextAllowanceDataset))throw new Error('Feeder configuration could not be saved. Export a backup and free up device storage.');
-  topology=next;feederNames=nextNames;feederAllowances=nextAllowances;feederAllowanceHistory=nextAllowanceDataset.history;refreshFeederModel();
+  topology=next;feederNames=nextNames;feederAllowances=nextAllowances;feederAllowanceHistory=nextAllowanceDataset.history;refreshFeederModel();suspendIneligibleSchedules();
   applyFeederNames();syncFeederSelects();
-  normalizeTimeline();save();render();renderLoadRows();renderLoadTrends();renderConsumption();renderTopologySettings();
+  normalizeTimeline();save();render();renderLoadRows();renderLoadTrends();renderConsumption();renderTopologySettings();renderScheduleSettings();
   if($('dailyReportContent').textContent.trim())renderDailyReport();if($('monthlyReportContent').textContent.trim())renderMonthlyReport();
   if(typeof renderFaultRegister==='function')renderFaultRegister();if(typeof renderOperationalAlerts==='function')renderOperationalAlerts();
   $('topologyStatus').textContent=`Saved: ${count} 11kV incomer(s) and ${newActive.length} outgoing feeder(s). Existing operation and load records have been retained. Allowance changes apply from the save time and do not rewrite earlier hours.`;
@@ -1563,6 +1825,7 @@ function repairEventIds(events,idFactory=uid){
 function overrideReasonLabel(reason){
  if(reason==='33kv-off')return '33kV supply OFF';
  if(reason==='allowance-exhausted')return 'supply allowance exhausted';
+ if(reason==='scheduled-off')return 'scheduled OFF';
  return String(reason||'override');
 }
 function overrideReasonLabels(reasons){
@@ -1571,6 +1834,7 @@ function overrideReasonLabels(reasons){
 function eventSourceLabel(source){
  if(typeof source==='string'&&source.startsWith('automatic-exhaustion'))return 'Supply allowance exhausted';
  if(source==='automatic-33kv-trip')return 'Automatic 33kV trip';
+ if(source==='automatic-schedule')return 'Automatic schedule';
  if(source==='operational-day-carryover')return 'Carried across midnight';
  if(source==='manual')return 'Manual entry';
  return 'Control panel';
@@ -1647,6 +1911,7 @@ function addEvent(feeder,action,time,source='manual',details){
  const requestedId=details&&details.id;
  const id=isUsableEventId(requestedId)&&!existingIds.has(requestedId)?requestedId:uniqueEventId(existingIds);
  const event={id,feeder,action,time,source,order:Number.isFinite(details&&details.order)?details.order:nextEventOrder()};
+ if(details&&typeof details.schedulePeriodKey==='string'&&details.schedulePeriodKey)event.schedulePeriodKey=details.schedulePeriodKey;
  if(details&&details.override){
   event.override=true;
   event.overrideReason=String(details.overrideReason||'').trim();
@@ -1793,8 +2058,133 @@ function simulateTimeline(inputEvents,start,until,history=feederAllowanceHistory
  });
  return sortedEvents(events);
 }
+function scheduleSegmentsForDate(id,dateKey,dataset=feederSchedules){
+ const dayStart=timestampForDateKey(dateKey),dayEnd=timestampForDateKey(dateKey,1);
+ if(!Number.isFinite(dayStart)||!dataset)return [];
+ const boundaries=new Set([dayStart,dayEnd]);
+ const [year,month,day]=dateKey.split('-').map(Number);
+ for(let hour=1;hour<24;hour++)boundaries.add(new Date(year,month-1,day,hour,0,0,0).getTime());
+ for(const entry of scheduleHistory(id,dataset)){
+  if(entry.effectiveAt>dayStart&&entry.effectiveAt<dayEnd)boundaries.add(entry.effectiveAt);
+ }
+ const points=[...boundaries].sort((a,b)=>a-b);
+ const segments=[];
+ for(let index=0;index<points.length-1;index++){
+  const start=points[index],end=points[index+1];
+  const state=scheduleStateAt(id,start,dataset);
+  if(!state.desired)continue;
+  const previous=segments[segments.length-1];
+  if(previous&&previous.desired===state.desired&&previous.end===start){
+   previous.end=end;
+  }else{
+   segments.push({feeder:id,dateKey,start,end,desired:state.desired,key:id+':'+dateKey+':'+start+':'+state.desired});
+  }
+ }
+ return segments;
+}
+function scheduleSegments(id,from,to,dataset=feederSchedules){
+ if(!Number.isFinite(from)||!Number.isFinite(to)||to<from)return [];
+ const segments=[];
+ let dateKey=localDateKey(from);
+ const lastDateKey=localDateKey(to);
+ while(dateKey<=lastDateKey){
+  for(const segment of scheduleSegmentsForDate(id,dateKey,dataset)){
+   if(segment.end>from&&segment.start<=to)segments.push(segment);
+  }
+  dateKey=addDaysToDateKey(dateKey,1);
+ }
+ return segments;
+}
+function isScheduleIntervention(event){
+ return !!event&&!isGeneratedEvent(event)&&event.source!=='operational-day-carryover';
+}
+function scheduleCandidateForSegment(segment,events,simulatedEvents,nowMs){
+ const effectiveStart=Math.max(segment.start,feederSchedules.activatedAt,data.start);
+ if(effectiveStart>=segment.end||effectiveStart>nowMs)return null;
+ const interventions=(events||[]).filter(event=>event.feeder===segment.feeder&&isScheduleIntervention(event)&&event.time>=segment.start&&event.time<segment.end);
+ if(interventions.some(event=>event.action===segment.desired))return null;
+ const candidateTimes=new Set([effectiveStart]);
+ for(const event of simulatedEvents||[]){
+  if(event.time<effectiveStart||event.time>=segment.end||event.time>nowMs)continue;
+  if((event.feeder==='33'&&event.action==='ON')||event.feeder===segment.feeder)candidateTimes.add(event.time);
+ }
+ for(const entry of feederAllowanceHistory||[]){
+  if(entry.feeder===segment.feeder&&entry.effectiveAt>=effectiveStart&&entry.effectiveAt<segment.end&&entry.effectiveAt<=nowMs)candidateTimes.add(entry.effectiveAt);
+ }
+ for(const time of [...candidateTimes].sort((a,b)=>a-b)){
+  if(interventions.some(event=>event.time<=time))break;
+  const supplyOn=stateBeforeEvent(simulatedEvents,'33',time,Infinity);
+  if(!supplyOn)continue;
+  const feederOn=stateBeforeEvent(simulatedEvents,segment.feeder,time,Infinity);
+  if(segment.desired==='ON'){
+   if(feederOn)continue;
+   const used=allowanceUsedBeforeEvent(segment.feeder,time,Infinity,simulatedEvents,data.start);
+   const allowance=allowanceAt(segment.feeder,time,feederAllowanceHistory,feederAllowances);
+   if(used>=allowance*3600000-0.001)continue;
+  }else if(!feederOn){
+   continue;
+  }
+  const existingIds=new Set((events||[]).map(event=>event.id));
+  let id='auto-schedule-'+segment.feeder+'-'+segment.start+'-'+segment.desired.toLowerCase();
+  if(existingIds.has(id)){
+   let suffix=2;
+   while(existingIds.has(id+'-'+suffix))suffix++;
+   id=id+'-'+suffix;
+  }
+  const order=Math.max(0,...(simulatedEvents||[]).filter(event=>event.time<=time).map(event=>Number.isFinite(event.order)?event.order:0))+0.25;
+  return {
+   id,feeder:segment.feeder,action:segment.desired,time,
+   source:'automatic-schedule',schedulePeriodKey:segment.key,order
+  };
+ }
+ return null;
+}
+function reconcileScheduleAutomation(nowMs=now()){
+ if(!scheduleAutomationReady||!feederSchedules||!data||!Array.isArray(data.events))return 0;
+ if(storageBlocked.has(SCHEDULE_KEY)||storageBlocked.has(KEY)||storageStale.has(SCHEDULE_KEY)||storageStale.has(KEY))return 0;
+ const signature=JSON.stringify([data.start,data.events,feederSchedules,feederAllowanceHistory,feederAllowances,feederNames,topology]);
+ if(signature===scheduleReconcileCache.signature&&nowMs<scheduleReconcileCache.nextDue)return 0;
+ const eligible=activeOutgoing().filter(feeder=>!isIsolatorOutgoing(feeder));
+ if(!eligible.length)return 0;
+ const segments=eligible.flatMap(feeder=>scheduleSegments(feeder.id,feederSchedules.activatedAt,nowMs))
+  .sort((a,b)=>a.start-b.start||a.feeder.localeCompare(b.feeder));
+ const skipped=new Set();
+ let inserted=0;
+ for(let pass=0;pass<=segments.length;pass++){
+  const simulated=simulateTimeline(data.events,data.start,nowMs,feederAllowanceHistory,feederAllowances);
+  let insertedThisPass=false;
+  for(const segment of segments){
+   if(skipped.has(segment.key))continue;
+   if(feederSchedules.feeders[segment.feeder]?.deletedPeriods?.[segment.key])continue;
+   if(data.events.some(event=>event.schedulePeriodKey===segment.key))continue;
+   const candidate=scheduleCandidateForSegment(segment,data.events,simulated,nowMs);
+   if(!candidate)continue;
+   const validation=validateTimelineChange(
+    data.events,[...data.events,candidate],data.start,nowMs,
+    feederAllowanceHistory,feederAllowances,candidate.id
+   );
+   if(!validation.ok){
+    skipped.add(segment.key);
+    continue;
+   }
+   data.events.push(candidate);
+   data.events.sort(compareEvents);
+   inserted++;
+   insertedThisPass=true;
+   break;
+  }
+  if(!insertedThisPass)break;
+ }
+ const futureTimes=[nextScheduleHourBoundary(nowMs),feederSchedules.activatedAt,...Object.values(feederSchedules.feeders||{}).flatMap(record=>(record.history||[]).map(entry=>entry.effectiveAt)),...data.events.map(event=>event.time),...(feederAllowanceHistory||[]).map(entry=>entry.effectiveAt)].filter(time=>Number.isFinite(time)&&time>nowMs);
+ scheduleReconcileCache={
+  signature:JSON.stringify([data.start,data.events,feederSchedules,feederAllowanceHistory,feederAllowances,feederNames,topology]),
+  nextDue:futureTimes.length?Math.min(...futureTimes):nextScheduleHourBoundary(nowMs)
+ };
+ return inserted;
+}
 function normalizeTimeline(){
  data.events=repairEventIds(data.events);
+ reconcileScheduleAutomation(now());
  data.events=simulateTimeline(data.events,data.start,now(),feederAllowanceHistory,feederAllowances);
 }
 function duplicateEventPairs(events){
@@ -1848,6 +2238,7 @@ function overrideRequirementsForEvents(events,start,history=feederAllowanceHisto
   if(!stateBeforeEvent(events,'33',e.time,order))reasons.push('33kv-off');
   const used=allowanceUsedBeforeEvent(e.feeder,e.time,order,events,start);
   if(used>=allowanceAt(e.feeder,e.time,history,current)*3600000-0.001)reasons.push('allowance-exhausted');
+  if(e.source!=='automatic-schedule'&&typeof scheduleStateAt==='function'&&feederSchedules&&e.time>=feederSchedules.activatedAt&&activeOutgoing().some(f=>f.id===e.feeder)&&!isIsolatorOutgoing(e.feeder)&&scheduleStateAt(e.feeder,e.time).desired==='OFF')reasons.push('scheduled-off');
   requirements.set(e.id,reasons);
  }
  return requirements;
@@ -1905,6 +2296,7 @@ function validateSwitchEvent(candidate,existingEvents=data.events,options){
   used=allowanceUsedBeforeEvent(candidate.feeder,candidate.time,candidateOrder,beforeSim,start);
   allowance=allowanceAt(candidate.feeder,candidate.time,history,current);
   if(used>=allowance*3600000-0.001)reasons.push('allowance-exhausted');
+  if(typeof scheduleStateAt==='function'&&feederSchedules&&candidate.time>=feederSchedules.activatedAt&&activeOutgoing().some(f=>f.id===candidate.feeder)&&!isIsolatorOutgoing(candidate.feeder)&&scheduleStateAt(candidate.feeder,candidate.time).desired==='OFF')reasons.push('scheduled-off');
  }
  const reason=String(candidate.overrideReason||options.reason||'').trim();
  if(reasons.length&&!reason){
@@ -1990,12 +2382,14 @@ function feederCard(f,r){
  const progress=f.budget===null?100:Math.max(0,Math.min(100,rem/f.budget*100));
  const timer=f.budget===null?'No time limit':fmtDuration(rem);
  const lock=f.budget!==null&&rem<=0;
+ const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);
+ const scheduleText=schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):'';
  return `<article class="card" data-feeder-card="${f.id}">
  <h2>${feederEscape(f.name)}</h2><div class="sub">${f.id==='33'?'33kV incomer':'11kV outgoing feeder'}</div>
  <div class="status"><span class="lamp ${on?'on':''}" data-live-lamp aria-hidden="true"></span><b data-live-status>${on?'ON · Supply available':'OFF · No supply'}</b><span class="tag off" data-live-lock ${lock?'':'hidden'}>Allowance exhausted</span></div>
- <div class="control"><button class="btn-on" data-switch="${f.id}:ON" ${on?'disabled':''}>${!on&&f.id!=='33'&&(lock||!r.states['33'])?'ON (override)':'ON'}</button><button class="btn-off" data-switch="${f.id}:OFF" ${!on?'disabled':''}>OFF</button></div>
+ <div class="control"><button class="btn-on" data-switch="${f.id}:ON" ${on?'disabled':''}>${!on&&f.id!=='33'&&(lock||!r.states['33']||schedule?.desired==='OFF')?'ON (override)':'ON'}</button><button class="btn-off" data-switch="${f.id}:OFF" ${!on?'disabled':''}>OFF</button></div>
  ${f.budget===null?`<div class="metrics"><div class="metric"><small>Today ON time</small><strong data-live-on>${fmtDuration(r.totals[f.id].on)}</strong></div><div class="metric"><small>Today OFF time</small><strong data-live-off>${fmtDuration(r.totals[f.id].off)}</strong></div></div>`:
- `<div class="timer-card"><div class="donut" data-live-donut style="--progress:${progress}%"><div><strong data-live-remaining>${fmtDuration(rem).replace('hrs ','h ').replace('mins','m')}</strong><small>REMAINING</small></div></div><div class="timer-info"><strong data-live-allowance>${f.budget/3600000} hour supply allowance</strong><p data-live-timer-note>${lock?'Allowance exhausted. An override ON requires a reason.':on?'Countdown running while feeder is ON.':'Countdown paused while feeder is OFF.'}</p><p data-live-used>Used today: ${fmtDuration(used)}</p></div></div>`}
+ `<div class="muted" data-live-schedule style="margin:0 0 10px">${feederEscape(scheduleText)}</div><div class="timer-card"><div class="donut" data-live-donut style="--progress:${progress}%"><div><strong data-live-remaining>${fmtDuration(rem).replace('hrs ','h ').replace('mins','m')}</strong><small>REMAINING</small></div></div><div class="timer-info"><strong data-live-allowance>${f.budget/3600000} hour supply allowance</strong><p data-live-timer-note>${lock?'Allowance exhausted. An override ON requires a reason.':on?'Countdown running while feeder is ON.':'Countdown paused while feeder is OFF.'}</p><p data-live-used>Used today: ${fmtDuration(used)}</p></div></div>`}
  </article>`;
 }
 let lastLiveEventSignature='';
@@ -2057,7 +2451,8 @@ function renderLive(){
   setLiveText(card.querySelector('[data-live-status]'),on?'ON · Supply available':'OFF · No supply');
   const lockEl=card.querySelector('[data-live-lock]');if(lockEl&&lockEl.hidden===lock)lockEl.hidden=!lock;
   const onBtn=card.querySelector('[data-switch="'+f.id+':ON"]'),offBtn=card.querySelector('[data-switch="'+f.id+':OFF"]');
-  if(onBtn){if(onBtn.disabled!==!!on)onBtn.disabled=!!on;setLiveText(onBtn,!on&&f.id!=='33'&&(lock||!r.states['33'])?'ON (override)':'ON');}
+  const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);setLiveText(card.querySelector('[data-live-schedule]'),schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):'');
+  if(onBtn){if(onBtn.disabled!==!!on)onBtn.disabled=!!on;setLiveText(onBtn,!on&&f.id!=='33'&&(lock||!r.states['33']||schedule?.desired==='OFF')?'ON (override)':'ON');}
   if(offBtn&&offBtn.disabled===!!on)offBtn.disabled=!on;
   setLiveText(card.querySelector('[data-live-on]'),fmtDuration(r.totals[f.id].on));
   setLiveText(card.querySelector('[data-live-off]'),fmtDuration(r.totals[f.id].off));
@@ -2168,11 +2563,11 @@ function saveManual(){
  if(time<data.start){showFormValidation('manualFormStatus','The event cannot be earlier than the current session start.','mTime');return;}
  if(time>now()+60000){showFormValidation('manualFormStatus','Future event times are not allowed.','mTime');return;}
  const existing=editingId?data.events.find(x=>x.id===editingId):null;
- const candidate={id:existing?existing.id:undefined,feeder,action,time,source:'manual',order:existing?existing.order:undefined,overrideReason:reason};
+ const candidate={id:existing?existing.id:undefined,feeder,action,time,source:existing?.source==='automatic-schedule'?'automatic-schedule':'manual',schedulePeriodKey:existing?.schedulePeriodKey,order:existing?existing.order:undefined,overrideReason:reason};
  const validation=validateSwitchEvent(candidate,data.events,{editingId});
  if(!validation.ok){showFormValidation('manualFormStatus',validation.error,validation.override?'mOverrideReason':'mTime');return;}
  if(existing){
-  existing.feeder=feeder;existing.action=action;existing.time=time;existing.source='manual';
+  existing.feeder=feeder;existing.action=action;existing.time=time;if(existing.source!=='automatic-schedule')existing.source='manual';
   if(validation.override){existing.override=true;existing.overrideReason=validation.overrideReason;existing.overrideReasons=[...validation.overrideReasons];}
   else{delete existing.override;delete existing.overrideReason;delete existing.overrideReasons;}
  }else{
@@ -2191,6 +2586,15 @@ async function deleteEvent(id){
  if(!existing||isGeneratedEvent(existing))return;
  validation=validateEventDeletion(id,data.events);
  if(!validation.ok){await showAppAlert('This record cannot be deleted. '+validation.error,{title:'Delete not allowed'});return;}
+ if(existing.source==='automatic-schedule'&&existing.schedulePeriodKey){
+  if(!feederSchedules)loadFeederSchedules();
+  const nextSchedules=JSON.parse(JSON.stringify(feederSchedules));
+  const feederId=SLOT_DEFS.some(slot=>slot.id===existing.feeder)?existing.feeder:null;
+  const periodFeeder=String(existing.schedulePeriodKey).split(':')[0];
+  const record=nextSchedules.feeders[periodFeeder]||nextSchedules.feeders[feederId];
+  if(record)record.deletedPeriods[existing.schedulePeriodKey]={deletedAt:Date.now(),eventId:existing.id};
+  if(!saveFeederSchedules(nextSchedules)){await showAppAlert('The automatic schedule record was not deleted because its once-only protection could not be saved. Reload the latest records and try again.',{title:'Delete not saved'});return;}
+ }
  data.events=data.events.filter(e=>e.id!==id);normalizeTimeline();save();reportVisible=false;$('reports').innerHTML='<div class="empty">Press “Calculate availability” to generate the report.</div>';render();
 }
 
@@ -3491,7 +3895,7 @@ function backupChecksumPayload(backup){
 }
 function buildBackup(){
  const operations=JSON.parse(JSON.stringify(data));operations.events=repairEventIds(operations.events);
- const records={operations,load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology))};
+ const records={operations,load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology)),feederSchedules:JSON.parse(JSON.stringify(typeof feederSchedules!=='undefined'&&feederSchedules?feederSchedules:defaultScheduleDataset(Date.now())))};
  const backup={format:'BEDC_SUBSTATION_LOGBOOK_BACKUP',version:BACKUP_VERSION,createdAt:new Date().toISOString(),appVersion:APP_VERSION,counts:backupRecordCounts(records),records};
  backup.checksum=backupChecksumText(canonicalBackupText(backupChecksumPayload(backup)));
  return backup;
@@ -3672,6 +4076,7 @@ function validateBackup(b){
   const topology=b.records.topology;
   if(!isRecord(topology)||![1,2].includes(Number(topology.incomerCount))||!Array.isArray(topology.incomers)||topology.incomers.length<1||topology.incomers.length>2||topology.incomers.some(x=>!isRecord(x)||!optionalText(x.id,32)||(x.name!==undefined&&!validText(x.name,100,true))||(x.outgoingCount!==undefined&&![1,2].includes(Number(x.outgoingCount)))))throw new Error('The feeder configuration setting is invalid.');
  }
+ if(b.records.feederSchedules!==undefined&&!normalizeFeederSchedules(b.records.feederSchedules))throw new Error('The feeder schedule setting is invalid.');
  const validArchiveSnapshot=x=>x.snapshot===undefined||(isRecord(x.snapshot)&&optionalText(x.snapshot.substationName,100)&&(x.snapshot.feederNames===undefined||(isRecord(x.snapshot.feederNames)&&Object.entries(x.snapshot.feederNames).every(([id,name])=>['33','11a','11b','11c','11d'].includes(id)&&validText(name,100,true))))&&optionalText(x.snapshot.appVersion,32));
  if(!Array.isArray(ar)||ar.some(x=>!isRecord(x)||!validId(x.id)||!['daily','monthly'].includes(x.type)||!validText(x.title,500)||!validText(x.body,1000000)||!validText(x.createdAt,64,true)||!validArchiveSnapshot(x)))throw new Error('The report archive section is invalid.');
  if(hasDuplicateIds(ar))throw new Error('The report archive section contains duplicate record IDs.');
@@ -3685,7 +4090,7 @@ function validateBackup(b){
  if(op.operationalDate!==undefined&&!isValidDateKey(op.operationalDate))throw new Error('The operations log operational date is invalid.');
  if(op.lastRolloverDate!==undefined&&!isValidDateKey(op.lastRolloverDate))throw new Error('The operations log rollover date is invalid.');
  const feederIds=['33','11a','11b','11c','11d'];
- for(const e of op.events){if(!isRecord(e)||!feederIds.includes(e.feeder)||!['ON','OFF'].includes(e.action)||!Number.isFinite(e.time)||!validId(e.id)||!optionalText(e.source,100)||(e.order!==undefined&&!Number.isFinite(e.order))||(e.override!==undefined&&typeof e.override!=='boolean')||!optionalText(e.overrideReason,500)||(e.overrideReasons!==undefined&&(!Array.isArray(e.overrideReasons)||e.overrideReasons.some(reason=>!['33kv-off','allowance-exhausted'].includes(reason))))||(e.override&&(!validText(e.overrideReason,500,true)||!Array.isArray(e.overrideReasons)||!e.overrideReasons.length)))throw new Error('The operations log contains an invalid event.');}
+ for(const e of op.events){if(!isRecord(e)||!feederIds.includes(e.feeder)||!['ON','OFF'].includes(e.action)||!Number.isFinite(e.time)||!validId(e.id)||!optionalText(e.source,100)||(e.order!==undefined&&!Number.isFinite(e.order))||(e.override!==undefined&&typeof e.override!=='boolean')||!optionalText(e.overrideReason,500)||(e.overrideReasons!==undefined&&(!Array.isArray(e.overrideReasons)||e.overrideReasons.some(reason=>!['33kv-off','allowance-exhausted','scheduled-off'].includes(reason))))||!optionalText(e.schedulePeriodKey,160)||(e.source==='automatic-schedule'&&(e.feeder==='33'||!validText(e.schedulePeriodKey,160,true)))||(e.schedulePeriodKey!==undefined&&e.source!=='automatic-schedule')||(e.override&&(!validText(e.overrideReason,500,true)||!Array.isArray(e.overrideReasons)||!e.overrideReasons.length)))throw new Error('The operations log contains an invalid event.');}
  const eventIdCounts=new Map();
  for(const e of op.events)eventIdCounts.set(e.id,(eventIdCounts.get(e.id)||0)+1);
  for(const [id,count] of eventIdCounts){
@@ -3753,7 +4158,8 @@ function restoreDatasetPlan(parsed){
   entry('substationName','Substation name',SUBSTATION_SETTINGS_KEY,present('substationName')?{name:r.substationName}:undefined,present('substationName')?r.substationName:'missing',{text:'missing from backup; default name will be used'}),
   entry('feederNames','Feeder names',FEEDER_NAMES_KEY,r.feederNames,present('feederNames')?Object.keys(r.feederNames).length+' name(s)':'missing',{text:'missing from backup; default names will be used'}),
   entry('feederAllowances','Feeder allowances',FEEDER_ALLOWANCES_KEY,r.feederAllowances,present('feederAllowances')?(r.feederAllowances.version===2?Object.keys(r.feederAllowances.current).length+' allowance(s), '+r.feederAllowances.history.length+' history entry/entries':Object.keys(r.feederAllowances).length+' legacy allowance(s)'):'missing',{text:'missing from backup; default allowances will be used'}),
-  entry('topology','Feeder configuration',TOPOLOGY_KEY,r.topology,present('topology')?r.topology.incomerCount+' incomer(s)':'missing',{text:'missing from backup; default configuration will be used'})
+  entry('topology','Feeder configuration',TOPOLOGY_KEY,r.topology,present('topology')?r.topology.incomerCount+' incomer(s)':'missing',{text:'missing from backup; default configuration will be used'}),
+  entry('feederSchedules','Feeder schedules',SCHEDULE_KEY,r.feederSchedules,present('feederSchedules')?Object.values(r.feederSchedules.feeders).reduce((sum,record)=>sum+record.history.length,0)+' schedule history entry/entries, '+Object.values(r.feederSchedules.feeders).reduce((sum,record)=>sum+Object.keys(record.deletedPeriods||{}).length,0)+' deleted automatic period(s)':'missing',{raw:JSON.stringify(defaultScheduleDataset(Date.now(),r.feederNames||{},r.topology||{incomerCount:1,incomers:[{id:'inc1',name:'11kV Incomer 1',outgoingCount:2},{id:'inc2',name:'11kV Incomer 2',outgoingCount:2}]})),text:'missing from backup; default schedules will be used from restore time'})
  ];
 }
 function restoreByteLength(raw){
@@ -4647,7 +5053,7 @@ $('enableBrowserAlertsBtn').onclick=enableOperationalNotifications;
 alertSettings=loadAlertSettings();
 $('lowAllowanceThreshold').value=String(alertSettings.lowAllowanceMinutes);
 $('phaseImbalanceThreshold').value=String(alertSettings.phaseImbalancePercent);
-refreshFeederModel();renderTopologySettings();syncFeederSelects();
+loadFeederSchedules();suspendIneligibleSchedules();refreshFeederModel();renderTopologySettings();renderScheduleSettings();syncFeederSelects();
 syncOperationalNotifications();
 
 
@@ -4657,6 +5063,7 @@ syncOperationalNotifications();
 try{
   refreshFeederModel();
   renderTopologySettings();
+  renderScheduleSettings();
   syncFeederSelects();
   applySubstationName();
   applyFeederNames();
