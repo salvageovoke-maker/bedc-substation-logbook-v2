@@ -1,8 +1,14 @@
 # BEDC Substation Logbook PWA
 
-## Unreleased overrides in reports
+## Release 1.4.2
 
-Override events are no longer included in the daily report or shown under Supply availability on the Log tab. The override tag and reason remain on the Log record, an override reason is still required when recording an override ON, and the CSV log export keeps its Override and Override Reason columns. Records, calculations, availability and backups are unchanged. This web update uses PWA cache v69 while app version remains 1.4.1. The signed Android APK will lag behind until a later release and signed build are approved.
+Android version name **1.4.2**, version code **16**. This release prepares the update made since the signed 1.4.1 build for a signed Android APK and AAB build:
+
+Override events are no longer included in the daily report or shown under Supply availability on the Log tab. The override tag and reason remain on the Log record, an override reason is still required when recording an override ON, and the CSV log export keeps its Override and Override Reason columns. Records, calculations, availability and backups are unchanged.
+
+This release uses PWA cache v70. The signed Android APK will contain this update after this release is merged and a signed build is approved.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records. Android app records are stored separately from PWA records, so a checked backup is also needed before switching from the PWA to the APK.
 
 ## Release 1.4.1
 
