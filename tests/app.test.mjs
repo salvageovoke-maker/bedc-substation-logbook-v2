@@ -173,6 +173,9 @@ function loadAppFunctions(loadData = {}, options = {}) {
     scheduleReconcileCache: { signature: '', nextDue: 0 },
     KEY: 'bedc_injection_logbook_v1',
     SCHEDULE_KEY: 'bedc_substation_feeder_schedules_v1',
+    OFF_DUTY_KEY: 'bedc_substation_off_duty_v1',
+    offDutyData: options.offDutyData || { version: 1, periods: [] },
+    offDutyReady: options.offDutyReady ?? true,
     storageBlocked: options.storageBlocked || new Map(),
     storageStale: options.storageStale || new Map(),
     readStoredJson: options.readStoredJson || (() => ({ missing: true, ok: true, raw: null, value: null })),
@@ -261,7 +264,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'simulateTimeline', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry',
     'normalizeFeederSchedules', 'defaultScheduleDataset', 'loadFeederSchedules', 'saveFeederSchedules',
     'scheduleHistory', 'scheduleVersionAt', 'schedulePendingVersion', 'scheduleStateAt', 'nextScheduleHourBoundary',
-    'scheduleHourLabel', 'scheduleSummaryText', 'renderScheduleSettings', 'saveScheduleSettings', 'suspendIneligibleSchedules', 'scheduleSegmentsForDate', 'scheduleSegments',
+    'scheduleHourLabel', 'scheduleSummaryText', 'renderScheduleSettings', 'saveScheduleSettings', 'suspendIneligibleSchedules', 'normalizeOffDutyData', 'loadOffDutyData', 'saveOffDutyData', 'currentOffDutyPeriod', 'isOffDutyPaused', 'isOffDutyAt', 'offDutyIntervals', 'offDutyOverlapMs', 'activeDurationMs', 'offDutyBannerText', 'renderOffDutyControls', 'resumeOverrideReasons', 'scheduleSegmentsForDate', 'scheduleSegments',
     'isScheduleIntervention', 'scheduleCandidateForSegment', 'reconcileScheduleAutomation', 'normalizeTimeline',
     'duplicateEventPairs', 'eventIsBeforeCandidate',
     'stateBeforeEvent', 'allowanceUsedBeforeEvent', 'overrideRequirementsForEvents',
@@ -1902,7 +1905,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v66/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v67/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1955,7 +1958,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive', 'saveReportToArchive',
-    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'normalizeOffDutyData', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -1970,6 +1973,8 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     "const FEEDER_ALLOWANCES_KEY='bedc_substation_feeder_allowances_v1';",
     "const TOPOLOGY_KEY='bedc_substation_feeder_topology_v1';",
     "const SCHEDULE_KEY='bedc_substation_feeder_schedules_v1';",
+    "const OFF_DUTY_KEY='bedc_substation_off_duty_v1';",
+    'let offDutyData={version:1,periods:[]}; let offDutyReady=true;',
     "const SCHEDULE_BAND_RANGES={A:[20,24],B:[16,20],C:[12,16],D:[8,12],E:[4,8]};",
     "const SCHEDULE_DEFAULTS={'fed. polytechnic':{band:'B',hours:[1,1,1,1,1,1,0,0,0,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1]},'orhoerha/emonu':{band:'E',hours:[1,1,1,0,0,0,0,1,1,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0]}};",
     'let feederSchedules=null; let scheduleAutomationReady=false;',
@@ -1994,6 +1999,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     "if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',handleStorageEvent);",
     'globalThis.__storageState=()=>({blocked:[...storageBlocked.keys()],stale:[...storageStale.keys()],saveError:storageSaveError,restoreLocked:restoreWriteLock,reloadPending:backupRestoreReloadPending});',
     'globalThis.__setConsumption=(value)=>{consumptionData=value;};',
+    'globalThis.__setOffDuty=(value)=>{offDutyData=value;};',
   ].join('\n');
   vm.runInContext(code, sandbox, { filename: 'extracted-storage-functions.js' });
   return {
@@ -2706,10 +2712,10 @@ test('restore preview lists every section, counts, and missing sections to clear
   assert.equal(sandbox.validateBackup(structuredClone(backup)), true,
     'older missing-section backup remains valid after explicit confirmation');
   const plan = sandbox.restoreDatasetPlan(backup);
-  assert.equal(plan.length, 12);
+  assert.equal(plan.length, 13);
   assert.deepEqual([...plan.map((x) => x.id)], [
     'operations', 'load', 'consumption', 'archive', 'outages', 'equipment',
-    'alertSettings', 'substationName', 'feederNames', 'feederAllowances', 'topology', 'feederSchedules',
+    'alertSettings', 'substationName', 'feederNames', 'feederAllowances', 'topology', 'feederSchedules', 'offDuty',
   ]);
   const snapshot = new Map(plan.map((item) => [item.key, store.get(item.key) ?? null]));
   const preflight = sandbox.restoreStoragePreflight(plan, snapshot, null);
@@ -2718,13 +2724,13 @@ test('restore preview lists every section, counts, and missing sections to clear
     'Feeder operations', 'Hourly load readings', 'Monthly consumption',
     'Historical report archive', 'Outage and fault register', 'Equipment inspections',
     'Alert settings', 'Substation name', 'Feeder names', 'Feeder allowances',
-    'Feeder configuration', 'Feeder schedules',
+    'Feeder configuration', 'Feeder schedules', 'Off duty pause history',
   ]) assert.match(preview, new RegExp(label));
   assert.match(preview, /Feeder operations: present in backup, 3 event\(s\) — REPLACE/);
   assert.match(preview, /Hourly load readings: present in backup, 1 dated day\(s\), 27 reading\(s\)/);
   assert.match(preview, /Historical report archive: MISSING from backup — CLEAR.*archive will be emptied/);
   assert.match(preview, /Alert settings: MISSING from backup — CLEAR.*default settings/);
-  assert.match(preview, /WARNING: This older backup is missing 9 section\(s\)/);
+  assert.match(preview, /WARNING: This older backup is missing 10 section\(s\)/);
   assert.match(preview, /Available storage could not be estimated/);
   assert.match(indexHtml, /showAppConfirm\(restorePreviewText\(parsed,plan,preflight\),\{title:'Restore this backup\?',confirmLabel:'Restore records',destructive:true\}\)/);
   assert.match(indexHtml, /downloadBackup\('_SAFETY_BEFORE_RESTORE'\)/,
@@ -2919,7 +2925,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v66/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v67/);
 });
 
 
@@ -3011,18 +3017,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v66': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v67': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v66').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v67').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v66': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v67': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -3034,12 +3040,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v66': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v67': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v66').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v67').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -3063,18 +3069,18 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v66').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v67').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v66',
+    'bedc-substation-logbook-pwa-v67',
   ]);
   assert.equal(sw.self.claimed, true);
 
   const versionReplies = [];
   await sw.dispatchLifecycle('message', { data: { type: 'GET_VERSION' }, ports: [{ postMessage: (data) => versionReplies.push(data) }] });
-  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v66' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v67' }]);
   await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
   assert.equal(sw.self.skipWaitingCalls, 1);
 });
@@ -3202,7 +3208,7 @@ function loadPwaFunctions({ capacitor = null } = {}) {
 test('PWA update notice activates waiting worker and reloads only once', async () => {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v66' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v67' }); } };
   let updateCalls = 0;
   const registrationListeners = {};
   const registration = {
@@ -3227,7 +3233,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 
   const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
   assert.ok(banner, 'waiting worker shows an update notice');
-  assert.match(banner.children[0].textContent, /newer version.*update v66/);
+  assert.match(banner.children[0].textContent, /newer version.*update v67/);
   assert.equal(updateCalls, 1, 'checks for updates on load');
   assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
   pwa.documentListeners.visibilitychange();
@@ -3256,7 +3262,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 async function setupPwaUpdate() {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v66' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v67' }); } };
   const registration = {
     waiting: waitingWorker,
     installing: null,
@@ -3324,7 +3330,7 @@ test('PWA update confirm coalesces a successor worker into one consent', async (
     addEventListener(type, handler) { this.listeners[type] = handler; },
     postMessage(message, ports) {
       successorMessages.push(message);
-      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v66' });
+      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v67' });
     },
   };
   registration.installing = successor;
@@ -3875,6 +3881,7 @@ test('zero allowance produces only exhausted alert and Trends wording is current
     latestHourlyReading: () => null,
     phaseImbalance: () => null,
     currentState: () => ({ states: { '11a': true }, used: { '11a': 5 * 3600000 } }),
+    isOffDutyPaused: () => false,
   };
   vm.createContext(sandbox);
   vm.runInContext(extractFunction(indexHtml, 'collectOperationalAlerts'), sandbox);
@@ -4048,7 +4055,7 @@ test('phase 7 static IDs are unique and banners are deduplicated', () => {
   assert.match(indexHtml, /id="trendEnergyDynamic"/);
   assert.match(indexHtml, /function showAppErrorBanner\(message\)/);
   assert.match(indexHtml, /document\.getElementById\('appErrorBanner'\)/);
-  assert.match(indexHtml, /existingBanner\.dataset\.alertCount!==String\(alertCount\)/);
+  assert.match(indexHtml, /existingBanner\.dataset\.alertCount!==bannerKey/);
   assert.match(indexHtml, /warningEl\.textContent!==warningText/);
   assert.match(indexHtml, /document\.getElementById\('pwaUpdateBanner'\)/);
 });
@@ -4059,7 +4066,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v66/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v67/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -4114,7 +4121,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v66/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v67/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -4236,7 +4243,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v66/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v67/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -4505,6 +4512,7 @@ test('rollover succeeds when the post-save Trends refresh fails', async () => {
       removeItem: (key) => store.delete(key),
     },
     localDateKey: () => '2026-12-14',
+    isOffDutyPaused: () => false,
     operationalDateForData: () => '2026-12-13',
     completedOperationalDates: () => ['2026-12-13'],
     formatDateKey: (dateKey) => dateKey,
@@ -4632,6 +4640,7 @@ test('rollover consumption fill is transactional and guarded', async () => {
         removeItem: (key) => store.delete(key),
       },
       localDateKey: () => '2026-12-16',
+      isOffDutyPaused: () => false,
       operationalDateForData: () => '2026-12-15',
       completedOperationalDates: () => ['2026-12-15'],
       formatDateKey: (dateKey) => dateKey,
@@ -4811,7 +4820,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v66/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v67/);
 
   const elements = {};
   const makeElement = () => ({
@@ -5121,7 +5130,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v66/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v67/);
 });
 
 
@@ -5173,7 +5182,7 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v66/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v67/);
 });
 
 const scheduleTime = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
@@ -5189,6 +5198,7 @@ function scheduleApp({
   names = {},
   topology,
   dataset,
+  offDutyData,
 } = {}) {
   const app = loadAppFunctions({}, {
     data: { start: scheduleTime(22, 0), operationalDate: '2026-12-22', events: structuredClone(events) },
@@ -5197,6 +5207,7 @@ function scheduleApp({
     feederAllowanceHistory: history,
     feederNames: names,
     topology,
+    offDutyData,
   });
   app.feederSchedules = structuredClone(dataset || app.defaultScheduleDataset(activatedAt, names, topology || app.topology));
   app.scheduleAutomationReady = true;
@@ -5599,4 +5610,140 @@ test('schedule backup validation, restore plan and older backup compatibility', 
     override: true, overrideReason: 'Operational need', overrideReasons: ['scheduled-off'],
   });
   assert.equal(sandbox.validateBackup(validEvent), true);
+});
+
+test('Off Duty pause excludes availability and allowance and freezes exhaustion', () => {
+  const offDutyData = {
+    version: 1,
+    periods: [{ id: 'pause-1', startedAt: scheduleTime(22, 2), endedAt: scheduleTime(22, 5) }],
+  };
+  const app = scheduleApp({
+    nowMs: scheduleTime(22, 6),
+    offDutyData,
+    events: [
+      scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control'),
+      scheduleEvent('orho-on', '11a', 'ON', scheduleTime(22, 0), 2, 'control'),
+    ],
+  });
+  const replayed = app.replayOperationalDay('2026-12-22', scheduleTime(22, 6));
+  assert.equal(replayed.totals['11a'].on, 3 * 3600000, '00:00-02:00 and 05:00-06:00 only');
+  assert.equal(replayed.totals['11a'].off, 0, 'paused time is not monitored OFF time');
+  assert.equal(replayed.used['11a'], 3 * 3600000);
+  assert.equal(app.activeDurationMs(scheduleTime(22, 0), scheduleTime(22, 6)), 3 * 3600000);
+  assert.equal(app.isOffDutyAt(scheduleTime(22, 4)), true);
+  assert.equal(app.isOffDutyAt(scheduleTime(22, 5)), false);
+
+  const longPause = scheduleApp({
+    nowMs: scheduleTime(22, 11),
+    offDutyData: {
+      version: 1,
+      periods: [{ id: 'pause-long', startedAt: scheduleTime(22, 2), endedAt: scheduleTime(22, 10) }],
+    },
+    events: [
+      scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control'),
+      scheduleEvent('orho-on', '11a', 'ON', scheduleTime(22, 0), 2, 'control'),
+    ],
+  });
+  const simulated = longPause.simulateTimeline(
+    longPause.data.events, scheduleTime(22, 0), scheduleTime(22, 14),
+    longPause.feederAllowanceHistory, longPause.feederAllowances,
+  );
+  const exhaustion = simulated.find((event) => event.source === 'automatic-exhaustion');
+  assert.equal(exhaustion.time, scheduleTime(22, 13),
+    '2 hours before pause plus 3 hours after resume reaches the 5 hour allowance at 13:00');
+});
+
+test('Off Duty pause stops schedule automation, alerts and notifications without backfill', () => {
+  const paused = scheduleApp({
+    nowMs: scheduleTime(22, 10),
+    offDutyData: {
+      version: 1,
+      periods: [{ id: 'pause-open', startedAt: scheduleTime(22, 8), endedAt: null }],
+    },
+    events: [scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control')],
+  });
+  assert.equal(paused.isOffDutyPaused(scheduleTime(22, 10)), true);
+  assert.equal(paused.reconcileScheduleAutomation(scheduleTime(22, 10)), 0);
+  assert.deepEqual([...paused.collectOperationalAlerts()], []);
+  assert.deepEqual([...paused.plannedNotifications(scheduleTime(22, 10))], []);
+  assert.equal(paused.loadSlotFeederStatus(9, '11b', '2026-12-22').text, 'Off Duty');
+
+  const resumed = scheduleApp({
+    nowMs: scheduleTime(22, 15),
+    offDutyData: {
+      version: 1,
+      periods: [{ id: 'pause-closed', startedAt: scheduleTime(22, 8), endedAt: scheduleTime(22, 14) }],
+    },
+    events: [
+      scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control'),
+      scheduleEvent('orho-manual-off', '11a', 'OFF', scheduleTime(22, 7, 30), 2, 'control'),
+    ],
+  });
+  resumed.reconcileScheduleAutomation(scheduleTime(22, 15));
+  const automatic = automaticScheduleEvents(resumed);
+  assert.ok(!automatic.some((event) => event.feeder === '11b' && event.time === scheduleTime(22, 9)),
+    'Fed. Polytechnic scheduled ON period inside the pause is not backfilled');
+  assert.ok(automatic.some((event) => event.feeder === '11a' && event.action === 'ON' && event.time === scheduleTime(22, 14)),
+    'Orhoerha/Emonu current scheduled ON period starts at resume');
+});
+
+test('Off Duty resume override reasons and backup history are validated', () => {
+  const app = scheduleApp({ nowMs: scheduleTime(22, 14) });
+  assert.deepEqual(
+    [...app.resumeOverrideReasons('11b', { '33': false, '11b': true }, scheduleTime(22, 14), { '11b': 0 })],
+    ['33kv-off', 'scheduled-off'],
+  );
+  assert.equal(app.normalizeOffDutyData({
+    version: 1,
+    periods: [
+      { id: 'a', startedAt: 10, endedAt: null },
+      { id: 'b', startedAt: 20, endedAt: 30 },
+    ],
+  }), null, 'an open pause must be the last period');
+  assert.equal(app.normalizeOffDutyData({
+    version: 1,
+    periods: [
+      { id: 'a', startedAt: 10, endedAt: 30 },
+      { id: 'b', startedAt: 20, endedAt: 40 },
+    ],
+  }), null, 'pause periods must not overlap');
+
+  const { sandbox } = loadStorageFunctions();
+  sandbox.__setConsumption(sandbox.blankConsumption());
+  sandbox.__setOffDuty({
+    version: 1,
+    periods: [{ id: 'pause-backup', startedAt: scheduleTime(22, 8), endedAt: null }],
+  });
+  const backup = JSON.parse(JSON.stringify(sandbox.buildBackup()));
+  assert.equal(backup.records.offDuty.periods.length, 1);
+  assert.equal(sandbox.validateBackup(structuredClone(backup)), true);
+  const plan = sandbox.restoreDatasetPlan(structuredClone(backup));
+  const offDutyPlan = plan.find((item) => item.id === 'offDuty');
+  assert.equal(offDutyPlan.present, true);
+  assert.match(offDutyPlan.countText, /1 pause period\(s\), currently paused/);
+
+  const older = structuredClone(backup);
+  delete older.records.offDuty;
+  older.counts = sandbox.backupRecordCounts(older.records);
+  older.checksum = sandbox.backupChecksumText(
+    sandbox.canonicalBackupText(sandbox.backupChecksumPayload(older)),
+  );
+  assert.equal(sandbox.validateBackup(structuredClone(older)), true,
+    'pre-Off-Duty version 3 backup remains valid');
+  const olderPlan = sandbox.restoreDatasetPlan(structuredClone(older));
+  assert.match(olderPlan.find((item) => item.id === 'offDuty').action,
+    /off duty pause history will be cleared/);
+
+  const invalid = structuredClone(backup);
+  invalid.records.offDuty.periods[0].endedAt = scheduleTime(22, 7);
+  invalid.counts = sandbox.backupRecordCounts(invalid.records);
+  invalid.checksum = sandbox.backupChecksumText(
+    sandbox.canonicalBackupText(sandbox.backupChecksumPayload(invalid)),
+  );
+  assert.throws(() => sandbox.validateBackup(invalid), /off duty pause history is invalid/);
+  assert.match(indexHtml, /id="offDutyToggle"/);
+  assert.match(indexHtml, /id="dashboardOffDutyBanner"/);
+  assert.match(indexHtml, /id="logOffDutyBanner"/);
+  assert.match(indexHtml, /id="offDutyResumeModal"/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v67/);
 });
