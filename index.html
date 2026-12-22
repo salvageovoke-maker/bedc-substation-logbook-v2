@@ -769,8 +769,8 @@ input,select,textarea{font-size:16px}
         <div class="alert-setting"><label for="lowAllowanceThreshold">Low supply allowance warning</label><select id="lowAllowanceThreshold"><option value="30">30 minutes remaining</option><option value="60" selected>1 hour remaining</option><option value="120">2 hours remaining</option><option value="180">3 hours remaining</option><option value="300">5 hours remaining</option></select><small>Warns when an 11kV feeder is ON and its remaining allowance reaches this threshold.</small></div>
         <div class="alert-setting"><label for="phaseImbalanceThreshold">Phase current imbalance threshold</label><select id="phaseImbalanceThreshold"><option value="10">10%</option><option value="15">15%</option><option value="20" selected>20%</option><option value="25">25%</option><option value="30">30%</option></select><small>Uses the latest hourly R, Y and B current readings for each feeder.</small></div>
       </div>
-      <div class="alert-actions"><button class="btn-primary" id="saveAlertSettingsBtn" type="button">Save alert settings</button><button class="btn-light" id="enableBrowserAlertsBtn" type="button">Enable notifications</button></div>
-      <div class="muted" id="alertSettingsStatus" aria-live="polite" style="margin-top:8px">Alerts remain visible in this page. Enable notifications for low allowance, allowance exhausted, rollover overdue and inspection due alerts. Android notifications are scheduled on this device; browser notifications work only where the browser permits them.</div>
+      <div class="alert-actions"><button class="btn-primary" id="saveAlertSettingsBtn" type="button">Save alert settings</button><button class="btn-light" id="enableBrowserAlertsBtn" type="button">Enable notifications</button><button class="btn-light" id="testNotificationBtn" type="button">Send test notification</button></div>
+      <div class="muted" id="alertSettingsStatus" aria-live="polite" style="margin-top:8px">Alerts remain visible in this page. Enable notifications for all active operational alerts. The Android app schedules selected future alerts on this device. The PWA sends active alerts through its service worker while it is open; it cannot reliably schedule future alerts while closed.</div>
     </div>
     <div class="trend-warning">These are advisory logbook alerts. They do not replace substation alarms, protection indications, switching instructions or approved operating procedures. Android may delay notifications if notification or exact-alarm permission is off, or if device battery restrictions stop the app.</div>
   </section>
@@ -4797,19 +4797,19 @@ function collectOperationalAlerts(){
  const completedDays=completedOperationalDates(operationalDateForData(),localDateKey());
  if(completedDays.length)alerts.push({level:'warning',title:'Operational day rollover overdue',detail:completedDays.length+' completed day'+(completedDays.length===1?'':'s')+' ('+completedDays.map(d=>formatDateKey(d)).join(', ')+') still need'+(completedDays.length===1?'s':'')+' archiving. Feeder state and allowance are split at midnight; use Start New Day when ready.',target:'log',notificationKey:'rollover-overdue:'+completedDays[0]});
  const undatedCount=typeof loadData!=='undefined'?countLoadReadings(loadData).undated:0;
- if(undatedCount)alerts.push({level:'warning',title:'Undated legacy load readings preserved',detail:undatedCount+' reading'+(undatedCount===1?' has':'s have')+' no reliable date and '+(undatedCount===1?'is':'are')+' not counted in daily reports. Select the correct date in Load and assign them.',target:'load'});
+ if(undatedCount)alerts.push({level:'warning',title:'Undated legacy load readings preserved',detail:undatedCount+' reading'+(undatedCount===1?' has':'s have')+' no reliable date and '+(undatedCount===1?'is':'are')+' not counted in daily reports. Select the correct date in Load and assign them.',target:'load',notificationKey:'undated-load-readings:'+undatedCount});
  for(const f of activeOutgoing()){
   const left=Math.max(0,allowanceAt(f.id,now())*3600000-r.used[f.id]);
   if(r.states[f.id]&&left===0)alerts.push({level:'critical',title:`${f.name}: allowance exhausted`,detail:'The feeder allowance has been exhausted. A further ON event is an override and requires a reason.',target:'log',notificationKey:'allowance-exhausted:'+f.id+':'+localDateKey()});
   else if(r.states[f.id]&&left<=threshold*60000)alerts.push({level:left<=15*60000?'critical':'warning',title:`${f.name}: low supply allowance`,detail:`${fmtDuration(left)} remaining. Monitor the allowance and follow the approved operating procedure.`,target:'log',notificationKey:'low-allowance:'+f.id+':'+localDateKey()});
  }
- if(typeof faultRecords!=='undefined')faultRecords.filter(x=>x.restoredAt===null).forEach(x=>alerts.push({level:'warning',title:`Ongoing outage: ${faultFeederName(x.feeder)}`,detail:`${x.cause}. Open for ${faultDuration(x.startAt,null)}. ${x.description||'No additional description recorded.'}`,target:'faults'}));
+ if(typeof faultRecords!=='undefined')faultRecords.filter(x=>x.restoredAt===null).forEach(x=>alerts.push({level:'warning',title:`Ongoing outage: ${faultFeederName(x.feeder)}`,detail:`${x.cause}. Open for ${faultDuration(x.startAt,null)}. ${x.description||'No additional description recorded.'}`,target:'faults',notificationKey:'ongoing-outage:'+x.id+':'+x.startAt}));
  if(typeof equipmentRecords!=='undefined'){
-  equipmentRecords.filter(x=>x.condition==='defect'&&x.status!=='closed').forEach(x=>alerts.push({level:'critical',title:`Equipment defect: ${x.name}`,detail:`${x.category}. ${x.observations} Follow-up: ${x.status==='open'?'action pending':'monitor'}.`,target:'equipment'}));
-  equipmentRecords.filter(x=>x.condition==='attention'&&x.status!=='closed').forEach(x=>alerts.push({level:'warning',title:`Equipment requires attention: ${x.name}`,detail:`${x.category}. ${x.observations}`,target:'equipment'}));
+  equipmentRecords.filter(x=>x.condition==='defect'&&x.status!=='closed').forEach(x=>alerts.push({level:'critical',title:`Equipment defect: ${x.name}`,detail:`${x.category}. ${x.observations} Follow-up: ${x.status==='open'?'action pending':'monitor'}.`,target:'equipment',notificationKey:'equipment-defect:'+x.id+':'+x.status}));
+  equipmentRecords.filter(x=>x.condition==='attention'&&x.status!=='closed').forEach(x=>alerts.push({level:'warning',title:`Equipment requires attention: ${x.name}`,detail:`${x.category}. ${x.observations}`,target:'equipment',notificationKey:'equipment-attention:'+x.id+':'+x.status}));
   const today=localDateKey();equipmentRecords.filter(x=>x.nextDue&&isValidDateKey(x.nextDue)&&x.nextDue<=today&&x.status!=='closed').forEach(x=>alerts.push({level:'warning',title:`Inspection due: ${x.name}`,detail:`Next inspection date was ${x.nextDue}.`,target:'equipment',notificationKey:'inspection-due:'+x.id+':'+x.nextDue}));
  }
- activeOutgoing().forEach(f=>{const m=LEGACY_LOAD_MAP[f.id],values=latestHourlyReading([m.R,m.Y,m.B]),pct=phaseImbalance(values);if(pct!==null&&pct>=alertSettings.phaseImbalancePercent)alerts.push({level:'warning',title:`${f.name}: phase current imbalance`,detail:`Latest complete hourly phase readings: R ${values[0]}A, Y ${values[1]}A, B ${values[2]}A. Calculated imbalance is ${pct.toFixed(1)}%, above the ${alertSettings.phaseImbalancePercent}% threshold.`,target:'load'});});
+ activeOutgoing().forEach(f=>{const m=LEGACY_LOAD_MAP[f.id],values=latestHourlyReading([m.R,m.Y,m.B]),pct=phaseImbalance(values);if(pct!==null&&pct>=alertSettings.phaseImbalancePercent)alerts.push({level:'warning',title:`${f.name}: phase current imbalance`,detail:`Latest complete hourly phase readings: R ${values[0]}A, Y ${values[1]}A, B ${values[2]}A. Calculated imbalance is ${pct.toFixed(1)}%, above the ${alertSettings.phaseImbalancePercent}% threshold.`,target:'load',notificationKey:'phase-imbalance:'+f.id+':'+localDateKey()});});
  return alerts;
 }
 
@@ -4903,12 +4903,30 @@ function localNotificationsPlugin(){
   return (capacitor.Plugins&&capacitor.Plugins.LocalNotifications)||null;
  }catch(e){return null;}
 }
+async function showWebNotification(title,body,key,target){
+ const options={body,tag:key,icon:'icon-192.png',badge:'icon-192.png',data:{target:target||'alerts'}};
+ const serviceWorker=typeof navigator!=='undefined'?navigator.serviceWorker:null;
+ if(serviceWorker&&serviceWorker.ready){
+  const registration=await serviceWorker.ready;
+  if(registration&&typeof registration.showNotification==='function'){
+   await registration.showNotification(title,options);
+   return 'service-worker';
+  }
+ }
+ if(typeof Notification!=='undefined'){
+  new Notification(title,options);
+  return 'browser';
+ }
+ throw new Error('Notifications are not supported in this browser.');
+}
 async function syncOperationalNotifications(){
  if(notificationSyncInFlight)return notificationSyncInFlight;
  notificationSyncInFlight=(async()=>{
   try{
    const plans=plannedNotifications(now());
+   const activeAlerts=collectOperationalAlerts().filter(alert=>alert.notificationKey);
    const desired=new Map(plans.map(plan=>[plan.key,plan]));
+   for(const alert of activeAlerts)desired.set(alert.notificationKey,{key:alert.notificationKey});
    let stateChanged=false;
    for(const key of Object.keys(notificationState.delivered)){
     if(!desired.has(key)){delete notificationState.delivered[key];stateChanged=true;}
@@ -4972,13 +4990,24 @@ async function syncOperationalNotifications(){
     return {ok:true,scheduled:toSchedule.length,cancelled:stale.length};
    }
    if(typeof Notification!=='undefined'&&Notification.permission==='granted'){
-    for(const plan of plans){
-     if(plan.active&&!notificationState.delivered[plan.key]){
-      new Notification(plan.title,{body:plan.body,tag:plan.key});
-      notificationState.delivered[plan.key]=now();
-      stateChanged=true;
+    let sent=0;
+    for(const alert of activeAlerts){
+     if(!notificationState.delivered[alert.notificationKey]){
+      try{
+       await showWebNotification(alert.title,alert.detail,alert.notificationKey,alert.target);
+       notificationState.delivered[alert.notificationKey]=now();
+       stateChanged=true;sent++;
+      }catch(e){
+       if(stateChanged)saveNotificationState();
+       const status=$('alertSettingsStatus');
+       if(status)status.textContent='Notification delivery failed: '+(e.message||'The browser did not post the notification.')+' Alerts remain visible in this page.';
+       return {ok:false,reason:'web-notification',error:e,sent};
+      }
      }
     }
+    if(stateChanged)saveNotificationState();
+    lastNotificationSyncSignature=activeAlerts.map(alert=>alert.notificationKey).sort().join(';');
+    return {ok:true,sent};
    }
    if(stateChanged)saveNotificationState();
    lastNotificationSyncSignature=plans.map(plan=>plan.key+':'+notificationSignature(plan)).sort().join(';');
@@ -5026,13 +5055,35 @@ async function enableOperationalNotifications(){
   const permission=await Notification.requestPermission();
   if(permission==='granted'){
    lastNotificationSyncSignature='';
-   await syncOperationalNotifications();
-   status.textContent='Browser notifications are enabled for active selected alerts while this browser permits them. The Android app schedules future alerts on the device.';
+   const result=await syncOperationalNotifications();
+   if(result&&result.ok===false)return;
+   status.textContent='PWA notifications are enabled for all active operational alerts while the PWA is open. The Android app schedules selected future alerts on the device.';
   }else{
    status.textContent='Notification permission was not granted. Alerts remain visible in this page.';
   }
  }catch(e){
   status.textContent='The browser could not request notification permission. Alerts remain visible in this page.';
+ }
+}
+async function sendTestNotification(){
+ const status=$('alertSettingsStatus');
+ const plugin=localNotificationsPlugin();
+ try{
+  if(plugin){
+   let permission=await plugin.checkPermissions();
+   if(!permission||permission.display!=='granted')permission=await plugin.requestPermissions();
+   if(!permission||permission.display!=='granted')throw new Error('Notification permission was not granted.');
+   await plugin.schedule({notifications:[{id:notificationIdForKey('test-notification:'+now()),title:'BEDC Logbook test notification',body:'Notifications are working on this device.',schedule:{at:new Date(now()+1000),allowWhileIdle:true},extra:{key:'test-notification'}}]});
+  }else{
+   if(typeof Notification==='undefined')throw new Error('This browser does not support notifications.');
+   let permission=Notification.permission;
+   if(permission!=='granted')permission=await Notification.requestPermission();
+   if(permission!=='granted')throw new Error('Notification permission was not granted.');
+   await showWebNotification('BEDC Logbook test notification','Notifications are working in this PWA.','test-notification:'+now(),'alerts');
+  }
+  status.textContent='Test notification sent. Check the top of your screen and notification shade.';
+ }catch(e){
+  status.textContent='Test notification failed: '+(e.message||'The device did not post the notification.');
  }
 }
 function renderOperationalAlerts(){
@@ -5050,11 +5101,15 @@ $('alertsList').addEventListener('click',event=>{
 $('refreshAlertsBtn').onclick=renderOperationalAlerts;
 $('saveAlertSettingsBtn').onclick=saveAlertSettings;
 $('enableBrowserAlertsBtn').onclick=enableOperationalNotifications;
+$('testNotificationBtn').onclick=sendTestNotification;
 alertSettings=loadAlertSettings();
 $('lowAllowanceThreshold').value=String(alertSettings.lowAllowanceMinutes);
 $('phaseImbalanceThreshold').value=String(alertSettings.phaseImbalancePercent);
 loadFeederSchedules();suspendIneligibleSchedules();refreshFeederModel();renderTopologySettings();renderScheduleSettings();syncFeederSelects();
 syncOperationalNotifications();
+setInterval(()=>{syncOperationalNotifications();},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncOperationalNotifications();});
+window.addEventListener('focus',()=>{syncOperationalNotifications();});
 
 
 
