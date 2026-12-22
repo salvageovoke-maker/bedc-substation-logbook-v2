@@ -2570,8 +2570,8 @@ function render(options){
  lastLiveEventSignature=liveEventSignature();
 }
 function renderReport(){
- const dateKey=operationalDateForData(),r=replayOperationalDay(dateKey),overrides=overrideEventsForDate(dateKey);
- $('reports').innerHTML='<div class="report-grid">'+FEEDERS.map(f=>`<div class="report"><h3>${feederEscape(f.name)}</h3><div class="report-row"><span>Total ON time</span><b data-report-on="${f.id}">${fmtDuration(r.totals[f.id].on)}</b></div><div class="report-row"><span>Total OFF time</span><b data-report-off="${f.id}">${fmtDuration(r.totals[f.id].off)}</b></div><div class="report-total"><span>Monitored time</span><span data-report-monitored="${f.id}">${fmtDuration(r.totals[f.id].on+r.totals[f.id].off)}</span></div></div>`).join('')+'</div>'+(overrides.length?'<div class="report" style="margin-top:12px"><h3>Overrides</h3>'+overrides.map(e=>`<div class="report-row"><span>${dateTime(e.time)} · ${feederEscape(feederName(e.feeder))} ON (${feederEscape(overrideReasonLabels(e.overrideReasons))})</span><b>${feederEscape(e.overrideReason||'')}</b></div>`).join('')+'</div>':'');
+ const dateKey=operationalDateForData(),r=replayOperationalDay(dateKey);
+ $('reports').innerHTML='<div class="report-grid">'+FEEDERS.map(f=>`<div class="report"><h3>${feederEscape(f.name)}</h3><div class="report-row"><span>Total ON time</span><b data-report-on="${f.id}">${fmtDuration(r.totals[f.id].on)}</b></div><div class="report-row"><span>Total OFF time</span><b data-report-off="${f.id}">${fmtDuration(r.totals[f.id].off)}</b></div><div class="report-total"><span>Monitored time</span><span data-report-monitored="${f.id}">${fmtDuration(r.totals[f.id].on+r.totals[f.id].off)}</span></div></div>`).join('')+'</div>';
 }
 function renderLive(){
  refreshFeederModel();
@@ -3459,9 +3459,7 @@ function buildDailyReport(dateKey=selectedLoadDate){
   const value=latest?`${formatReadingNumber(latest.value)}MWh`:'Nil';
   return reportableIncomers.length===1?`Incomer Energy = ${value}`:`${inc.name} Energy = ${value}`;
  }).join('\n');
- const overrides=overrideEventsForDate(dateKey);
- const overrideLines=overrides.length?'\n\n*Overrides*\n'+overrides.map(e=>`${dateTime(e.time)} ${feederName(e.feeder)} ON (${overrideReasonLabels(e.overrideReasons)}): ${e.overrideReason||''}`).join('\n'):'';
- return `*${substationShortName()} Daily Availability Report on*\n*${formatDateKey(dateKey,'slash')}*\n\n${sections.join('\n\n')}\n\n*${feederName('33')}*\nAvailability = ${abrakaOn===0?'Nil':fmtDuration(abrakaOn)}${incomerEnergyLines?'\n'+incomerEnergyLines:''}${overrideLines}`;
+ return `*${substationShortName()} Daily Availability Report on*\n*${formatDateKey(dateKey,'slash')}*\n\n${sections.join('\n\n')}\n\n*${feederName('33')}*\nAvailability = ${abrakaOn===0?'Nil':fmtDuration(abrakaOn)}${incomerEnergyLines?'\n'+incomerEnergyLines:''}`;
 }
 function reportQualityTime(index){
  return String((index+1)%24).padStart(2,'0')+':00';
