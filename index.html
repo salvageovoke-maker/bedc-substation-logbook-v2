@@ -369,7 +369,7 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .schedule-hour{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid #cbd8e0;border-radius:9px;background:#fff;color:#536a79;font-size:12px;font-weight:800;cursor:pointer}
 .schedule-hour input{width:19px;height:19px;accent-color:#26704c}
 .schedule-hour:has(input:checked){background:#e7f5ec;border-color:#7db894;color:#175c38}
-.schedule-summary{margin-top:11px;font-size:12px;line-height:1.55;color:#40596b}
+.schedule-summary{margin-top:11px;font-size:12px;line-height:1.55;color:#40596b}.schedule-card-text{display:inline-block;margin:0 0 10px;padding:5px 9px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(0,0,0,.28);color:#fff;font-size:13px;font-weight:700;line-height:1.35}
 .schedule-warning{color:#8a5a00;font-weight:800}
 @media(max-width:700px){.schedule-controls{grid-template-columns:1fr}.schedule-hours{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
@@ -2389,7 +2389,7 @@ function feederCard(f,r){
  <div class="status"><span class="lamp ${on?'on':''}" data-live-lamp aria-hidden="true"></span><b data-live-status>${on?'ON · Supply available':'OFF · No supply'}</b><span class="tag off" data-live-lock ${lock?'':'hidden'}>Allowance exhausted</span></div>
  <div class="control"><button class="btn-on" data-switch="${f.id}:ON" ${on?'disabled':''}>${!on&&f.id!=='33'&&(lock||!r.states['33']||schedule?.desired==='OFF')?'ON (override)':'ON'}</button><button class="btn-off" data-switch="${f.id}:OFF" ${!on?'disabled':''}>OFF</button></div>
  ${f.budget===null?`<div class="metrics"><div class="metric"><small>Today ON time</small><strong data-live-on>${fmtDuration(r.totals[f.id].on)}</strong></div><div class="metric"><small>Today OFF time</small><strong data-live-off>${fmtDuration(r.totals[f.id].off)}</strong></div></div>`:
- `<div class="muted" data-live-schedule style="margin:0 0 10px">${feederEscape(scheduleText)}</div><div class="timer-card"><div class="donut" data-live-donut style="--progress:${progress}%"><div><strong data-live-remaining>${fmtDuration(rem).replace('hrs ','h ').replace('mins','m')}</strong><small>REMAINING</small></div></div><div class="timer-info"><strong data-live-allowance>${f.budget/3600000} hour supply allowance</strong><p data-live-timer-note>${lock?'Allowance exhausted. An override ON requires a reason.':on?'Countdown running while feeder is ON.':'Countdown paused while feeder is OFF.'}</p><p data-live-used>Used today: ${fmtDuration(used)}</p></div></div>`}
+ `<div class="schedule-card-text" data-live-schedule>${feederEscape(scheduleText)}</div><div class="timer-card"><div class="donut" data-live-donut style="--progress:${progress}%"><div><strong data-live-remaining>${fmtDuration(rem).replace('hrs ','h ').replace('mins','m')}</strong><small>REMAINING</small></div></div><div class="timer-info"><strong data-live-allowance>${f.budget/3600000} hour supply allowance</strong><p data-live-timer-note>${lock?'Allowance exhausted. An override ON requires a reason.':on?'Countdown running while feeder is ON.':'Countdown paused while feeder is OFF.'}</p><p data-live-used>Used today: ${fmtDuration(used)}</p></div></div>`}
  </article>`;
 }
 let lastLiveEventSignature='';
