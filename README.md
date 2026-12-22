@@ -1,5 +1,9 @@
 # BEDC Substation Logbook PWA
 
+## Unreleased Off Duty pause
+
+Settings now includes a manual **Off Duty** pause switch, with a paused banner on Dashboard and Log. While paused, automatic schedule records, alert notifications and rollover warnings stop, feeder switching and manual record creation are disabled, and the paused period is excluded from availability and feeder allowance use. Records, reports, settings and backups remain available. Resuming asks for the current 33kV supply and feeder states, records changed states at the resume time, requires an override reason where the confirmed state is an override, and does not backfill automatic operations for the off duty period. Pause history is included in backups; older backups restore with no pause history. This web update uses PWA cache v67 while app version remains 1.4.0. The signed Android APK will lag behind until a later release and signed build are approved.
+
 ## Unreleased Isolator schedule pill fix
 
 Isolator feeder cards no longer show an empty schedule pill. Normal feeder cards keep the clear white semibold schedule text on a dark pill background. Records, schedule rules and calculations are unchanged. This web update uses PWA cache v66 while app version remains 1.4.0.

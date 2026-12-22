@@ -371,6 +371,13 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .schedule-hour:has(input:checked){background:#e7f5ec;border-color:#7db894;color:#175c38}
 .schedule-summary{margin-top:11px;font-size:12px;line-height:1.55;color:#40596b}.schedule-card-text:empty{display:none}.schedule-card-text{display:inline-block;margin:0 0 10px;padding:5px 9px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(0,0,0,.28);color:#fff;font-size:13px;font-weight:700;line-height:1.35}
 .schedule-warning{color:#8a5a00;font-weight:800}
+.off-duty-banner{margin:0 0 14px;padding:12px 14px;border-radius:11px;background:#e8f1f7;border:1px solid #9db8ca;color:#244e68;font-size:13px;line-height:1.5}
+.off-duty-banner strong{display:block;font-size:14px}
+.off-duty-switch{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;font-weight:800;color:#20394a;cursor:pointer}
+.off-duty-switch input{width:24px;height:24px;accent-color:#26704c}
+.resume-state-grid{display:grid;gap:10px;margin:12px 0}
+.resume-state-grid label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:750;color:#536a79}
+.resume-state-grid select,.resume-state-grid textarea{width:100%;border:1px solid #cbd8e0;border-radius:9px;padding:10px 11px;background:#fff;color:#20394a;font:inherit}
 @media(max-width:700px){.schedule-controls{grid-template-columns:1fr}.schedule-hours{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 
@@ -493,6 +500,7 @@ input,select,textarea{font-size:16px}
         </div>
       </div>
       <div class="dashboard-body">
+        <div class="off-duty-banner" id="dashboardOffDutyBanner" hidden></div>
         <div class="alert-banner" id="dashboardAlertBanner"><strong>Operational alerts loading…</strong></div>
         <div class="section-head" style="margin-bottom:11px">
           <div><div class="eyebrow" style="color:#668092">Operational overview</div><div class="muted" id="dashboardUpdated">Live summary of feeder status and recorded load data.</div></div>
@@ -520,6 +528,7 @@ input,select,textarea{font-size:16px}
     </div>
   </div>
 
+  <div class="off-duty-banner" id="logOffDutyBanner" hidden></div>
   <div class="grid" id="feederCards"></div>
 
   <section class="section">
@@ -786,6 +795,11 @@ input,select,textarea{font-size:16px}
       <div class="muted" id="substationNameStatus" role="status" aria-live="polite" style="margin-top:9px">Current name: Orogun Injection Substation</div>
     </div>
     <div class="trend-card" style="margin-top:14px">
+      <div class="trend-card-head"><div><h3>Off Duty Pause</h3><p>Pause automatic schedule records, alert notifications and rollover warnings while you are off duty. Records and settings stay saved, and the paused period does not count toward availability or feeder allowance.</p></div></div>
+      <label class="off-duty-switch" for="offDutyToggle"><input id="offDutyToggle" type="checkbox"> Off Duty</label>
+      <div class="muted" id="offDutyStatus" role="status" aria-live="polite" style="margin-top:8px">Off Duty pause is off.</div>
+    </div>
+    <div class="trend-card" style="margin-top:14px">
       <div class="trend-card-head"><div><h3>11kV Feeder Configuration</h3><p>Choose one or two 11kV incomers, configure up to two outgoing feeders under each, and set each outgoing feeder's name and independent supply allowance.</p></div></div>
       <div id="topologySettingsHost"></div>
     </div>
@@ -840,6 +854,17 @@ input,select,textarea{font-size:16px}
  </div>
 </div>
 
+<div class="modal-backdrop" id="offDutyResumeModal">
+ <div class="modal" role="dialog" aria-modal="true" aria-labelledby="offDutyResumeTitle" aria-describedby="offDutyResumeNote">
+  <h3 id="offDutyResumeTitle">Resume from Off Duty</h3>
+  <div class="note" id="offDutyResumeNote">Confirm the current supply and feeder states. Changed states will be recorded at the resume time. No automatic operations will be backfilled for the off duty period.</div>
+  <div class="resume-state-grid" id="offDutyResumeStates"></div>
+  <div class="field"><label for="offDutyResumeReason">Override reason (required only if a feeder is ON during 33kV OFF, allowance exhaustion or scheduled OFF)</label><textarea id="offDutyResumeReason" maxlength="500" rows="3" placeholder="Enter the reason if the confirmed state is an override"></textarea></div>
+  <div class="form-validation" id="offDutyResumeStatus" role="alert" aria-live="assertive" hidden></div>
+  <div class="modal-actions"><button type="button" class="btn-light" id="cancelOffDutyResume">Stay Off Duty</button><button type="button" class="btn-primary" id="confirmOffDutyResume">Resume duty</button></div>
+ </div>
+</div>
+
 <div class="modal-backdrop" id="sessionModal">
  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sessionModalTitle" aria-describedby="sessionModalNote">
   <h3 id="sessionModalTitle">Change session start time</h3>
@@ -857,6 +882,7 @@ const FEEDER_NAMES_KEY='bedc_substation_feeder_names_v1';
 const FEEDER_ALLOWANCES_KEY='bedc_substation_feeder_allowances_v1';
 const TOPOLOGY_KEY='bedc_substation_feeder_topology_v1';
 const SCHEDULE_KEY='bedc_substation_feeder_schedules_v1';
+const OFF_DUTY_KEY='bedc_substation_off_duty_v1';
 const LEGACY_ALLOWANCES={'11a':5,'11b':16};
 const LEGACY_NAME_IDS=['11a','11b'];
 // Storage protection: damaged saved data is copied to a recovery key and the
@@ -874,7 +900,8 @@ const STORAGE_LABELS={
  'bedc_substation_feeder_names_v1':'feeder names',
  'bedc_substation_feeder_allowances_v1':'feeder allowances',
  'bedc_substation_feeder_topology_v1':'feeder configuration',
- 'bedc_substation_feeder_schedules_v1':'feeder schedules'
+ 'bedc_substation_feeder_schedules_v1':'feeder schedules',
+ 'bedc_substation_off_duty_v1':'off duty pause history'
 };
 const storageBlocked=new Map();
 // Cross-view protection: remember the exact stored value this view last read
@@ -1583,6 +1610,99 @@ function suspendIneligibleSchedules(){
  }
  return changed?saveFeederSchedules(next):true;
 }
+let offDutyData={version:1,periods:[]};
+let offDutyReady=false;
+function normalizeOffDutyData(value){
+ if(!isPlainObject(value)||value.version!==1||!Array.isArray(value.periods)||value.periods.length>10000)return null;
+ const periods=[];const ids=new Set();let previousEnd=0;
+ for(const period of value.periods){
+  if(!isPlainObject(period)||typeof period.id!=='string'||!period.id.trim()||period.id.length>128||ids.has(period.id)||!Number.isFinite(period.startedAt)||period.startedAt<0||period.startedAt<previousEnd)return null;
+  if(period.endedAt!==null&&(!Number.isFinite(period.endedAt)||period.endedAt<period.startedAt))return null;
+  ids.add(period.id);
+  periods.push({id:period.id,startedAt:period.startedAt,endedAt:period.endedAt});
+  previousEnd=period.endedAt===null?Infinity:period.endedAt;
+ }
+ if(periods.some((period,index)=>period.endedAt===null&&index!==periods.length-1))return null;
+ return {version:1,periods};
+}
+function loadOffDutyData(){
+ const stored=readStoredJson(OFF_DUTY_KEY);
+ if(stored.missing){offDutyData={version:1,periods:[]};offDutyReady=true;return offDutyData;}
+ if(!stored.ok){offDutyData={version:1,periods:[]};offDutyReady=false;return offDutyData;}
+ const normalized=normalizeOffDutyData(stored.value);
+ if(!normalized){rejectStoredShape(OFF_DUTY_KEY,stored.raw);offDutyData={version:1,periods:[]};offDutyReady=false;return offDutyData;}
+ offDutyData=normalized;offDutyReady=true;return offDutyData;
+}
+function saveOffDutyData(next){
+ const normalized=normalizeOffDutyData(next);
+ if(!normalized||!writeStored(OFF_DUTY_KEY,normalized))return false;
+ offDutyData=normalized;offDutyReady=true;return true;
+}
+function currentOffDutyPeriod(dataset=offDutyData){
+ const periods=dataset&&Array.isArray(dataset.periods)?dataset.periods:[];
+ const last=periods[periods.length-1];
+ return last&&last.endedAt===null?last:null;
+}
+function isOffDutyPaused(at=Date.now(),dataset=offDutyData){
+ const period=currentOffDutyPeriod(dataset);
+ return !!period&&at>=period.startedAt;
+}
+function isOffDutyAt(time,dataset=offDutyData){
+ if(!Number.isFinite(time)||!dataset||!Array.isArray(dataset.periods))return false;
+ return dataset.periods.some(period=>time>=period.startedAt&&(period.endedAt===null||time<period.endedAt));
+}
+function offDutyIntervals(from,to,dataset=offDutyData){
+ if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from||!dataset||!Array.isArray(dataset.periods))return [];
+ return dataset.periods.map(period=>({
+  start:Math.max(from,period.startedAt),
+  end:Math.min(to,period.endedAt===null?to:period.endedAt)
+ })).filter(interval=>interval.end>interval.start);
+}
+function offDutyOverlapMs(from,to,dataset=offDutyData){
+ return offDutyIntervals(from,to,dataset).reduce((sum,interval)=>sum+(interval.end-interval.start),0);
+}
+function activeDurationMs(from,to,dataset=offDutyData){
+ if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return 0;
+ return Math.max(0,(to-from)-offDutyOverlapMs(from,to,dataset));
+}
+function offDutyBannerText(){
+ const period=currentOffDutyPeriod();
+ return period?'Off Duty pause is on since '+dateTime(period.startedAt)+'. Automatic schedule records, alert notifications and rollover warnings are paused. Feeder switching is disabled until you resume in Settings.':'';
+}
+function renderOffDutyControls(){
+ const paused=isOffDutyPaused();
+ const toggle=$('offDutyToggle');
+ if(toggle&&toggle.checked!==paused)toggle.checked=paused;
+ const status=$('offDutyStatus');
+ if(status)status.textContent=!offDutyReady?'Off Duty pause history could not be read. Restore a known-good backup before changing it.':paused?offDutyBannerText():'Off Duty pause is off. Automatic schedule records, alerts and rollover warnings are active.';
+ for(const id of ['dashboardOffDutyBanner','logOffDutyBanner']){
+  const banner=$(id);
+  if(!banner)continue;
+  banner.hidden=!paused;
+  banner.innerHTML=paused?'<strong>Off Duty</strong>'+feederEscape(offDutyBannerText()):'';
+ }
+ const startButton=$('startNewDayBtn');
+ if(startButton)startButton.disabled=paused;
+ for(const id of ['manualBtn','manualBtn2','resetBtn','editSessionBtn']){
+  const button=$(id);
+  if(button)button.disabled=paused;
+ }
+}
+async function pauseOffDuty(){
+ if(isOffDutyPaused()){renderOffDutyControls();return true;}
+ if(!offDutyReady){await showAppAlert('Off Duty pause history could not be read. Restore a known-good backup before changing it. No records were changed.',{title:'Off Duty pause unavailable'});renderOffDutyControls();return false;}
+ const startedAt=Date.now();
+ const next={version:1,periods:[...offDutyData.periods,{id:uid(),startedAt,endedAt:null}]};
+ if(!saveOffDutyData(next)){
+  await showAppAlert('The Off Duty pause could not be saved. Reload the latest records or export a backup and free up device storage. No pause was started.',{title:'Off Duty pause not saved'});
+  renderOffDutyControls();return false;
+ }
+ scheduleReconcileCache={signature:'',nextDue:0};
+ if(typeof syncOperationalNotifications==='function')syncOperationalNotifications();
+ render();renderOffDutyControls();
+ if(typeof renderOperationalAlerts==='function')renderOperationalAlerts();
+ return true;
+}
 function allOperationalFeeders(){return [{id:'33',name:feederName('33'),budget:null},...activeOutgoing().map(f=>({id:f.id,name:f.name,budget:f.allowance*3600000,incomer:f.incomer,slot:f.slot}))];}
 let FEEDERS=allOperationalFeeders();
 function refreshFeederModel(){FEEDERS=allOperationalFeeders();}
@@ -1835,6 +1955,7 @@ function eventSourceLabel(source){
  if(typeof source==='string'&&source.startsWith('automatic-exhaustion'))return 'Supply allowance exhausted';
  if(source==='automatic-33kv-trip')return 'Automatic 33kV trip';
  if(source==='automatic-schedule')return 'Automatic schedule';
+ if(source==='off-duty-resume')return 'Off Duty resume state';
  if(source==='operational-day-carryover')return 'Carried across midnight';
  if(source==='manual')return 'Manual entry';
  return 'Control panel';
@@ -1876,7 +1997,7 @@ function replayRange(rangeStart,rangeEnd,includeEnd=false){
   if(e.time<start)states[e.feeder]=e.action==='ON';
  }
  const last={'33':start,'11a':start,'11b':start,'11c':start,'11d':start};
- function accrue(id,t){const duration=Math.max(0,t-last[id]);totals[id][states[id]?'on':'off']+=duration;last[id]=Math.max(last[id],t);}
+ function accrue(id,t){const duration=activeDurationMs(last[id],t);totals[id][states[id]?'on':'off']+=duration;last[id]=Math.max(last[id],t);}
  for(const e of events){
   if(e.time<start)continue;
   if(includeEnd?e.time>end:e.time>=end)break;
@@ -1938,7 +2059,7 @@ function simulateTimeline(inputEvents,start,until,history=feederAllowanceHistory
   if(e.feeder==='33'){
    const wasOn=supplyOn;
    supplyOn=e.action==='ON';
-   if(wasOn&&!supplyOn){
+   if(wasOn&&!supplyOn&&e.source!=='off-duty-resume'){
     let tripIndex=0;
     for(const id of ids){
      if(!feederStates[id])continue;
@@ -1973,17 +2094,22 @@ function simulateTimeline(inputEvents,start,until,history=feederAllowanceHistory
    .filter(x=>x&&x.feeder===id&&Number.isFinite(x.effectiveAt))
    .map(x=>x.effectiveAt)
    .sort((a,b)=>a-b);
+  const offDutyBoundaries=(offDutyData&&Array.isArray(offDutyData.periods)?offDutyData.periods:[])
+   .flatMap(period=>[period.startedAt,period.endedAt])
+   .filter(time=>Number.isFinite(time))
+   .sort((a,b)=>a-b);
 
   const advance=to=>{
    while(last<to){
     const midnight=nextLocalMidnightTimestamp(last);
     const nextAllowanceChange=allowanceChanges.find(time=>time>last);
-    const boundary=Math.min(midnight,nextAllowanceChange===undefined?to:nextAllowanceChange);
+    const nextOffDutyBoundary=offDutyBoundaries.find(time=>time>last);
+    const boundary=Math.min(midnight,nextAllowanceChange===undefined?to:nextAllowanceChange,nextOffDutyBoundary===undefined?to:nextOffDutyBoundary);
     const segmentEnd=Math.min(to,boundary);
     const segmentDay=localDateKey(last);
     if(segmentDay!==currentDay){currentDay=segmentDay;used=0;}
 
-    if(state&&!exhaustedDays.has(currentDay)){
+    if(state&&!exhaustedDays.has(currentDay)&&!isOffDutyAt(last)){
      const budget=allowanceAt(id,last,history,current)*3600000;
      if(used>=budget){
       if(!exemptUntilOff){
@@ -2111,7 +2237,11 @@ function scheduleCandidateForSegment(segment,events,simulatedEvents,nowMs){
  for(const entry of feederAllowanceHistory||[]){
   if(entry.feeder===segment.feeder&&entry.effectiveAt>=effectiveStart&&entry.effectiveAt<segment.end&&entry.effectiveAt<=nowMs)candidateTimes.add(entry.effectiveAt);
  }
+ for(const period of offDutyData&&Array.isArray(offDutyData.periods)?offDutyData.periods:[]){
+  if(Number.isFinite(period.endedAt)&&period.endedAt>=effectiveStart&&period.endedAt<segment.end&&period.endedAt<=nowMs)candidateTimes.add(period.endedAt);
+ }
  for(const time of [...candidateTimes].sort((a,b)=>a-b)){
+  if(isOffDutyAt(time))continue;
   if(interventions.some(event=>event.time<=time))break;
   const supplyOn=stateBeforeEvent(simulatedEvents,'33',time,Infinity);
   if(!supplyOn)continue;
@@ -2141,8 +2271,9 @@ function scheduleCandidateForSegment(segment,events,simulatedEvents,nowMs){
 }
 function reconcileScheduleAutomation(nowMs=now()){
  if(!scheduleAutomationReady||!feederSchedules||!data||!Array.isArray(data.events))return 0;
- if(storageBlocked.has(SCHEDULE_KEY)||storageBlocked.has(KEY)||storageStale.has(SCHEDULE_KEY)||storageStale.has(KEY))return 0;
- const signature=JSON.stringify([data.start,data.events,feederSchedules,feederAllowanceHistory,feederAllowances,feederNames,topology]);
+ if(isOffDutyPaused(nowMs))return 0;
+ if(storageBlocked.has(SCHEDULE_KEY)||storageBlocked.has(KEY)||storageStale.has(SCHEDULE_KEY)||storageStale.has(KEY)||storageBlocked.has(OFF_DUTY_KEY)||storageStale.has(OFF_DUTY_KEY))return 0;
+ const signature=JSON.stringify([data.start,data.events,feederSchedules,offDutyData,feederAllowanceHistory,feederAllowances,feederNames,topology]);
  if(signature===scheduleReconcileCache.signature&&nowMs<scheduleReconcileCache.nextDue)return 0;
  const eligible=activeOutgoing().filter(feeder=>!isIsolatorOutgoing(feeder));
  if(!eligible.length)return 0;
@@ -2175,9 +2306,9 @@ function reconcileScheduleAutomation(nowMs=now()){
   }
   if(!insertedThisPass)break;
  }
- const futureTimes=[nextScheduleHourBoundary(nowMs),feederSchedules.activatedAt,...Object.values(feederSchedules.feeders||{}).flatMap(record=>(record.history||[]).map(entry=>entry.effectiveAt)),...data.events.map(event=>event.time),...(feederAllowanceHistory||[]).map(entry=>entry.effectiveAt)].filter(time=>Number.isFinite(time)&&time>nowMs);
+ const futureTimes=[nextScheduleHourBoundary(nowMs),feederSchedules.activatedAt,...Object.values(feederSchedules.feeders||{}).flatMap(record=>(record.history||[]).map(entry=>entry.effectiveAt)),...data.events.map(event=>event.time),...(feederAllowanceHistory||[]).map(entry=>entry.effectiveAt),...(offDutyData&&Array.isArray(offDutyData.periods)?offDutyData.periods.map(period=>period.endedAt):[])].filter(time=>Number.isFinite(time)&&time>nowMs);
  scheduleReconcileCache={
-  signature:JSON.stringify([data.start,data.events,feederSchedules,feederAllowanceHistory,feederAllowances,feederNames,topology]),
+  signature:JSON.stringify([data.start,data.events,feederSchedules,offDutyData,feederAllowanceHistory,feederAllowances,feederNames,topology]),
   nextDue:futureTimes.length?Math.min(...futureTimes):nextScheduleHourBoundary(nowMs)
  };
  return inserted;
@@ -2191,7 +2322,7 @@ function duplicateEventPairs(events){
  const pairs=[],lastByFeeder={};
  for(const e of sortedEvents(events)){
   const previous=lastByFeeder[e.feeder];
-  if(previous&&previous.action===e.action)pairs.push({first:previous,second:e});
+  if(previous&&previous.action===e.action&&e.source!=='off-duty-resume')pairs.push({first:previous,second:e});
   lastByFeeder[e.feeder]=e;
  }
  return pairs;
@@ -2215,7 +2346,7 @@ function allowanceUsedBeforeEvent(id,time,order,events,start){
   const end=Math.max(cursor,to);
   while(cursor<end){
    const segmentEnd=Math.min(end,nextLocalMidnightTimestamp(cursor));
-   if(state&&localDateKey(cursor)===candidateDay)used+=segmentEnd-cursor;
+   if(state&&localDateKey(cursor)===candidateDay)used+=activeDurationMs(cursor,segmentEnd);
    cursor=segmentEnd;
   }
   last=Math.max(last,to);
@@ -2238,7 +2369,7 @@ function overrideRequirementsForEvents(events,start,history=feederAllowanceHisto
   if(!stateBeforeEvent(events,'33',e.time,order))reasons.push('33kv-off');
   const used=allowanceUsedBeforeEvent(e.feeder,e.time,order,events,start);
   if(used>=allowanceAt(e.feeder,e.time,history,current)*3600000-0.001)reasons.push('allowance-exhausted');
-  if(e.source!=='automatic-schedule'&&typeof scheduleStateAt==='function'&&feederSchedules&&e.time>=feederSchedules.activatedAt&&activeOutgoing().some(f=>f.id===e.feeder)&&!isIsolatorOutgoing(e.feeder)&&scheduleStateAt(e.feeder,e.time).desired==='OFF')reasons.push('scheduled-off');
+  if(e.source!=='automatic-schedule'&&typeof scheduleStateAt==='function'&&feederSchedules&&e.time>=feederSchedules.activatedAt&&activeOutgoing().some(f=>f.id===e.feeder)&&!isIsolatorOutgoing(e.feeder)&&scheduleStateAt(e.feeder,e.time).desired==='OFF'&&!isOffDutyAt(e.time))reasons.push('scheduled-off');
   requirements.set(e.id,reasons);
  }
  return requirements;
@@ -2296,7 +2427,7 @@ function validateSwitchEvent(candidate,existingEvents=data.events,options){
   used=allowanceUsedBeforeEvent(candidate.feeder,candidate.time,candidateOrder,beforeSim,start);
   allowance=allowanceAt(candidate.feeder,candidate.time,history,current);
   if(used>=allowance*3600000-0.001)reasons.push('allowance-exhausted');
-  if(typeof scheduleStateAt==='function'&&feederSchedules&&candidate.time>=feederSchedules.activatedAt&&activeOutgoing().some(f=>f.id===candidate.feeder)&&!isIsolatorOutgoing(candidate.feeder)&&scheduleStateAt(candidate.feeder,candidate.time).desired==='OFF')reasons.push('scheduled-off');
+  if(typeof scheduleStateAt==='function'&&feederSchedules&&candidate.time>=feederSchedules.activatedAt&&activeOutgoing().some(f=>f.id===candidate.feeder)&&!isIsolatorOutgoing(candidate.feeder)&&scheduleStateAt(candidate.feeder,candidate.time).desired==='OFF'&&!isOffDutyAt(candidate.time))reasons.push('scheduled-off');
  }
  const reason=String(candidate.overrideReason||options.reason||'').trim();
  if(reasons.length&&!reason){
@@ -2364,6 +2495,7 @@ function remaining(id){
  return Math.max(0,allowanceAt(id,now())*3600000-replay(now()).used[id]);
 }
 async function switchFeeder(id,action){
+ if(isOffDutyPaused()){await showAppAlert('Off Duty pause is on. Resume duty in Settings before switching a feeder.',{title:'Off Duty'});return;}
  const time=now();
  let candidate={feeder:id,action,time,source:'control'};
  let validation=validateSwitchEvent(candidate,data.events,{now:time});
@@ -2383,13 +2515,14 @@ function feederCard(f,r){
  const timer=f.budget===null?'No time limit':fmtDuration(rem);
  const lock=f.budget!==null&&rem<=0;
  const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);
- const scheduleText=schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):'';
+ const paused=isOffDutyPaused();
+ const scheduleText=paused?'Off Duty paused':schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):'';
  return `<article class="card" data-feeder-card="${f.id}">
  <h2>${feederEscape(f.name)}</h2><div class="sub">${f.id==='33'?'33kV incomer':'11kV outgoing feeder'}</div>
  <div class="status"><span class="lamp ${on?'on':''}" data-live-lamp aria-hidden="true"></span><b data-live-status>${on?'ON · Supply available':'OFF · No supply'}</b><span class="tag off" data-live-lock ${lock?'':'hidden'}>Allowance exhausted</span></div>
- <div class="control"><button class="btn-on" data-switch="${f.id}:ON" ${on?'disabled':''}>${!on&&f.id!=='33'&&(lock||!r.states['33']||schedule?.desired==='OFF')?'ON (override)':'ON'}</button><button class="btn-off" data-switch="${f.id}:OFF" ${!on?'disabled':''}>OFF</button></div>
+ <div class="control"><button class="btn-on" data-switch="${f.id}:ON" ${on||paused?'disabled':''}>${!on&&f.id!=='33'&&(lock||!r.states['33']||schedule?.desired==='OFF')?'ON (override)':'ON'}</button><button class="btn-off" data-switch="${f.id}:OFF" ${!on||paused?'disabled':''}>OFF</button></div>
  ${f.budget===null?`<div class="metrics"><div class="metric"><small>Today ON time</small><strong data-live-on>${fmtDuration(r.totals[f.id].on)}</strong></div><div class="metric"><small>Today OFF time</small><strong data-live-off>${fmtDuration(r.totals[f.id].off)}</strong></div></div>`:
- `${scheduleText?`<div class="schedule-card-text" data-live-schedule>${feederEscape(scheduleText)}</div>`:''}<div class="timer-card"><div class="donut" data-live-donut style="--progress:${progress}%"><div><strong data-live-remaining>${fmtDuration(rem).replace('hrs ','h ').replace('mins','m')}</strong><small>REMAINING</small></div></div><div class="timer-info"><strong data-live-allowance>${f.budget/3600000} hour supply allowance</strong><p data-live-timer-note>${lock?'Allowance exhausted. An override ON requires a reason.':on?'Countdown running while feeder is ON.':'Countdown paused while feeder is OFF.'}</p><p data-live-used>Used today: ${fmtDuration(used)}</p></div></div>`}
+ `${scheduleText?`<div class="schedule-card-text" data-live-schedule>${feederEscape(scheduleText)}</div>`:''}<div class="timer-card"><div class="donut" data-live-donut style="--progress:${progress}%"><div><strong data-live-remaining>${fmtDuration(rem).replace('hrs ','h ').replace('mins','m')}</strong><small>REMAINING</small></div></div><div class="timer-info"><strong data-live-allowance>${f.budget/3600000} hour supply allowance</strong><p data-live-timer-note>${paused?'Off Duty pause is on. Allowance countdown is paused.':lock?'Allowance exhausted. An override ON requires a reason.':on?'Countdown running while feeder is ON.':'Countdown paused while feeder is OFF.'}</p><p data-live-used>Used today: ${fmtDuration(used)}</p></div></div>`}
  </article>`;
 }
 let lastLiveEventSignature='';
@@ -2402,11 +2535,12 @@ function liveEventSignature(){
 function setLiveText(element,text){if(element&&element.textContent!==text)element.textContent=text;}
 function updateOperationalClock(){
  const operationalDate=operationalDateForData(),todayKey=localDateKey(),completedDays=completedOperationalDates(operationalDate,todayKey);
- setLiveText($('sessionInfo'),'Operational day: '+formatDateKey(operationalDate)+' · Session started: '+dateTime(data.start)+(storageAvailable?'':' · Storage unavailable in this browser view'));
+ setLiveText($('sessionInfo'),'Operational day: '+formatDateKey(operationalDate)+' · Session started: '+dateTime(data.start)+(isOffDutyPaused()?' · Off Duty paused':'')+(storageAvailable?'':' · Storage unavailable in this browser view'));
  const dayWarning=$('operationalDayWarning');
  if(dayWarning){
   let warning='';
-  if(completedDays.length)warning='Rollover overdue: '+completedDays.length+' completed operational day'+(completedDays.length===1?'':'s')+' ('+completedDays.map(d=>formatDateKey(d)).join(', ')+') still need'+(completedDays.length===1?'s':'')+' to be archived. Feeder state and allowance are already split at midnight. Use Start New Day to archive each completed day.';
+  if(isOffDutyPaused())warning='';
+  else if(completedDays.length)warning='Rollover overdue: '+completedDays.length+' completed operational day'+(completedDays.length===1?'':'s')+' ('+completedDays.map(d=>formatDateKey(d)).join(', ')+') still need'+(completedDays.length===1?'s':'')+' to be archived. Feeder state and allowance are already split at midnight. Use Start New Day to archive each completed day.';
   else if(operationalDate>todayKey)warning='The operational date is in the future ('+formatDateKey(operationalDate)+'). Check the session start date before recording events.';
   if(dayWarning.hidden!==!warning)dayWarning.hidden=!warning;
   setLiveText(dayWarning,warning);
@@ -2432,6 +2566,7 @@ function render(options){
  document.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openModal(b.dataset.edit)));
  document.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteEvent(b.dataset.delete)));
  if(reportVisible)renderReport();
+ renderOffDutyControls();
  lastLiveEventSignature=liveEventSignature();
 }
 function renderReport(){
@@ -2451,9 +2586,10 @@ function renderLive(){
   setLiveText(card.querySelector('[data-live-status]'),on?'ON · Supply available':'OFF · No supply');
   const lockEl=card.querySelector('[data-live-lock]');if(lockEl&&lockEl.hidden===lock)lockEl.hidden=!lock;
   const onBtn=card.querySelector('[data-switch="'+f.id+':ON"]'),offBtn=card.querySelector('[data-switch="'+f.id+':OFF"]');
-  const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);const scheduleEl=card.querySelector('[data-live-schedule]');const scheduleText=schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):'';if(scheduleEl){scheduleEl.hidden=!scheduleText;setLiveText(scheduleEl,scheduleText);}
-  if(onBtn){if(onBtn.disabled!==!!on)onBtn.disabled=!!on;setLiveText(onBtn,!on&&f.id!=='33'&&(lock||!r.states['33']||schedule?.desired==='OFF')?'ON (override)':'ON');}
-  if(offBtn&&offBtn.disabled===!!on)offBtn.disabled=!on;
+  const paused=isOffDutyPaused();
+  const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);const scheduleEl=card.querySelector('[data-live-schedule]');const scheduleText=paused?'Off Duty paused':schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):'';if(scheduleEl){scheduleEl.hidden=!scheduleText;setLiveText(scheduleEl,scheduleText);}
+  if(onBtn){const disabled=!!on||paused;if(onBtn.disabled!==disabled)onBtn.disabled=disabled;setLiveText(onBtn,!on&&f.id!=='33'&&(lock||!r.states['33']||schedule?.desired==='OFF')?'ON (override)':'ON');}
+  if(offBtn){const disabled=!on||paused;if(offBtn.disabled!==disabled)offBtn.disabled=disabled;}
   setLiveText(card.querySelector('[data-live-on]'),fmtDuration(r.totals[f.id].on));
   setLiveText(card.querySelector('[data-live-off]'),fmtDuration(r.totals[f.id].off));
   if(f.budget!==null){
@@ -2461,7 +2597,7 @@ function renderLive(){
    if(donut&&donut.style.getPropertyValue('--progress')!==progress+'%')donut.style.setProperty('--progress',progress+'%');
    setLiveText(card.querySelector('[data-live-remaining]'),fmtDuration(rem).replace('hrs ','h ').replace('mins','m'));
    setLiveText(card.querySelector('[data-live-allowance]'),(f.budget/3600000)+' hour supply allowance');
-   setLiveText(card.querySelector('[data-live-timer-note]'),lock?'Allowance exhausted. An override ON requires a reason.':on?'Countdown running while feeder is ON.':'Countdown paused while feeder is OFF.');
+   setLiveText(card.querySelector('[data-live-timer-note]'),paused?'Off Duty pause is on. Allowance countdown is paused.':lock?'Allowance exhausted. An override ON requires a reason.':on?'Countdown running while feeder is ON.':'Countdown paused while feeder is OFF.');
    setLiveText(card.querySelector('[data-live-used]'),'Used today: '+fmtDuration(used));
   }
  }
@@ -2548,7 +2684,120 @@ document.addEventListener('keydown',event=>{
  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
  else if(!activeModalBackdrop.contains(document.activeElement)){event.preventDefault();first.focus();}
 });
+function openOffDutyResumeModal(){
+ if(!isOffDutyPaused()){renderOffDutyControls();return;}
+ refreshFeederModel();
+ const states=currentState().states;
+ $('offDutyResumeStates').innerHTML=FEEDERS.map(feeder=>`<label for="offDutyResume_${feeder.id}">${feederEscape(feeder.name)}<select id="offDutyResume_${feeder.id}"><option value="ON" ${states[feeder.id]?'selected':''}>ON</option><option value="OFF" ${states[feeder.id]?'':'selected'}>OFF</option></select></label>`).join('');
+ $('offDutyResumeReason').value='';
+ clearFormValidation('offDutyResumeStatus');
+ openModalDialog($('offDutyResumeModal'),$('offDutyResume_33'),()=>closeOffDutyResumeModal());
+}
+function closeOffDutyResumeModal(restoreFocus=true){
+ closeModalDialog($('offDutyResumeModal'),restoreFocus);
+ renderOffDutyControls();
+}
+function resumeOverrideReasons(feederId,selectedStates,endedAt,usedToday){
+ if(feederId==='33'||!selectedStates[feederId])return [];
+ const reasons=[];
+ if(!selectedStates['33'])reasons.push('33kv-off');
+ if((usedToday[feederId]||0)>=allowanceAt(feederId,endedAt)*3600000-0.001)reasons.push('allowance-exhausted');
+ if(feederSchedules&&endedAt>=feederSchedules.activatedAt&&activeOutgoing().some(f=>f.id===feederId)&&!isIsolatorOutgoing(feederId)&&scheduleStateAt(feederId,endedAt).desired==='OFF')reasons.push('scheduled-off');
+ return reasons;
+}
+async function confirmOffDutyResume(){
+ const period=currentOffDutyPeriod();
+ if(!period){closeOffDutyResumeModal(false);return;}
+ if(storageBlocked.has(OFF_DUTY_KEY)||storageStale.has(OFF_DUTY_KEY)||storageBlocked.has(KEY)||storageStale.has(KEY)||storageBlocked.has(SCHEDULE_KEY)||storageStale.has(SCHEDULE_KEY)){
+  showFormValidation('offDutyResumeStatus','Records changed in another tab or view, or damaged saved data is protected. Reload the latest records before resuming.');
+  return;
+ }
+ const endedAt=Date.now();
+ const selectedStates={};
+ for(const feeder of FEEDERS)selectedStates[feeder.id]=$('offDutyResume_'+feeder.id)?.value==='ON';
+ const reason=$('offDutyResumeReason').value.trim();
+ const before=currentState();
+ const reasonsByFeeder={};
+ for(const feeder of activeOutgoing())reasonsByFeeder[feeder.id]=resumeOverrideReasons(feeder.id,selectedStates,endedAt,before.used);
+ const overrideFeeders=Object.entries(reasonsByFeeder).filter(([,reasons])=>reasons.length);
+ if(overrideFeeders.length&&!reason){
+  const labels=overrideFeeders.map(([id,reasons])=>feederName(id)+' ('+overrideReasonLabels(reasons)+')').join(', ');
+  showFormValidation('offDutyResumeStatus','Enter an override reason for '+labels+'.','offDutyResumeReason');
+  return;
+ }
+ const events=[];
+ let order=nextEventOrder(data.events);
+ for(const feeder of FEEDERS){
+  const changed=!!before.states[feeder.id]!==!!selectedStates[feeder.id];
+  const reasons=reasonsByFeeder[feeder.id]||[];
+  if(!changed&&!reasons.length)continue;
+  const event={
+   id:uniqueEventId(new Set([...data.events.map(item=>item.id),...events.map(item=>item.id)])),
+   feeder:feeder.id,
+   action:selectedStates[feeder.id]?'ON':'OFF',
+   time:endedAt,
+   source:'off-duty-resume',
+   order:order++
+  };
+  if(reasons.length){event.override=true;event.overrideReason=reason;event.overrideReasons=[...reasons];}
+  events.push(event);
+ }
+ const timelineCheck=validateTimelineChange(data.events,[...data.events,...events],data.start,endedAt,feederAllowanceHistory,feederAllowances,null);
+ if(!timelineCheck.ok){showFormValidation('offDutyResumeStatus',timelineCheck.error);return;}
+ const nextSchedules=JSON.parse(JSON.stringify(feederSchedules));
+ let schedulesChanged=false;
+ for(const feeder of activeOutgoing().filter(item=>!isIsolatorOutgoing(item))){
+  const schedule=scheduleStateAt(feeder.id,endedAt,nextSchedules);
+  if(!schedule.desired||selectedStates[feeder.id]===(schedule.desired==='ON'))continue;
+  const segment=scheduleSegments(feeder.id,endedAt,endedAt,nextSchedules)[0];
+  if(!segment)continue;
+  const record=nextSchedules.feeders[feeder.id];
+  if(record&&!record.deletedPeriods[segment.key]){
+   record.deletedPeriods[segment.key]={deletedAt:endedAt};
+   schedulesChanged=true;
+  }
+ }
+ const nextOffDuty={version:1,periods:offDutyData.periods.map(item=>item.id===period.id?{...item,endedAt}:item)};
+ const previousOffDuty=JSON.parse(JSON.stringify(offDutyData));
+ const previousSchedules=JSON.parse(JSON.stringify(feederSchedules));
+ const previousData=JSON.parse(JSON.stringify(data));
+ const nextData=JSON.parse(JSON.stringify(data));
+ nextData.events=[...nextData.events,...events].sort(compareEvents);
+ const todayKey=localDateKey(endedAt);
+ if(operationalDateForData(nextData)>=localDateKey(period.startedAt)&&operationalDateForData(nextData)<todayKey){
+  nextData.operationalDate=todayKey;
+  nextData.lastRolloverDate=addDaysToDateKey(todayKey,-1);
+ }
+ let schedulesSaved=false,offDutySaved=false;
+ try{
+  if(schedulesChanged){
+   if(!saveFeederSchedules(nextSchedules))throw new Error('schedule suppression could not be saved');
+   schedulesSaved=true;
+  }
+  if(!saveOffDutyData(nextOffDuty))throw new Error('Off Duty resume could not be saved');
+  offDutySaved=true;
+  data=nextData;
+  normalizeTimeline();
+  if(!save())throw new Error('resume state records could not be saved');
+ }catch(error){
+  data=previousData;
+  if(offDutySaved)saveOffDutyData(previousOffDuty);
+  if(schedulesSaved)saveFeederSchedules(previousSchedules);
+  showFormValidation('offDutyResumeStatus','Resume was not completed: '+error.message+'. You are still Off Duty. Reload the latest records or export a backup and free up device storage.');
+  renderOffDutyControls();
+  return;
+ }
+ scheduleReconcileCache={signature:'',nextDue:0};
+ closeModalDialog($('offDutyResumeModal'),false);
+ if(typeof setSelectedLoadDate==='function')setSelectedLoadDate(todayKey);
+ render();renderOffDutyControls();
+ if(typeof renderOperationalAlerts==='function')renderOperationalAlerts();
+ if(typeof syncOperationalNotifications==='function')syncOperationalNotifications();
+ const status=$('offDutyStatus');
+ if(status)status.textContent='Duty resumed at '+dateTime(endedAt)+'. Current states were confirmed and no automatic operations were backfilled for the off duty period.';
+}
 async function openModal(id=null){
+ if(isOffDutyPaused()&&!id){await showAppAlert('Off Duty pause is on. Resume duty in Settings before adding a feeder record.',{title:'Off Duty'});return;}
  editingId=id;clearFormValidation('manualFormStatus');
  $('modalTitle').textContent=id?'Edit log record':'Add manual record';
  $('modalNote').textContent=id?'Change the event timestamp, feeder or action. The event will be repositioned chronologically and calculations will be updated.':'Manual events are inserted into the timeline and affect subsequent states, timers and calculations.';
@@ -2624,6 +2873,13 @@ $('saveSessionStart').onclick=async()=>{
 };
 
 $('manualBtn').onclick=()=>openModal();$('manualBtn2').onclick=()=>openModal();
+$('offDutyToggle').onchange=event=>{
+ if(event.target.checked)pauseOffDuty();
+ else{event.target.checked=true;openOffDutyResumeModal();}
+};
+$('cancelOffDutyResume').onclick=()=>closeOffDutyResumeModal();
+$('confirmOffDutyResume').onclick=confirmOffDutyResume;
+$('offDutyResumeModal').addEventListener('click',e=>{if(e.target===$('offDutyResumeModal'))closeOffDutyResumeModal();});
 $('cancelModal').onclick=closeModal;$('saveManual').onclick=saveManual;
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal();});
 $('calcBtn').onclick=()=>{reportVisible=true;renderReport();};
@@ -2754,6 +3010,7 @@ function loadSlotTimestamp(index,dateKey=selectedLoadDate){
 }
 function loadSlotFeederStatus(index,feederId,dateKey=selectedLoadDate,events=sorted()){
  const slotTime=loadSlotTimestamp(index,dateKey);
+ if(isOffDutyAt(slotTime))return {disabled:true,text:'Off Duty'};
  let incomerOn=false;
  const feederOn={'11a':false,'11b':false,'11c':false,'11d':false};
  for(const event of events){
@@ -2781,6 +3038,7 @@ function loadSlotInService(index,field,dateKey=selectedLoadDate,events=sorted())
  const feederId=loadFieldFeederId(field);
  if(!feederId)return false;
  const slotTime=loadSlotTimestamp(index,dateKey),hourStart=slotTime-3600000;
+ if(isOffDutyAt(slotTime))return false;
  let incomerOn=false;
  const feederOn={'11a':false,'11b':false,'11c':false,'11d':false};
  for(const event of events){
@@ -3121,12 +3379,13 @@ function dashboardEnergy(field){
 }
 function renderDashboard(){
  const r=currentState(),todayReplay=replayOperationalDay(localDateKey()),alertCount=typeof collectOperationalAlerts==='function'?collectOperationalAlerts().length:0;
- const existingBanner=$('dashboardAlertBanner');if(existingBanner&&existingBanner.dataset.alertCount!==String(alertCount)){existingBanner.dataset.alertCount=String(alertCount);existingBanner.innerHTML=alertCount?`<strong>${alertCount} active operational alert${alertCount===1?'':'s'}</strong><button type="button" class="btn-light" id="dashboardViewAlerts">Review alerts</button>`:'<strong>No active operational alerts</strong>';existingBanner.style.display='flex';const b=$('dashboardViewAlerts');if(b)b.onclick=()=>showPage('alerts');} lastLiveAlertCount=alertCount;lastLiveAlertCheck=Date.now();
+ const paused=isOffDutyPaused();
+ const existingBanner=$('dashboardAlertBanner');const bannerKey=alertCount+':'+paused;if(existingBanner&&existingBanner.dataset.alertCount!==bannerKey){existingBanner.dataset.alertCount=bannerKey;existingBanner.innerHTML=paused?'<strong>Off Duty pause is on</strong><span>Alert notifications and rollover warnings are paused.</span>':alertCount?`<strong>${alertCount} active operational alert${alertCount===1?'':'s'}</strong><button type="button" class="btn-light" id="dashboardViewAlerts">Review alerts</button>`:'<strong>No active operational alerts</strong>';existingBanner.style.display='flex';const b=$('dashboardViewAlerts');if(b)b.onclick=()=>showPage('alerts');} lastLiveAlertCount=alertCount;lastLiveAlertCheck=Date.now();renderOffDutyControls();
  const status=id=>r.states[id]?'ON':'OFF';
  $('dashboardOverview').innerHTML=`<article class="dashboard-card"><h3>${feederEscape(feederBaseName('33'))} Supply</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states['33']?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status('33')}</span></div><div class="dashboard-meta" data-dashboard-meta>${r.states['33']?'Incoming supply available':'Incoming supply unavailable'} · No time limit</div></article>`+activeOutgoing().map(f=>`<article class="dashboard-card"><h3>${feederEscape(f.name)}</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states[f.id]?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status(f.id)}</span></div><div class="dashboard-meta" data-dashboard-meta>${fmtDuration(remaining(f.id))} supply allowance remaining</div></article>`).join('');
  $('dashboardAvailability').innerHTML=FEEDERS.map(f=>`<article class="dashboard-feeder"><h3>${feederEscape(f.name)}</h3><div class="dashboard-stat"><span>Today ON time</span><strong data-dashboard-on>${fmtDuration(todayReplay.totals[f.id].on)}</strong></div><div class="dashboard-stat"><span>Today OFF time</span><strong data-dashboard-off>${fmtDuration(todayReplay.totals[f.id].off)}</strong></div><div class="dashboard-stat"><span>Current status</span><strong data-dashboard-current>${status(f.id)}</strong></div></article>`).join('');
  $('dashboardLoad').innerHTML=activeOutgoing().map(f=>{const m=LEGACY_LOAD_MAP[f.id],peak=peakPhase([m.R,m.Y,m.B],localDateKey()),energy=latestLoadValue(m.energy,localDateKey());return `<article class="dashboard-feeder"><h3>${feederEscape(f.name)}</h3><div class="dashboard-stat"><span>Latest energy</span><strong>${feederEscape(dashboardEnergy(m.energy))}</strong></div><div class="dashboard-stat"><span>Peak phase current</span><strong>${peak?peak.value+' A ('+peak.phase+')':'Nil'}</strong></div><div class="dashboard-stat"><span>Peak reading time</span><strong>${peak?peak.time:'Nil'}</strong></div><div class="dashboard-stat"><span>Latest energy time</span><strong>${energy?energy.time:'Nil'}</strong></div></article>`;}).join('');
- $('dashboardUpdated').textContent='Updated '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' · Today, split at midnight';
+ $('dashboardUpdated').textContent='Updated '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+(paused?' · Off Duty paused':' · Today, split at midnight');
 }
 
 async function printAvailabilityReport(kind){
@@ -3571,6 +3830,7 @@ function rollbackRawIfUnchanged(key,expectedValues,raw){
  return true;
 }
 async function startNewOperationalDay(){
+ if(isOffDutyPaused()){await showAppAlert('Off Duty pause is on. Resume duty in Settings before starting a new operational day.',{title:'Off Duty'});return;}
  const todayKey=localDateKey();
  const operationalDate=operationalDateForData();
  if(operationalDate>todayKey){
@@ -3895,7 +4155,7 @@ function backupChecksumPayload(backup){
 }
 function buildBackup(){
  const operations=JSON.parse(JSON.stringify(data));operations.events=repairEventIds(operations.events);
- const records={operations,load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology)),feederSchedules:JSON.parse(JSON.stringify(typeof feederSchedules!=='undefined'&&feederSchedules?feederSchedules:defaultScheduleDataset(Date.now())))};
+ const records={operations,load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology)),feederSchedules:JSON.parse(JSON.stringify(typeof feederSchedules!=='undefined'&&feederSchedules?feederSchedules:defaultScheduleDataset(Date.now()))),offDuty:JSON.parse(JSON.stringify(typeof offDutyData!=='undefined'&&offDutyData?offDutyData:{version:1,periods:[]}))};
  const backup={format:'BEDC_SUBSTATION_LOGBOOK_BACKUP',version:BACKUP_VERSION,createdAt:new Date().toISOString(),appVersion:APP_VERSION,counts:backupRecordCounts(records),records};
  backup.checksum=backupChecksumText(canonicalBackupText(backupChecksumPayload(backup)));
  return backup;
@@ -4077,6 +4337,7 @@ function validateBackup(b){
   if(!isRecord(topology)||![1,2].includes(Number(topology.incomerCount))||!Array.isArray(topology.incomers)||topology.incomers.length<1||topology.incomers.length>2||topology.incomers.some(x=>!isRecord(x)||!optionalText(x.id,32)||(x.name!==undefined&&!validText(x.name,100,true))||(x.outgoingCount!==undefined&&![1,2].includes(Number(x.outgoingCount)))))throw new Error('The feeder configuration setting is invalid.');
  }
  if(b.records.feederSchedules!==undefined&&!normalizeFeederSchedules(b.records.feederSchedules))throw new Error('The feeder schedule setting is invalid.');
+ if(b.records.offDuty!==undefined&&!normalizeOffDutyData(b.records.offDuty))throw new Error('The off duty pause history is invalid.');
  const validArchiveSnapshot=x=>x.snapshot===undefined||(isRecord(x.snapshot)&&optionalText(x.snapshot.substationName,100)&&(x.snapshot.feederNames===undefined||(isRecord(x.snapshot.feederNames)&&Object.entries(x.snapshot.feederNames).every(([id,name])=>['33','11a','11b','11c','11d'].includes(id)&&validText(name,100,true))))&&optionalText(x.snapshot.appVersion,32));
  if(!Array.isArray(ar)||ar.some(x=>!isRecord(x)||!validId(x.id)||!['daily','monthly'].includes(x.type)||!validText(x.title,500)||!validText(x.body,1000000)||!validText(x.createdAt,64,true)||!validArchiveSnapshot(x)))throw new Error('The report archive section is invalid.');
  if(hasDuplicateIds(ar))throw new Error('The report archive section contains duplicate record IDs.');
@@ -4159,7 +4420,8 @@ function restoreDatasetPlan(parsed){
   entry('feederNames','Feeder names',FEEDER_NAMES_KEY,r.feederNames,present('feederNames')?Object.keys(r.feederNames).length+' name(s)':'missing',{text:'missing from backup; default names will be used'}),
   entry('feederAllowances','Feeder allowances',FEEDER_ALLOWANCES_KEY,r.feederAllowances,present('feederAllowances')?(r.feederAllowances.version===2?Object.keys(r.feederAllowances.current).length+' allowance(s), '+r.feederAllowances.history.length+' history entry/entries':Object.keys(r.feederAllowances).length+' legacy allowance(s)'):'missing',{text:'missing from backup; default allowances will be used'}),
   entry('topology','Feeder configuration',TOPOLOGY_KEY,r.topology,present('topology')?r.topology.incomerCount+' incomer(s)':'missing',{text:'missing from backup; default configuration will be used'}),
-  entry('feederSchedules','Feeder schedules',SCHEDULE_KEY,r.feederSchedules,present('feederSchedules')?Object.values(r.feederSchedules.feeders).reduce((sum,record)=>sum+record.history.length,0)+' schedule history entry/entries, '+Object.values(r.feederSchedules.feeders).reduce((sum,record)=>sum+Object.keys(record.deletedPeriods||{}).length,0)+' deleted automatic period(s)':'missing',{raw:JSON.stringify(defaultScheduleDataset(Date.now(),r.feederNames||{},r.topology||{incomerCount:1,incomers:[{id:'inc1',name:'11kV Incomer 1',outgoingCount:2},{id:'inc2',name:'11kV Incomer 2',outgoingCount:2}]})),text:'missing from backup; default schedules will be used from restore time'})
+  entry('feederSchedules','Feeder schedules',SCHEDULE_KEY,r.feederSchedules,present('feederSchedules')?Object.values(r.feederSchedules.feeders).reduce((sum,record)=>sum+record.history.length,0)+' schedule history entry/entries, '+Object.values(r.feederSchedules.feeders).reduce((sum,record)=>sum+Object.keys(record.deletedPeriods||{}).length,0)+' deleted automatic period(s)':'missing',{raw:JSON.stringify(defaultScheduleDataset(Date.now(),r.feederNames||{},r.topology||{incomerCount:1,incomers:[{id:'inc1',name:'11kV Incomer 1',outgoingCount:2},{id:'inc2',name:'11kV Incomer 2',outgoingCount:2}]})),text:'missing from backup; default schedules will be used from restore time'}),
+  entry('offDuty','Off duty pause history',OFF_DUTY_KEY,r.offDuty,present('offDuty')?r.offDuty.periods.length+' pause period(s)'+(r.offDuty.periods.some(period=>period.endedAt===null)?', currently paused':''):'missing',{raw:JSON.stringify({version:1,periods:[]}),text:'missing from backup; off duty pause history will be cleared'})
  ];
 }
 function restoreByteLength(raw){
@@ -4793,6 +5055,7 @@ function phaseImbalance(values){
  return avg>0?((Math.max(...values)-Math.min(...values))/avg)*100:null;
 }
 function collectOperationalAlerts(){
+ if(isOffDutyPaused())return [];
  const alerts=[],r=currentState(),threshold=alertSettings.lowAllowanceMinutes;
  const completedDays=completedOperationalDates(operationalDateForData(),localDateKey());
  if(completedDays.length)alerts.push({level:'warning',title:'Operational day rollover overdue',detail:completedDays.length+' completed day'+(completedDays.length===1?'':'s')+' ('+completedDays.map(d=>formatDateKey(d)).join(', ')+') still need'+(completedDays.length===1?'s':'')+' archiving. Feeder state and allowance are split at midnight; use Start New Day when ready.',target:'log',notificationKey:'rollover-overdue:'+completedDays[0]});
@@ -4843,6 +5106,7 @@ function notificationIdForKey(key){
 }
 function plannedNotifications(nowMs){
  const at=Number.isFinite(nowMs)?nowMs:now();
+ if(isOffDutyPaused(at))return [];
  const plans=[];
  const add=(key,title,body,when)=>{
   plans.push({key,id:notificationIdForKey(key),title,body,at:when,active:when<=at});
@@ -5022,6 +5286,7 @@ async function syncOperationalNotifications(){
 }
 async function enableOperationalNotifications(){
  const status=$('alertSettingsStatus');
+ if(isOffDutyPaused()){status.textContent='Off Duty pause is on. Alert notifications are paused until you resume duty in Settings.';await syncOperationalNotifications();return;}
  const plugin=localNotificationsPlugin();
  if(plugin){
   try{
@@ -5067,6 +5332,7 @@ async function enableOperationalNotifications(){
 }
 async function sendTestNotification(){
  const status=$('alertSettingsStatus');
+ if(isOffDutyPaused()){status.textContent='Off Duty pause is on. Resume duty in Settings before sending a test notification.';return;}
  const plugin=localNotificationsPlugin();
  try{
   if(plugin){
@@ -5092,7 +5358,7 @@ function renderOperationalAlerts(){
  if(typeof syncOperationalNotifications==='function')syncOperationalNotifications();
  const critical=alerts.filter(x=>x.level==='critical').length,warning=alerts.filter(x=>x.level==='warning').length;
  $('alertsSummary').innerHTML=[['Total alerts',alerts.length],['Critical',critical],['Warnings',warning]].map(([a,b])=>`<div class="alert-kpi"><span>${a}</span><strong>${b}</strong></div>`).join('');
- if(!alerts.length){$('alertsList').innerHTML='<div class="alert-empty">No active operational alerts. Continue routine monitoring and record keeping.</div>';return;}
+ if(!alerts.length){$('alertsList').innerHTML=isOffDutyPaused()?'<div class="alert-empty">Off Duty pause is on. Alert notifications and rollover warnings are paused until you resume duty in Settings.</div>':'<div class="alert-empty">No active operational alerts. Continue routine monitoring and record keeping.</div>';return;}
  $('alertsList').innerHTML=alerts.map((a,i)=>`<article class="alert-item ${a.level==='critical'?'critical':''}"><div class="alert-symbol">${a.level==='critical'?'!':'i'}</div><div class="alert-copy"><span class="alert-level">${alertEscape(String(a.level).toUpperCase())}</span><strong>${alertEscape(a.title)}</strong><p>${alertEscape(a.detail)}</p><div style="margin-top:8px"><button class="btn-light" type="button" data-alert-target="${alertEscape(a.target)}">Open related record</button></div></div></article>`).join('');
 }
 $('alertsList').addEventListener('click',event=>{
@@ -5105,7 +5371,7 @@ $('testNotificationBtn').onclick=sendTestNotification;
 alertSettings=loadAlertSettings();
 $('lowAllowanceThreshold').value=String(alertSettings.lowAllowanceMinutes);
 $('phaseImbalanceThreshold').value=String(alertSettings.phaseImbalancePercent);
-loadFeederSchedules();suspendIneligibleSchedules();refreshFeederModel();renderTopologySettings();renderScheduleSettings();syncFeederSelects();
+loadOffDutyData();loadFeederSchedules();suspendIneligibleSchedules();refreshFeederModel();renderTopologySettings();renderScheduleSettings();syncFeederSelects();renderOffDutyControls();
 syncOperationalNotifications();
 setInterval(()=>{syncOperationalNotifications();},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncOperationalNotifications();});
@@ -5122,7 +5388,7 @@ try{
   syncFeederSelects();
   applySubstationName();
   applyFeederNames();
-  normalizeTimeline();save();render();renderBackupProtection();
+  normalizeTimeline();save();render();renderOffDutyControls();renderBackupProtection();
   setInterval(()=>{if(backupRestoreReloadPending)return;try{const beforeSignature=liveEventSignature();normalizeTimeline();save();
 const afterSignature=liveEventSignature();
 if(afterSignature!==beforeSignature||afterSignature!==lastLiveEventSignature)render({preserveLoad:true});else renderLive();refreshLoadRowsIfActivationChanged();}catch(e){console.error(e);showAppErrorBanner('App error: '+(e.message||'An unexpected error occurred')+'. Reload the app if records do not update.');}},1000);
