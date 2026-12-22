@@ -1,12 +1,16 @@
 # BEDC Substation Logbook PWA
 
-## Unreleased regimented load schedule
+## Release 1.4.0
+
+Android version name **1.4.0**, version code **14**. This release prepares the regimented load schedule update made since the signed 1.3.3 build for a signed Android APK and AAB build:
 
 Settings now includes a regimented load schedule for each configured non Isolator 11kV feeder. Band A to E and the 24 hourly ON/OFF toggles are editable, with the scheduled ON total and band range shown for reference. Fed. Polytechnic defaults to Band B with ON periods 00:00 to 06:00, 09:00 to 13:00 and 18:00 to 00:00. Orhoerha/Emonu defaults to updated Band E with ON periods 00:00 to 03:00, 07:00 to 09:00 and 13:00 to 16:00. Other configured feeders have schedule controls but automatic operation stays off until set and enabled.
 
 The separately configured feeder allowance still controls automatic ON; band and scheduled hours do not replace it. During a scheduled ON period, the feeder switches ON once when 33kV supply is present and allowance remains, including at the recorded supply return time. It does not switch ON with no supply or exhausted allowance, and a missed ON period is not carried over. During a scheduled OFF period, it switches OFF once when supply is present; no schedule OFF record is created when there is no supply. If the app was closed, missed automatic operations are reconstructed and backdated to their due times when it is reopened. Automatic schedule records can be edited or deleted, and deleting one prevents that period from operating again. Manual OFF during scheduled ON suppresses automatic ON for that period. Manual ON during scheduled OFF requires an override reason and suppresses automatic OFF for that period. Schedule edits apply from the next hour boundary. Schedule settings, history and deleted-period protection are included in backups; older backups restore with default schedules from restore time.
 
-This web update uses PWA cache v62 while app version remains 1.3.3. The signed Android APK will lag behind until a later release version and signed build are approved.
+This release uses PWA cache v63. The signed Android APK will contain the schedule update after this release is merged and a signed build is approved.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records.
 
 ## Release 1.3.3
 
