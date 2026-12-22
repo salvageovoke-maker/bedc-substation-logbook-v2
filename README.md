@@ -1,8 +1,8 @@
 # BEDC Substation Logbook PWA
 
-## Unreleased feeder schedule text fix
+## Unreleased Isolator schedule pill fix
 
-Feeder-card schedule text such as Band E · Scheduled OFF now uses white semibold text on a dark pill background for clear contrast on dark feeder cards. Records, schedule rules and calculations are unchanged. This web update uses PWA cache v65 while app version remains 1.4.0.
+Isolator feeder cards no longer show an empty schedule pill. Normal feeder cards keep the clear white semibold schedule text on a dark pill background. Records, schedule rules and calculations are unchanged. This web update uses PWA cache v66 while app version remains 1.4.0.
 
 ## Unreleased PWA notification fix
 
