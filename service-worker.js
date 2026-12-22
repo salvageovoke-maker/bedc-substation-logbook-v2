@@ -1,4 +1,4 @@
-const CACHE_NAME = "bedc-substation-logbook-pwa-v63";
+const CACHE_NAME = "bedc-substation-logbook-pwa-v64";
 const CACHE_PREFIX = "bedc-substation-logbook-pwa-";
 const APP_SHELL = [
   "./",
@@ -110,4 +110,21 @@ self.addEventListener("fetch", event => {
     url.pathname.endsWith("/index.html");
 
   event.respondWith(isPage ? networkFirst(request) : staleWhileRevalidate(request, event));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const target = event.notification.data && event.notification.data.target;
+  const url = appUrl("./index.html" + (target ? "#" + encodeURIComponent(target) : ""));
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clients => {
+      for (const client of clients) {
+        if ("focus" in client) {
+          if ("navigate" in client) client.navigate(url).catch(() => undefined);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    })
+  );
 });

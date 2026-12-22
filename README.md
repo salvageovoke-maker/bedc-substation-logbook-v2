@@ -1,5 +1,9 @@
 # BEDC Substation Logbook PWA
 
+## Unreleased PWA notification fix
+
+PWA notifications now post through the service worker for all active operational alerts while the PWA is open, with duplicate prevention, a one minute check, focus and visibility checks, visible delivery errors and a Send test notification button in Alerts. The PWA cannot reliably schedule future local notifications while closed without a push server. The Android app continues to schedule selected future alerts on the device. This web update uses PWA cache v64 while app version remains 1.4.0.
+
 ## Release 1.4.0
 
 Android version name **1.4.0**, version code **14**. This release prepares the regimented load schedule update made since the signed 1.3.3 build for a signed Android APK and AAB build:
