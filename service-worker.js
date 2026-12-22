@@ -1,4 +1,4 @@
-const CACHE_NAME = "bedc-substation-logbook-pwa-v61";
+const CACHE_NAME = "bedc-substation-logbook-pwa-v62";
 const CACHE_PREFIX = "bedc-substation-logbook-pwa-";
 const APP_SHELL = [
   "./",

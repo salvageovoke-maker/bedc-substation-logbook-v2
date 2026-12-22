@@ -1,5 +1,13 @@
 # BEDC Substation Logbook PWA
 
+## Unreleased regimented load schedule
+
+Settings now includes a regimented load schedule for each configured non Isolator 11kV feeder. Band A to E and the 24 hourly ON/OFF toggles are editable, with the scheduled ON total and band range shown for reference. Fed. Polytechnic defaults to Band B with ON periods 00:00 to 06:00, 09:00 to 13:00 and 18:00 to 00:00. Orhoerha/Emonu defaults to updated Band E with ON periods 00:00 to 03:00, 07:00 to 09:00 and 13:00 to 16:00. Other configured feeders have schedule controls but automatic operation stays off until set and enabled.
+
+The separately configured feeder allowance still controls automatic ON; band and scheduled hours do not replace it. During a scheduled ON period, the feeder switches ON once when 33kV supply is present and allowance remains, including at the recorded supply return time. It does not switch ON with no supply or exhausted allowance, and a missed ON period is not carried over. During a scheduled OFF period, it switches OFF once when supply is present; no schedule OFF record is created when there is no supply. If the app was closed, missed automatic operations are reconstructed and backdated to their due times when it is reopened. Automatic schedule records can be edited or deleted, and deleting one prevents that period from operating again. Manual OFF during scheduled ON suppresses automatic ON for that period. Manual ON during scheduled OFF requires an override reason and suppresses automatic OFF for that period. Schedule edits apply from the next hour boundary. Schedule settings, history and deleted-period protection are included in backups; older backups restore with default schedules from restore time.
+
+This web update uses PWA cache v62 while app version remains 1.3.3. The signed Android APK will lag behind until a later release version and signed build are approved.
+
 ## Release 1.3.3
 
 Android version name **1.3.3**, version code **13**. This release prepares the update made since the signed 1.3.2 build for a signed Android APK and AAB build:
@@ -141,7 +149,7 @@ Archived daily and monthly reports are immutable snapshots. They keep the substa
 
 Control-panel and manual switching use the same validation. An outgoing feeder recorded ON while the 33kV supply is OFF or its daily supply allowance is exhausted is an override: a reason is required, and the event is marked in the operations log, availability reports and CSV export. Duplicate or impossible ON/OFF sequences are rejected, including retroactive entries that would create a duplicate or make a later ON an override without a reason.
 
-Each allowance change is stored with its effective time. Calculations use the allowance in force at each moment, so changing an allowance does not rewrite earlier hours. If an allowance is increased after exhaustion, the feeder stays OFF until an explicit ON event. Legacy flat allowance settings and version 1/version 2 backups remain restorable; legacy allowances are treated as the baseline until the first recorded change.
+Each allowance change is stored with its effective time. Calculations use the allowance in force at each moment, so changing an allowance does not rewrite earlier hours. If an allowance is increased after exhaustion, the feeder stays OFF until an explicit ON event or an enabled scheduled ON period makes automatic ON due with allowance available. Legacy flat allowance settings and version 1/version 2 backups remain restorable; legacy allowances are treated as the baseline until the first recorded change.
 
 ## Readings and calculations
 

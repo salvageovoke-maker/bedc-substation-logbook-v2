@@ -142,6 +142,10 @@ function loadAppFunctions(loadData = {}, options = {}) {
   assert.ok(slotDefsMatch, 'SLOT_DEFS declaration not found');
   const consumptionColumnsMatch = indexHtml.match(/const CONS_COL_IDS=(\[[^\]]+\]);/);
   assert.ok(consumptionColumnsMatch, 'CONS_COL_IDS declaration not found');
+  const scheduleBandRangesMatch = indexHtml.match(/const SCHEDULE_BAND_RANGES=(\{[^\n]+\});/);
+  assert.ok(scheduleBandRangesMatch, 'SCHEDULE_BAND_RANGES declaration not found');
+  const scheduleDefaultsMatch = indexHtml.match(/const SCHEDULE_DEFAULTS=(\{[\s\S]*?\n\});/);
+  assert.ok(scheduleDefaultsMatch, 'SCHEDULE_DEFAULTS declaration not found');
   const selectedLoadDate = options.selectedLoadDate || '2026-01-01';
   const datedLoadData = loadData && loadData.version === 2
     ? loadData
@@ -162,6 +166,19 @@ function loadAppFunctions(loadData = {}, options = {}) {
     feederNames: options.feederNames || {},
     feederAllowances: options.feederAllowances || { '11a': 5, '11b': 16, '11c': 5, '11d': 5 },
     feederAllowanceHistory: options.feederAllowanceHistory || [],
+    SCHEDULE_BAND_RANGES: vm.runInNewContext(`(${scheduleBandRangesMatch[1]})`),
+    SCHEDULE_DEFAULTS: vm.runInNewContext(`(${scheduleDefaultsMatch[1]})`),
+    feederSchedules: options.feederSchedules || null,
+    scheduleAutomationReady: options.scheduleAutomationReady || false,
+    scheduleReconcileCache: { signature: '', nextDue: 0 },
+    KEY: 'bedc_injection_logbook_v1',
+    SCHEDULE_KEY: 'bedc_substation_feeder_schedules_v1',
+    storageBlocked: options.storageBlocked || new Map(),
+    storageStale: options.storageStale || new Map(),
+    readStoredJson: options.readStoredJson || (() => ({ missing: true, ok: true, raw: null, value: null })),
+    writeStored: options.writeStored || (() => true),
+    rejectStoredShape: options.rejectStoredShape || (() => false),
+    currentAllowance: (id) => (options.feederAllowances || { '11a': 5, '11b': 16, '11c': 5, '11d': 5 })[id],
     LEGACY_ALLOWANCES: { '11a': 5, '11b': 16 },
     LEGACY_LOAD_MAP: {
       '11a': { R: 'orhoR', Y: 'orhoY', B: 'orhoB', energy: 'orhoEnergy' },
@@ -239,7 +256,12 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'inputDate', 'showFormValidation', 'clearFormValidation', 'compareEvents', 'sortedEvents', 'sorted', 'ensureEventOrders',
     'nextEventOrder', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'addEvent', 'overrideReasonLabel', 'overrideReasonLabels',
     'eventSourceLabel', 'replayRange', 'replay', 'operationalDayRange', 'replayOperationalDay',
-    'simulateTimeline', 'normalizeTimeline', 'duplicateEventPairs', 'eventIsBeforeCandidate',
+    'simulateTimeline', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry',
+    'normalizeFeederSchedules', 'defaultScheduleDataset', 'loadFeederSchedules', 'saveFeederSchedules',
+    'scheduleHistory', 'scheduleVersionAt', 'schedulePendingVersion', 'scheduleStateAt', 'nextScheduleHourBoundary',
+    'scheduleHourLabel', 'scheduleSummaryText', 'renderScheduleSettings', 'saveScheduleSettings', 'suspendIneligibleSchedules', 'scheduleSegmentsForDate', 'scheduleSegments',
+    'isScheduleIntervention', 'scheduleCandidateForSegment', 'reconcileScheduleAutomation', 'normalizeTimeline',
+    'duplicateEventPairs', 'eventIsBeforeCandidate',
     'stateBeforeEvent', 'allowanceUsedBeforeEvent', 'overrideRequirementsForEvents',
     'validateTimelineChange', 'validateSwitchEvent', 'validateEventDeletion',
     'overrideEventsForDate', 'currentState', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset',
@@ -1878,7 +1900,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v61/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v62/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -1931,7 +1953,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive', 'saveReportToArchive',
-    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -1945,6 +1967,10 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     "const FEEDER_NAMES_KEY='bedc_substation_feeder_names_v1';",
     "const FEEDER_ALLOWANCES_KEY='bedc_substation_feeder_allowances_v1';",
     "const TOPOLOGY_KEY='bedc_substation_feeder_topology_v1';",
+    "const SCHEDULE_KEY='bedc_substation_feeder_schedules_v1';",
+    "const SCHEDULE_BAND_RANGES={A:[20,24],B:[16,20],C:[12,16],D:[8,12],E:[4,8]};",
+    "const SCHEDULE_DEFAULTS={'fed. polytechnic':{band:'B',hours:[1,1,1,1,1,1,0,0,0,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1]},'orhoerha/emonu':{band:'E',hours:[1,1,1,0,0,0,0,1,1,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0]}};",
+    'let feederSchedules=null; let scheduleAutomationReady=false;',
     "const LOAD_FIELD_POOL=['incomer','incomer2','orhoR','orhoY','orhoB','orhoEnergy','fedR','fedY','fedB','fedEnergy','out2aR','out2aY','out2aB','out2aEnergy','out2bR','out2bY','out2bB','out2bEnergy'];",
     'let restoreWriteLock=false;',
     'let backupRestoreReloadPending=false;',
@@ -1956,7 +1982,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'let __uidCounter=0; const uid=()=>\'restored-event-\'+(++__uidCounter);',
     'let data={start:1,events:[]}; let storageAvailable=true; const KEY=\'bedc_injection_logbook_v1\'; const loadData={version:2,days:{},undated:{}}; const faultRecords=[]; const equipmentRecords=[];',
     "const alertSettings={lowAllowanceMinutes:60,phaseImbalancePercent:20}; const substationName='Example Substation'; const feederNames={};",
-    'const LEGACY_ALLOWANCES={\'11a\':5,\'11b\':16}; const SLOT_DEFS=[{id:\'11a\',defaultAllowance:5},{id:\'11b\',defaultAllowance:16},{id:\'11c\',defaultAllowance:5},{id:\'11d\',defaultAllowance:5}]; const feederAllowances={}; let feederAllowanceHistory=[]; const topology={incomerCount:1,incomers:[{id:\'inc1\',name:\'11kV Incomer 1\',outgoingCount:2}]};',
+    'const LEGACY_ALLOWANCES={\'11a\':5,\'11b\':16}; const SLOT_DEFS=[{id:\'11a\',incomer:1,slot:1,defaultName:\'Orhoerha/Emonu feeder\',defaultAllowance:5},{id:\'11b\',incomer:1,slot:2,defaultName:\'Fed. Polytechnic feeder\',defaultAllowance:16},{id:\'11c\',incomer:2,slot:1,defaultName:\'11kV Feeder 3\',defaultAllowance:5},{id:\'11d\',incomer:2,slot:2,defaultName:\'11kV Feeder 4\',defaultAllowance:5}]; const feederAllowances={}; let feederAllowanceHistory=[]; const topology={incomerCount:1,incomers:[{id:\'inc1\',name:\'11kV Incomer 1\',outgoingCount:2}]};',
     'const storageBlocked=new Map();',
     'const storageKnownRaw=new Map();',
     'const storageStale=new Map();',
@@ -2659,13 +2685,14 @@ const RESTORE_KEYS = {
   feederNames: 'bedc_substation_feeder_names_v1',
   feederAllowances: 'bedc_substation_feeder_allowances_v1',
   topology: 'bedc_substation_feeder_topology_v1',
+  feederSchedules: 'bedc_substation_feeder_schedules_v1',
 };
 const oldRestoreStore = () => Object.fromEntries(
   Object.entries(RESTORE_KEYS).map(([id, key]) => [key, JSON.stringify({ old: id })]),
 );
 const olderBackup = () => {
   const backup = structuredClone(sampleBackup);
-  for (const id of ['archive', 'outages', 'equipment', 'alertSettings', 'substationName', 'feederNames', 'feederAllowances', 'topology']) {
+  for (const id of ['archive', 'outages', 'equipment', 'alertSettings', 'substationName', 'feederNames', 'feederAllowances', 'topology', 'feederSchedules']) {
     delete backup.records[id];
   }
   return backup;
@@ -2677,10 +2704,10 @@ test('restore preview lists every section, counts, and missing sections to clear
   assert.equal(sandbox.validateBackup(structuredClone(backup)), true,
     'older missing-section backup remains valid after explicit confirmation');
   const plan = sandbox.restoreDatasetPlan(backup);
-  assert.equal(plan.length, 11);
+  assert.equal(plan.length, 12);
   assert.deepEqual([...plan.map((x) => x.id)], [
     'operations', 'load', 'consumption', 'archive', 'outages', 'equipment',
-    'alertSettings', 'substationName', 'feederNames', 'feederAllowances', 'topology',
+    'alertSettings', 'substationName', 'feederNames', 'feederAllowances', 'topology', 'feederSchedules',
   ]);
   const snapshot = new Map(plan.map((item) => [item.key, store.get(item.key) ?? null]));
   const preflight = sandbox.restoreStoragePreflight(plan, snapshot, null);
@@ -2689,13 +2716,13 @@ test('restore preview lists every section, counts, and missing sections to clear
     'Feeder operations', 'Hourly load readings', 'Monthly consumption',
     'Historical report archive', 'Outage and fault register', 'Equipment inspections',
     'Alert settings', 'Substation name', 'Feeder names', 'Feeder allowances',
-    'Feeder configuration',
+    'Feeder configuration', 'Feeder schedules',
   ]) assert.match(preview, new RegExp(label));
   assert.match(preview, /Feeder operations: present in backup, 3 event\(s\) — REPLACE/);
   assert.match(preview, /Hourly load readings: present in backup, 1 dated day\(s\), 27 reading\(s\)/);
   assert.match(preview, /Historical report archive: MISSING from backup — CLEAR.*archive will be emptied/);
   assert.match(preview, /Alert settings: MISSING from backup — CLEAR.*default settings/);
-  assert.match(preview, /WARNING: This older backup is missing 8 section\(s\)/);
+  assert.match(preview, /WARNING: This older backup is missing 9 section\(s\)/);
   assert.match(preview, /Available storage could not be estimated/);
   assert.match(indexHtml, /showAppConfirm\(restorePreviewText\(parsed,plan,preflight\),\{title:'Restore this backup\?',confirmLabel:'Restore records',destructive:true\}\)/);
   assert.match(indexHtml, /downloadBackup\('_SAFETY_BEFORE_RESTORE'\)/,
@@ -2750,6 +2777,11 @@ test('older backup restore clears missing sections only through the explicit pla
   for (const id of ['substationName', 'feederNames', 'feederAllowances', 'topology']) {
     assert.equal(store.has(RESTORE_KEYS[id]), false, `${id} cleared to default`);
   }
+  const restoredSchedules = JSON.parse(store.get(RESTORE_KEYS.feederSchedules));
+  assert.equal(restoredSchedules.version, 1);
+  assert.ok(restoredSchedules.activatedAt > 0, 'older backup schedules activate at restore time');
+  assert.equal(restoredSchedules.feeders['11b'].history[0].band, 'B');
+  assert.equal(restoredSchedules.feeders['11a'].history[0].band, 'E');
 });
 
 test('restore write failure rolls back previous records and verifies them', () => {
@@ -2885,7 +2917,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v61/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v62/);
 });
 
 
@@ -2977,18 +3009,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v61': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v62': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v61').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v62').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v61': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v62': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -3000,12 +3032,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v61': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v62': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v61').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v62').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -3029,18 +3061,18 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v61').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v62').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v61',
+    'bedc-substation-logbook-pwa-v62',
   ]);
   assert.equal(sw.self.claimed, true);
 
   const versionReplies = [];
   await sw.dispatchLifecycle('message', { data: { type: 'GET_VERSION' }, ports: [{ postMessage: (data) => versionReplies.push(data) }] });
-  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v61' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v62' }]);
   await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
   assert.equal(sw.self.skipWaitingCalls, 1);
 });
@@ -3168,7 +3200,7 @@ function loadPwaFunctions({ capacitor = null } = {}) {
 test('PWA update notice activates waiting worker and reloads only once', async () => {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v61' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v62' }); } };
   let updateCalls = 0;
   const registrationListeners = {};
   const registration = {
@@ -3193,7 +3225,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 
   const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
   assert.ok(banner, 'waiting worker shows an update notice');
-  assert.match(banner.children[0].textContent, /newer version.*update v61/);
+  assert.match(banner.children[0].textContent, /newer version.*update v62/);
   assert.equal(updateCalls, 1, 'checks for updates on load');
   assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
   pwa.documentListeners.visibilitychange();
@@ -3222,7 +3254,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 async function setupPwaUpdate() {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v61' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v62' }); } };
   const registration = {
     waiting: waitingWorker,
     installing: null,
@@ -3290,7 +3322,7 @@ test('PWA update confirm coalesces a successor worker into one consent', async (
     addEventListener(type, handler) { this.listeners[type] = handler; },
     postMessage(message, ports) {
       successorMessages.push(message);
-      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v61' });
+      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v62' });
     },
   };
   registration.installing = successor;
@@ -4003,7 +4035,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v61/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v62/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -4058,7 +4090,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v61/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v62/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -4180,7 +4212,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v61/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v62/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -4755,7 +4787,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v61/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v62/);
 
   const elements = {};
   const makeElement = () => ({
@@ -5065,7 +5097,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v61/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v62/);
 });
 
 
@@ -5117,5 +5149,430 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v61/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v62/);
+});
+
+const scheduleTime = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
+const scheduleEvent = (id, feeder, action, time, order, source = 'manual', extra = {}) => ({
+  id, feeder, action, time, order, source, ...extra,
+});
+function scheduleApp({
+  events = [],
+  nowMs = scheduleTime(22, 14),
+  activatedAt = scheduleTime(22, 0),
+  allowances = { '11a': 5, '11b': 16, '11c': 5, '11d': 5 },
+  history = [],
+  names = {},
+  topology,
+  dataset,
+} = {}) {
+  const app = loadAppFunctions({}, {
+    data: { start: scheduleTime(22, 0), operationalDate: '2026-12-22', events: structuredClone(events) },
+    now: () => nowMs,
+    feederAllowances: allowances,
+    feederAllowanceHistory: history,
+    feederNames: names,
+    topology,
+  });
+  app.feederSchedules = structuredClone(dataset || app.defaultScheduleDataset(activatedAt, names, topology || app.topology));
+  app.scheduleAutomationReady = true;
+  app.scheduleReconcileCache = { signature: '', nextDue: 0 };
+  return app;
+}
+const automaticScheduleEvents = (app) => app.data.events
+  .filter((event) => event.source === 'automatic-schedule')
+  .map(({ feeder, action, time }) => ({ feeder, action, time }));
+
+test('regimented schedule defaults use exact feeder names and reference band totals', () => {
+  const app = loadAppFunctions();
+  const dataset = app.defaultScheduleDataset(scheduleTime(22, 9, 40), {}, app.topology);
+  assert.equal(dataset.activatedAt, scheduleTime(22, 9, 40));
+  assert.equal(dataset.feeders['11b'].history[0].enabled, true);
+  assert.equal(dataset.feeders['11b'].history[0].band, 'B');
+  assert.deepEqual([...dataset.feeders['11b'].history[0].hours],
+    [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]);
+  assert.equal(app.scheduleHoursTotal(dataset.feeders['11b'].history[0].hours), 16);
+  assert.equal(dataset.feeders['11a'].history[0].enabled, true);
+  assert.equal(dataset.feeders['11a'].history[0].band, 'E');
+  assert.deepEqual([...dataset.feeders['11a'].history[0].hours],
+    [1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(app.scheduleHoursTotal(dataset.feeders['11a'].history[0].hours), 8);
+  assert.equal(dataset.feeders['11c'].history[0].enabled, false);
+  assert.equal(app.scheduleHoursTotal(dataset.feeders['11c'].history[0].hours), 0);
+
+  const renamed = app.defaultScheduleDataset(scheduleTime(22, 0), {
+    '11a': 'Orhoerha/Emonu Town feeder',
+    '11b': 'Fed. Polytechnic Main feeder',
+  }, app.topology);
+  assert.equal(renamed.feeders['11a'].history[0].enabled, false, 'similar names do not receive defaults');
+  assert.equal(renamed.feeders['11b'].history[0].enabled, false, 'similar names do not receive defaults');
+
+  const exactWithSpacing = app.defaultScheduleDataset(scheduleTime(22, 0), {
+    '11b': ' fed. polytechnic feeder ',
+  }, app.topology);
+  assert.equal(exactWithSpacing.feeders['11b'].history[0].enabled, true);
+  assert.equal(exactWithSpacing.feeders['11b'].history[0].band, 'B');
+
+  const isolatorTopology = {
+    incomerCount: 1,
+    incomers: [
+      { id: 'inc1', name: 'Isolator', outgoingCount: 2 },
+      { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+    ],
+  };
+  const isolator = app.defaultScheduleDataset(scheduleTime(22, 0), {
+    '11b': 'Orogun Main Town Isolator',
+  }, isolatorTopology);
+  assert.equal(isolator.feeders['11b'].history[0].enabled, false, 'Isolator pair has no automatic schedule');
+
+  assert.equal(app.scheduleSummaryText('B', dataset.feeders['11b'].history[0].hours).warning, false);
+  const mismatch = app.scheduleSummaryText('B', dataset.feeders['11a'].history[0].hours);
+  assert.equal(mismatch.warning, true);
+  assert.match(mismatch.text, /outside the selected band range\. You can still save it/);
+  assert.equal(app.eventSourceLabel('automatic-schedule'), 'Automatic schedule');
+});
+
+test('automatic schedule switches at boundaries and separate allowance stops Orhoerha/Emonu at 13:00', () => {
+  const app = scheduleApp({
+    events: [scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control')],
+    nowMs: scheduleTime(22, 14),
+  });
+  assert.ok(app.reconcileScheduleAutomation(scheduleTime(22, 14)) > 0);
+  assert.deepEqual(automaticScheduleEvents(app), [
+    { feeder: '11a', action: 'ON', time: scheduleTime(22, 0) },
+    { feeder: '11b', action: 'ON', time: scheduleTime(22, 0) },
+    { feeder: '11a', action: 'OFF', time: scheduleTime(22, 3) },
+    { feeder: '11b', action: 'OFF', time: scheduleTime(22, 6) },
+    { feeder: '11a', action: 'ON', time: scheduleTime(22, 7) },
+    { feeder: '11b', action: 'ON', time: scheduleTime(22, 9) },
+    { feeder: '11b', action: 'OFF', time: scheduleTime(22, 13) },
+  ], 'Orhoerha/Emonu uses its separate 5 hour allowance, not its 8 scheduled hours');
+  app.normalizeTimeline();
+  assert.ok(app.data.events.some((event) =>
+    event.feeder === '11a' && event.action === 'OFF' && event.time === scheduleTime(22, 9) &&
+    event.source === 'automatic-exhaustion'),
+  'allowance exhaustion at the scheduled OFF boundary records the single OFF operation');
+  assert.equal(app.reconcileScheduleAutomation(scheduleTime(22, 14)), 0, 'periods operate once');
+});
+
+test('supply return triggers scheduled ON and no supply creates no scheduled OFF', () => {
+  const returned = scheduleApp({
+    activatedAt: scheduleTime(22, 8, 30),
+    nowMs: scheduleTime(22, 10),
+    events: [
+      scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control'),
+      scheduleEvent('supply-off', '33', 'OFF', scheduleTime(22, 8, 45), 2, 'control'),
+      scheduleEvent('supply-return', '33', 'ON', scheduleTime(22, 9, 40), 3, 'control'),
+    ],
+  });
+  returned.reconcileScheduleAutomation(scheduleTime(22, 10));
+  assert.deepEqual(automaticScheduleEvents(returned), [
+    { feeder: '11a', action: 'ON', time: scheduleTime(22, 8, 30) },
+    { feeder: '11b', action: 'ON', time: scheduleTime(22, 9, 40) },
+  ], 'first activation uses activation time and later ON uses recorded supply return');
+
+  const noSupply = scheduleApp({
+    activatedAt: scheduleTime(22, 12, 30),
+    nowMs: scheduleTime(22, 14),
+    events: [
+      scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control'),
+      scheduleEvent('fed-manual-on', '11b', 'ON', scheduleTime(22, 12), 2),
+      scheduleEvent('supply-off', '33', 'OFF', scheduleTime(22, 12, 45), 3, 'control'),
+    ],
+  });
+  noSupply.reconcileScheduleAutomation(scheduleTime(22, 14));
+  assert.deepEqual(automaticScheduleEvents(noSupply), [],
+    'scheduled OFF with no supply and scheduled ON with no supply create no operation');
+});
+
+test('allowance increase during scheduled ON switches ON at the increase time', () => {
+  const history = [
+    { id: 'orho-base', feeder: '11a', allowance: 5, effectiveAt: 0, order: 1 },
+    { id: 'orho-increase', feeder: '11a', allowance: 8, effectiveAt: scheduleTime(22, 13, 30), order: 2 },
+  ];
+  const app = scheduleApp({
+    events: [scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control')],
+    nowMs: scheduleTime(22, 14),
+    allowances: { '11a': 8, '11b': 16, '11c': 5, '11d': 5 },
+    history,
+  });
+  app.reconcileScheduleAutomation(scheduleTime(22, 14));
+  assert.ok(automaticScheduleEvents(app).some((event) =>
+    event.feeder === '11a' && event.action === 'ON' && event.time === scheduleTime(22, 13, 30)));
+  assert.ok(!automaticScheduleEvents(app).some((event) =>
+    event.feeder === '11a' && event.action === 'ON' && event.time === scheduleTime(22, 13)),
+  'exhausted allowance blocks the 13:00 boundary operation');
+});
+
+test('manual switching suppresses or replaces automatic schedule operation for its period', () => {
+  const manualOff = scheduleApp({
+    activatedAt: scheduleTime(22, 8, 30),
+    nowMs: scheduleTime(22, 10),
+    events: [
+      scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control'),
+      scheduleEvent('supply-off', '33', 'OFF', scheduleTime(22, 8, 45), 2, 'control'),
+      scheduleEvent('fed-manual-off', '11b', 'OFF', scheduleTime(22, 9, 20), 3),
+      scheduleEvent('supply-return', '33', 'ON', scheduleTime(22, 9, 40), 4, 'control'),
+    ],
+  });
+  manualOff.reconcileScheduleAutomation(scheduleTime(22, 10));
+  assert.ok(!automaticScheduleEvents(manualOff).some((event) => event.feeder === '11b'),
+    'manual OFF before supply return suppresses automatic ON for that period');
+
+  const manualOn = scheduleApp({
+    nowMs: scheduleTime(22, 10),
+    events: [
+      scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control'),
+      scheduleEvent('fed-manual-on', '11b', 'ON', scheduleTime(22, 9, 30), 2),
+    ],
+  });
+  manualOn.reconcileScheduleAutomation(scheduleTime(22, 10));
+  assert.ok(!automaticScheduleEvents(manualOn).some((event) =>
+    event.feeder === '11b' && event.time >= scheduleTime(22, 9)),
+  'recorded manual ON is not duplicated by an automatic ON');
+
+  const overrideAfterOff = scheduleApp({
+    activatedAt: scheduleTime(22, 12, 30),
+    nowMs: scheduleTime(22, 15),
+    events: [
+      scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control'),
+      scheduleEvent('fed-manual-on', '11b', 'ON', scheduleTime(22, 12), 2),
+      scheduleEvent('fed-override-on', '11b', 'ON', scheduleTime(22, 13, 30), 3, 'manual', {
+        override: true,
+        overrideReason: 'Operational need',
+        overrideReasons: ['scheduled-off'],
+      }),
+    ],
+  });
+  overrideAfterOff.reconcileScheduleAutomation(scheduleTime(22, 15));
+  assert.deepEqual(automaticScheduleEvents(overrideAfterOff), [
+    { feeder: '11a', action: 'ON', time: scheduleTime(22, 13) },
+    { feeder: '11b', action: 'OFF', time: scheduleTime(22, 13) },
+  ], 'automatic OFF is backdated once before the manual override ON');
+  assert.equal(overrideAfterOff.reconcileScheduleAutomation(scheduleTime(22, 15)), 0);
+});
+
+test('manual ON during scheduled OFF requires a combined override reason', () => {
+  const app = scheduleApp({
+    nowMs: scheduleTime(22, 17),
+    events: [scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control')],
+  });
+  const scheduledOff = app.validateSwitchEvent({
+    feeder: '11b', action: 'ON', time: scheduleTime(22, 14), source: 'control',
+  }, app.data.events, { now: scheduleTime(22, 17) });
+  assert.equal(scheduledOff.ok, false);
+  assert.deepEqual([...scheduledOff.overrideReasons], ['scheduled-off']);
+  const accepted = app.validateSwitchEvent({
+    feeder: '11b', action: 'ON', time: scheduleTime(22, 14), source: 'control',
+    overrideReason: 'Operational need',
+  }, app.data.events, { now: scheduleTime(22, 17) });
+  assert.equal(accepted.ok, true);
+  assert.deepEqual([...accepted.overrideReasons], ['scheduled-off']);
+
+  const combinedEvents = [
+    scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control'),
+    scheduleEvent('orho-on-1', '11a', 'ON', scheduleTime(22, 0), 2),
+    scheduleEvent('orho-off-1', '11a', 'OFF', scheduleTime(22, 3), 3),
+    scheduleEvent('orho-on-2', '11a', 'ON', scheduleTime(22, 7), 4),
+    scheduleEvent('orho-off-2', '11a', 'OFF', scheduleTime(22, 9), 5),
+    scheduleEvent('orho-on-3', '11a', 'ON', scheduleTime(22, 13), 6),
+    scheduleEvent('orho-off-3', '11a', 'OFF', scheduleTime(22, 16), 7),
+    scheduleEvent('supply-off', '33', 'OFF', scheduleTime(22, 16), 8, 'control'),
+  ];
+  const combined = app.validateSwitchEvent({
+    feeder: '11a', action: 'ON', time: scheduleTime(22, 16, 30), source: 'control',
+  }, combinedEvents, { now: scheduleTime(22, 17) });
+  assert.equal(combined.ok, false);
+  assert.deepEqual([...combined.overrideReasons],
+    ['33kv-off', 'allowance-exhausted', 'scheduled-off']);
+});
+
+test('edited and deleted automatic periods do not operate again', () => {
+  const app = scheduleApp({
+    events: [scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control')],
+    nowMs: scheduleTime(22, 10),
+  });
+  app.reconcileScheduleAutomation(scheduleTime(22, 10));
+  const fedOn = app.data.events.find((event) =>
+    event.source === 'automatic-schedule' && event.feeder === '11b' && event.time === scheduleTime(22, 9));
+  assert.ok(fedOn);
+  fedOn.time = scheduleTime(22, 9, 15);
+  app.scheduleReconcileCache = { signature: '', nextDue: 0 };
+  assert.equal(app.reconcileScheduleAutomation(scheduleTime(22, 10)), 0,
+    'editing preserves period identity');
+  assert.equal(app.data.events.filter((event) => event.schedulePeriodKey === fedOn.schedulePeriodKey).length, 1);
+
+  app.data.events = app.data.events.filter((event) => event.id !== fedOn.id);
+  app.feederSchedules.feeders['11b'].deletedPeriods[fedOn.schedulePeriodKey] = {
+    deletedAt: scheduleTime(22, 10), eventId: fedOn.id,
+  };
+  app.scheduleReconcileCache = { signature: '', nextDue: 0 };
+  assert.equal(app.reconcileScheduleAutomation(scheduleTime(22, 10)), 0,
+    'deleted period remains tombstoned');
+  assert.match(indexHtml, /record\.deletedPeriods\[existing\.schedulePeriodKey\][\s\S]*saveFeederSchedules\(nextSchedules\)[\s\S]*data\.events=data\.events\.filter/,
+    'delete saves once-only protection before removing the event');
+
+  const blocked = scheduleApp({
+    events: [scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control')],
+    nowMs: scheduleTime(22, 10),
+  });
+  blocked.storageBlocked.set(blocked.SCHEDULE_KEY, { label: 'feeder schedules' });
+  assert.equal(blocked.reconcileScheduleAutomation(scheduleTime(22, 10)), 0,
+    'damaged schedule storage blocks automation');
+  blocked.storageBlocked.clear();
+  blocked.storageStale.set(blocked.KEY, { label: 'feeder operations' });
+  assert.equal(blocked.reconcileScheduleAutomation(scheduleTime(22, 10)), 0,
+    'stale operations storage blocks automation');
+});
+
+test('app-closed reconstruction backdates multiple days from first activation only', () => {
+  const app = scheduleApp({
+    activatedAt: scheduleTime(22, 9, 40),
+    nowMs: scheduleTime(24, 10),
+    events: [scheduleEvent('supply-on', '33', 'ON', scheduleTime(22, 0), 1, 'control')],
+  });
+  app.reconcileScheduleAutomation(scheduleTime(24, 10));
+  const events = automaticScheduleEvents(app);
+  assert.ok(events.every((event) => event.time >= scheduleTime(22, 9, 40)),
+    'no operation is backdated before first activation');
+  assert.ok(events.some((event) =>
+    event.feeder === '11b' && event.action === 'ON' && event.time === scheduleTime(22, 9, 40)));
+  assert.ok(events.some((event) =>
+    event.feeder === '11b' && event.action === 'OFF' && event.time === scheduleTime(22, 13)));
+  assert.ok(events.some((event) =>
+    event.feeder === '11b' && event.action === 'ON' && event.time === scheduleTime(23, 18)));
+  assert.ok(events.some((event) =>
+    event.feeder === '11a' && event.action === 'ON' && event.time === scheduleTime(24, 7)));
+  assert.ok(!events.some((event) =>
+    event.feeder === '11a' && event.action === 'ON' && event.time === scheduleTime(23, 13)),
+  'separate allowance still blocks the third Orhoerha/Emonu period each day');
+});
+
+test('schedule history applies edits from the next hour and preserves earlier periods', () => {
+  const app = scheduleApp({ nowMs: scheduleTime(22, 9, 30) });
+  const dataset = structuredClone(app.feederSchedules);
+  dataset.feeders['11b'].history.push({
+    id: 'fed-edit',
+    effectiveAt: scheduleTime(22, 10),
+    order: 2,
+    enabled: true,
+    band: 'C',
+    hours: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  });
+  assert.equal(app.scheduleStateAt('11b', scheduleTime(22, 9, 30), dataset).desired, 'ON');
+  assert.equal(app.schedulePendingVersion('11b', scheduleTime(22, 9, 30), dataset).effectiveAt,
+    scheduleTime(22, 10));
+  assert.equal(app.scheduleStateAt('11b', scheduleTime(22, 10, 30), dataset).band, 'C');
+  assert.equal(app.scheduleStateAt('11b', scheduleTime(22, 12, 30), dataset).desired, 'OFF');
+  const segments = app.scheduleSegmentsForDate('11b', '2026-12-22', dataset)
+    .map(({ start, end, desired }) => ({ start, end, desired }));
+  assert.deepEqual(JSON.parse(JSON.stringify(segments)), [
+    { start: scheduleTime(22, 0), end: scheduleTime(22, 6), desired: 'ON' },
+    { start: scheduleTime(22, 6), end: scheduleTime(22, 9), desired: 'OFF' },
+    { start: scheduleTime(22, 9), end: scheduleTime(22, 12), desired: 'ON' },
+    { start: scheduleTime(22, 12), end: scheduleTime(23, 0), desired: 'OFF' },
+  ]);
+  assert.equal(app.nextScheduleHourBoundary(scheduleTime(22, 9, 30)), scheduleTime(22, 10));
+});
+
+test('schedule settings render editable controls and exclude Isolators', () => {
+  const app = scheduleApp({ nowMs: scheduleTime(22, 10) });
+  const elements = new Map();
+  const elementFor = (id) => {
+    if (!elements.has(id)) {
+      elements.set(id, {
+        id, innerHTML: '', textContent: '', value: '', checked: false,
+        parentElement: { lastChild: { textContent: '' } },
+      });
+    }
+    return elements.get(id);
+  };
+  app.$ = elementFor;
+  app.document = { querySelector: (selector) => elementFor(selector) };
+  app.renderScheduleSettings();
+  const html = elementFor('scheduleSettingsHost').innerHTML;
+  assert.match(html, /data-schedule-feeder="11a"/);
+  assert.match(html, /data-schedule-feeder="11b"/);
+  assert.equal((html.match(/id="scheduleHour_/g) || []).length, 48);
+  assert.match(html, /Band E \(4 to 8 hours\)/);
+  assert.match(html, /Band B \(16 to 20 hours\)/);
+  assert.match(html, /Scheduled ON total: 8 hour\(s\)/);
+  assert.match(html, /Scheduled ON total: 16 hour\(s\)/);
+  assert.match(html, /Separate supply allowance: 5 hour\(s\)/);
+  assert.match(html, /Separate supply allowance: 16 hour\(s\)/);
+  assert.match(html, /aria-label="Fed\. Polytechnic feeder 09:00 to 10:00 ON"/);
+
+  const isolatorTopology = {
+    incomerCount: 1,
+    incomers: [
+      { id: 'inc1', name: 'Isolator', outgoingCount: 2 },
+      { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+    ],
+  };
+  const isolatorApp = scheduleApp({
+    names: { '11b': 'Orogun Main Town Isolator' },
+    topology: isolatorTopology,
+  });
+  const isolatorElements = new Map();
+  const isolatorElementFor = (id) => {
+    if (!isolatorElements.has(id)) {
+      isolatorElements.set(id, {
+        id, innerHTML: '', textContent: '', value: '', checked: false,
+        parentElement: { lastChild: { textContent: '' } },
+      });
+    }
+    return isolatorElements.get(id);
+  };
+  isolatorApp.$ = isolatorElementFor;
+  isolatorApp.document = { querySelector: (selector) => isolatorElementFor(selector) };
+  isolatorApp.renderScheduleSettings();
+  const isolatorHtml = isolatorElementFor('scheduleSettingsHost').innerHTML;
+  assert.match(isolatorHtml, /data-schedule-feeder="11a"/);
+  assert.doesNotMatch(isolatorHtml, /data-schedule-feeder="11b"/);
+});
+
+test('schedule backup validation, restore plan and older backup compatibility', () => {
+  const { sandbox } = loadStorageFunctions();
+  sandbox.__setConsumption(sandbox.blankConsumption());
+  const backup = plain(sandbox.buildBackup());
+  assert.ok(backup.records.feederSchedules);
+  assert.equal(sandbox.validateBackup(structuredClone(backup)), true);
+  const plan = sandbox.restoreDatasetPlan(structuredClone(backup));
+  const schedulePlan = plan.find((item) => item.id === 'feederSchedules');
+  assert.equal(schedulePlan.present, true);
+  assert.match(schedulePlan.countText, /schedule history entry\/entries/);
+  assert.deepEqual(JSON.parse(schedulePlan.raw), backup.records.feederSchedules);
+
+  const olderVersion3 = structuredClone(backup);
+  delete olderVersion3.records.feederSchedules;
+  olderVersion3.checksum = sandbox.backupChecksumText(
+    sandbox.canonicalBackupText(sandbox.backupChecksumPayload(olderVersion3)),
+  );
+  assert.equal(sandbox.validateBackup(olderVersion3), true,
+    'pre-schedule version 3 backup remains valid');
+  const olderPlan = sandbox.restoreDatasetPlan(structuredClone(olderVersion3));
+  const olderSchedulePlan = olderPlan.find((item) => item.id === 'feederSchedules');
+  assert.equal(olderSchedulePlan.present, false);
+  assert.match(olderSchedulePlan.action, /default schedules will be used from restore time/);
+  assert.ok(JSON.parse(olderSchedulePlan.raw).activatedAt > 0);
+
+  const invalidSchedule = structuredClone(sampleBackup);
+  invalidSchedule.records.feederSchedules = { version: 1, activatedAt: 1, feeders: { '11a': { history: [] } } };
+  assert.throws(() => sandbox.validateBackup(invalidSchedule), /feeder schedule setting is invalid/);
+
+  const invalidEvent = structuredClone(sampleBackup);
+  invalidEvent.records.operations.events.push({
+    id: 'bad-schedule-event', feeder: '11a', action: 'ON',
+    time: scheduleTime(22, 0), order: 99, source: 'automatic-schedule',
+  });
+  assert.throws(() => sandbox.validateBackup(invalidEvent), /operations log contains an invalid event/);
+
+  const validEvent = structuredClone(sampleBackup);
+  validEvent.records.operations.events.push({
+    id: 'good-schedule-event', feeder: '11a', action: 'ON',
+    time: scheduleTime(22, 0), order: 99, source: 'automatic-schedule',
+    schedulePeriodKey: '11a:2026-12-22:0:ON',
+    override: true, overrideReason: 'Operational need', overrideReasons: ['scheduled-off'],
+  });
+  assert.equal(sandbox.validateBackup(validEvent), true);
 });
