@@ -1,16 +1,16 @@
 # BEDC Substation Logbook PWA
 
-## Unreleased Off Duty pause
+## Release 1.4.1
 
-Settings now includes a manual **Off Duty** pause switch, with a paused banner on Dashboard and Log. While paused, automatic schedule records, alert notifications and rollover warnings stop, feeder switching and manual record creation are disabled, and the paused period is excluded from availability and feeder allowance use. Records, reports, settings and backups remain available. Resuming asks for the current 33kV supply and feeder states, records changed states at the resume time, requires an override reason where the confirmed state is an override, and does not backfill automatic operations for the off duty period. Pause history is included in backups; older backups restore with no pause history. This web update uses PWA cache v67 while app version remains 1.4.0. The signed Android APK will lag behind until a later release and signed build are approved.
+Android version name **1.4.1**, version code **15**. This release prepares the updates made since the signed 1.4.0 build for a signed Android APK and AAB build:
 
-## Unreleased Isolator schedule pill fix
+- Settings includes a manual **Off Duty** pause switch, with a paused banner on Dashboard and Log. While paused, automatic schedule records, alert notifications and rollover warnings stop, feeder switching and manual record creation are disabled, and the paused period is excluded from availability and feeder allowance use. Records, reports, settings and backups remain available. Resuming asks for the current 33kV supply and feeder states, records changed states at the resume time, requires an override reason where the confirmed state is an override, and does not backfill automatic operations for the off duty period. Pause history is included in backups; older backups restore with no pause history.
+- PWA notifications post through the service worker for all active operational alerts while the PWA is open, with duplicate prevention, a one minute check, focus and visibility checks, visible delivery errors and a Send test notification button in Alerts. The PWA cannot reliably schedule future local notifications while closed without a push server. The Android app continues to schedule selected future alerts on the device.
+- Feeder cards show clear white semibold schedule text on a dark pill background. Isolator feeder cards no longer show an empty schedule pill. Records, schedule rules and calculations are unchanged by this display fix.
 
-Isolator feeder cards no longer show an empty schedule pill. Normal feeder cards keep the clear white semibold schedule text on a dark pill background. Records, schedule rules and calculations are unchanged. This web update uses PWA cache v66 while app version remains 1.4.0.
+This release uses PWA cache v68. The signed Android APK will contain these updates after this release is merged and a signed build is approved.
 
-## Unreleased PWA notification fix
-
-PWA notifications now post through the service worker for all active operational alerts while the PWA is open, with duplicate prevention, a one minute check, focus and visibility checks, visible delivery errors and a Send test notification button in Alerts. The PWA cannot reliably schedule future local notifications while closed without a push server. The Android app continues to schedule selected future alerts on the device. This web update uses PWA cache v64 while app version remains 1.4.0.
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records. Android app records are stored separately from PWA records, so a checked backup is also needed before switching from the PWA to the APK.
 
 ## Release 1.4.0
 
