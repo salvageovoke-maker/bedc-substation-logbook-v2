@@ -1,5 +1,9 @@
 # BEDC Substation Logbook PWA
 
+## Unreleased feeder schedule text fix
+
+Feeder-card schedule text such as Band E · Scheduled OFF now uses white semibold text on a dark pill background for clear contrast on dark feeder cards. Records, schedule rules and calculations are unchanged. This web update uses PWA cache v65 while app version remains 1.4.0.
+
 ## Unreleased PWA notification fix
 
 PWA notifications now post through the service worker for all active operational alerts while the PWA is open, with duplicate prevention, a one minute check, focus and visibility checks, visible delivery errors and a Send test notification button in Alerts. The PWA cannot reliably schedule future local notifications while closed without a push server. The Android app continues to schedule selected future alerts on the device. This web update uses PWA cache v64 while app version remains 1.4.0.
