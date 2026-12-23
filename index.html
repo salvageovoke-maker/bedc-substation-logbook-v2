@@ -2227,8 +2227,11 @@ function isScheduleIntervention(event){
 function scheduleCandidateForSegment(segment,events,simulatedEvents,nowMs){
  const effectiveStart=Math.max(segment.start,feederSchedules.activatedAt,data.start);
  if(effectiveStart>=segment.end||effectiveStart>nowMs)return null;
- const interventions=(events||[]).filter(event=>event.feeder===segment.feeder&&isScheduleIntervention(event)&&event.time>=segment.start&&event.time<segment.end);
- if(interventions.some(event=>event.action===segment.desired))return null;
+ const existingSchedule=(events||[]).filter(event=>event.schedulePeriodKey===segment.key);
+ if(segment.desired==='OFF'&&existingSchedule.length)return null;
+ if(existingSchedule.some(event=>event.scheduleEdited))return null;
+ const interventions=(events||[]).filter(event=>event.feeder===segment.feeder&&event.source!=='automatic-schedule'&&isScheduleIntervention(event)&&event.time>=segment.start&&event.time<segment.end);
+ if(segment.desired==='OFF'&&interventions.some(event=>event.action===segment.desired))return null;
  const candidateTimes=new Set([effectiveStart]);
  for(const event of simulatedEvents||[]){
   if(event.time<effectiveStart||event.time>=segment.end||event.time>nowMs)continue;
@@ -2248,6 +2251,10 @@ function scheduleCandidateForSegment(segment,events,simulatedEvents,nowMs){
   const feederOn=stateBeforeEvent(simulatedEvents,segment.feeder,time,Infinity);
   if(segment.desired==='ON'){
    if(feederOn)continue;
+   if(existingSchedule.length){
+    const latestFeederEvent=sortedEvents(simulatedEvents||[]).filter(event=>event.feeder===segment.feeder&&eventIsBeforeCandidate(event,time,Infinity)).at(-1);
+    if(!latestFeederEvent||latestFeederEvent.source!=='automatic-33kv-trip')continue;
+   }
    const used=allowanceUsedBeforeEvent(segment.feeder,time,Infinity,simulatedEvents,data.start);
    const allowance=allowanceAt(segment.feeder,time,feederAllowanceHistory,feederAllowances);
    if(used>=allowance*3600000-0.001)continue;
@@ -2281,13 +2288,13 @@ function reconcileScheduleAutomation(nowMs=now()){
   .sort((a,b)=>a.start-b.start||a.feeder.localeCompare(b.feeder));
  const skipped=new Set();
  let inserted=0;
- for(let pass=0;pass<=segments.length;pass++){
+ for(let pass=0;;pass++){
   const simulated=simulateTimeline(data.events,data.start,nowMs,feederAllowanceHistory,feederAllowances);
   let insertedThisPass=false;
   for(const segment of segments){
    if(skipped.has(segment.key))continue;
    if(feederSchedules.feeders[segment.feeder]?.deletedPeriods?.[segment.key])continue;
-   if(data.events.some(event=>event.schedulePeriodKey===segment.key))continue;
+   if(segment.desired==='OFF'&&data.events.some(event=>event.schedulePeriodKey===segment.key))continue;
    const candidate=scheduleCandidateForSegment(segment,data.events,simulated,nowMs);
    if(!candidate)continue;
    const validation=validateTimelineChange(
@@ -2816,7 +2823,7 @@ function saveManual(){
  const validation=validateSwitchEvent(candidate,data.events,{editingId});
  if(!validation.ok){showFormValidation('manualFormStatus',validation.error,validation.override?'mOverrideReason':'mTime');return;}
  if(existing){
-  existing.feeder=feeder;existing.action=action;existing.time=time;if(existing.source!=='automatic-schedule')existing.source='manual';
+  existing.feeder=feeder;existing.action=action;existing.time=time;if(existing.source==='automatic-schedule')existing.scheduleEdited=true;else existing.source='manual';
   if(validation.override){existing.override=true;existing.overrideReason=validation.overrideReason;existing.overrideReasons=[...validation.overrideReasons];}
   else{delete existing.override;delete existing.overrideReason;delete existing.overrideReasons;}
  }else{
@@ -4349,7 +4356,7 @@ function validateBackup(b){
  if(op.operationalDate!==undefined&&!isValidDateKey(op.operationalDate))throw new Error('The operations log operational date is invalid.');
  if(op.lastRolloverDate!==undefined&&!isValidDateKey(op.lastRolloverDate))throw new Error('The operations log rollover date is invalid.');
  const feederIds=['33','11a','11b','11c','11d'];
- for(const e of op.events){if(!isRecord(e)||!feederIds.includes(e.feeder)||!['ON','OFF'].includes(e.action)||!Number.isFinite(e.time)||!validId(e.id)||!optionalText(e.source,100)||(e.order!==undefined&&!Number.isFinite(e.order))||(e.override!==undefined&&typeof e.override!=='boolean')||!optionalText(e.overrideReason,500)||(e.overrideReasons!==undefined&&(!Array.isArray(e.overrideReasons)||e.overrideReasons.some(reason=>!['33kv-off','allowance-exhausted','scheduled-off'].includes(reason))))||!optionalText(e.schedulePeriodKey,160)||(e.source==='automatic-schedule'&&(e.feeder==='33'||!validText(e.schedulePeriodKey,160,true)))||(e.schedulePeriodKey!==undefined&&e.source!=='automatic-schedule')||(e.override&&(!validText(e.overrideReason,500,true)||!Array.isArray(e.overrideReasons)||!e.overrideReasons.length)))throw new Error('The operations log contains an invalid event.');}
+ for(const e of op.events){if(!isRecord(e)||!feederIds.includes(e.feeder)||!['ON','OFF'].includes(e.action)||!Number.isFinite(e.time)||!validId(e.id)||!optionalText(e.source,100)||(e.order!==undefined&&!Number.isFinite(e.order))||(e.override!==undefined&&typeof e.override!=='boolean')||!optionalText(e.overrideReason,500)||(e.overrideReasons!==undefined&&(!Array.isArray(e.overrideReasons)||e.overrideReasons.some(reason=>!['33kv-off','allowance-exhausted','scheduled-off'].includes(reason))))||!optionalText(e.schedulePeriodKey,160)||(e.source==='automatic-schedule'&&(e.feeder==='33'||!validText(e.schedulePeriodKey,160,true)))||(e.schedulePeriodKey!==undefined&&e.source!=='automatic-schedule')||(e.scheduleEdited!==undefined&&(typeof e.scheduleEdited!=='boolean'||e.source!=='automatic-schedule'))||(e.override&&(!validText(e.overrideReason,500,true)||!Array.isArray(e.overrideReasons)||!e.overrideReasons.length)))throw new Error('The operations log contains an invalid event.');}
  const eventIdCounts=new Map();
  for(const e of op.events)eventIdCounts.set(e.id,(eventIdCounts.get(e.id)||0)+1);
  for(const [id,count] of eventIdCounts){
