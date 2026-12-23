@@ -1,5 +1,9 @@
 # BEDC Substation Logbook PWA
 
+## Unreleased exact reading-time load calculation
+
+Phase current readings now count in the daily report, Dashboard peak, Trends and related alerts when supply and feeder are in service at the exact reading time, matching the Load table and Generate Missing Readings. An OFF event earlier in the preceding hour no longer removes a reading taken after restoration before the reading time. Readings remain excluded when the feeder is Trip, Open or Off Duty at the exact reading time. Stored readings and energy values are unchanged. This web update uses PWA cache v73 while app version remains 1.4.3. The signed Android APK will lag behind until a later release and signed build are approved.
+
 ## Release 1.4.3
 
 Android version name **1.4.3**, version code **17**. This release prepares the update made since the signed 1.4.2 build for a signed Android APK and AAB build:

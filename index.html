@@ -3041,29 +3041,13 @@ function loadSlotInServiceAtReadingTime(index,field,dateKey=selectedLoadDate,eve
  if(feederId==='33')return loadSlotFeederStatus(index,'11a',dateKey,events).text!=='Trip';
  return !loadSlotFeederStatus(index,feederId,dateKey,events).disabled;
 }
-function loadSlotInService(index,field,dateKey=selectedLoadDate,events=sorted()){
- const feederId=loadFieldFeederId(field);
- if(!feederId)return false;
- const slotTime=loadSlotTimestamp(index,dateKey),hourStart=slotTime-3600000;
- if(isOffDutyAt(slotTime))return false;
- let incomerOn=false;
- const feederOn={'11a':false,'11b':false,'11c':false,'11d':false};
- for(const event of events){
-  if(event.time>slotTime)break;
-  if(event.time>hourStart&&event.time<slotTime&&event.action==='OFF'&&(event.feeder==='33'||event.feeder===feederId))return false;
-  if(event.feeder==='33')incomerOn=event.action==='ON';
-  else if(Object.prototype.hasOwnProperty.call(feederOn,event.feeder))feederOn[event.feeder]=event.action==='ON';
- }
- if(feederId==='33')return incomerOn;
- return incomerOn&&!!feederOn[feederId];
-}
 function effectiveLoadValues(index,dateKey=selectedLoadDate){
- // Stored readings are preserved, but phase currents recorded for an hour
- // that is now known to be an outage (including a retroactive trip) must
- // not count as current load. Cumulative energy readings remain effective.
+ // Stored readings are preserved, but phase currents count only when supply
+ // and feeder are in service at the exact reading time, matching the Load
+ // table. Cumulative energy readings remain effective.
  const values={...loadRow(index,dateKey)},events=sorted();
  for(const field of Object.keys(LOAD_CURRENT_FIELD_FEEDERS)){
-  if(!loadSlotInService(index,field,dateKey,events))delete values[field];
+  if(!loadSlotInServiceAtReadingTime(index,field,dateKey,events))delete values[field];
  }
  return values;
 }
