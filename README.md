@@ -1,8 +1,14 @@
 # BEDC Substation Logbook PWA
 
-## Unreleased automatic schedule restoration after 33kV trip
+## Release 1.4.3
 
-Automatic schedule operation still happens once for a scheduled period when the automatic record is deleted or edited, or when the feeder is manually operated during that period. The exception is a 33kV trip: if a feeder was ON, goes OFF because the 33kV supply trips, and supply returns while the feeder is still scheduled ON, the feeder switches back ON automatically at the supply return time. This can repeat after another 33kV trip and return in the same scheduled ON period, provided allowance remains and Off Duty is not on. A manual OFF during scheduled ON prevents restoration after a later trip and return. Scheduled OFF behaviour is unchanged. Records, calculations and backups are otherwise unchanged. This web update uses PWA cache v71 while app version remains 1.4.2. The signed Android APK will lag behind until a later release and signed build are approved.
+Android version name **1.4.3**, version code **17**. This release prepares the update made since the signed 1.4.2 build for a signed Android APK and AAB build:
+
+Automatic schedule operation still happens once for a scheduled period when the automatic record is deleted or edited, or when the feeder is manually operated during that period. The exception is a 33kV trip: if a feeder was ON, goes OFF because the 33kV supply trips, and supply returns while the feeder is still scheduled ON, the feeder switches back ON automatically at the supply return time. This can repeat after another 33kV trip and return in the same scheduled ON period, provided allowance remains and Off Duty is not on. A manual OFF during scheduled ON prevents restoration after a later trip and return. Scheduled OFF behaviour is unchanged. Records, calculations and backups are otherwise unchanged.
+
+This release uses PWA cache v72. The signed Android APK will contain this update after this release is merged and a signed build is approved.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records. Android app records are stored separately from PWA records, so a checked backup is also needed before switching from the PWA to the APK.
 
 ## Release 1.4.2
 
