@@ -1,5 +1,9 @@
 # BEDC Substation Logbook PWA
 
+## Unreleased automatic schedule restoration after 33kV trip
+
+Automatic schedule operation still happens once for a scheduled period when the automatic record is deleted or edited, or when the feeder is manually operated during that period. The exception is a 33kV trip: if a feeder was ON, goes OFF because the 33kV supply trips, and supply returns while the feeder is still scheduled ON, the feeder switches back ON automatically at the supply return time. This can repeat after another 33kV trip and return in the same scheduled ON period, provided allowance remains and Off Duty is not on. A manual OFF during scheduled ON prevents restoration after a later trip and return. Scheduled OFF behaviour is unchanged. Records, calculations and backups are otherwise unchanged. This web update uses PWA cache v71 while app version remains 1.4.2. The signed Android APK will lag behind until a later release and signed build are approved.
+
 ## Release 1.4.2
 
 Android version name **1.4.2**, version code **16**. This release prepares the update made since the signed 1.4.1 build for a signed Android APK and AAB build:
