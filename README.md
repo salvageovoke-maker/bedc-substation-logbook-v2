@@ -1,8 +1,14 @@
 # BEDC Substation Logbook PWA
 
-## Unreleased manual-operation confirmation
+## Release 1.4.5
 
-Pressing ON or OFF on a feeder card now opens an in-app confirmation box naming the feeder and action before the manual operation is recorded. This includes the 33kV incomer. Cancelling records nothing. The operation time is the confirmation time, and the feeder state is rechecked before saving. An override ON uses the override-reason box as its confirmation, so only one box appears. Automatic schedule operations, 33kV trip records, allowance-exhaustion OFF records and Off Duty resume do not ask for confirmation. Adding or editing a past Log record is unchanged. This web update uses PWA cache v75 while app version remains 1.4.4. The signed Android APK will lag behind until a later release and signed build are approved.
+Android version name **1.4.5**, version code **19**. This release prepares the update made since the signed 1.4.4 build for a signed Android APK and AAB build:
+
+Pressing ON or OFF on a feeder card now opens an in-app confirmation box naming the feeder and action before the manual operation is recorded. This includes the 33kV incomer. Cancelling records nothing. The operation time is the confirmation time, and the feeder state is rechecked before saving. An override ON uses the override-reason box as its confirmation, so only one box appears. Automatic schedule operations, 33kV trip records, allowance-exhaustion OFF records and Off Duty resume do not ask for confirmation. Adding or editing a past Log record is unchanged.
+
+This release uses PWA cache v76. The signed Android APK will contain this update after this release is merged and a signed build is approved.
+
+Before installing the signed release over an existing app, export a backup from the current app and check that the backup file was saved. Do not uninstall the existing app first unless that checked backup is available, because uninstalling can delete local records. Android app records are stored separately from PWA records, so a checked backup is also needed before switching from the PWA to the APK.
 
 ## Release 1.4.4
 
