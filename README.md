@@ -1,5 +1,9 @@
 # BEDC Substation Logbook PWA
 
+## Unreleased manual-operation confirmation
+
+Pressing ON or OFF on a feeder card now opens an in-app confirmation box naming the feeder and action before the manual operation is recorded. This includes the 33kV incomer. Cancelling records nothing. The operation time is the confirmation time, and the feeder state is rechecked before saving. An override ON uses the override-reason box as its confirmation, so only one box appears. Automatic schedule operations, 33kV trip records, allowance-exhaustion OFF records and Off Duty resume do not ask for confirmation. Adding or editing a past Log record is unchanged. This web update uses PWA cache v75 while app version remains 1.4.4. The signed Android APK will lag behind until a later release and signed build are approved.
+
 ## Release 1.4.4
 
 Android version name **1.4.4**, version code **18**. This release prepares the update made since the signed 1.4.3 build for a signed Android APK and AAB build:

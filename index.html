@@ -2503,17 +2503,33 @@ function remaining(id){
 }
 async function switchFeeder(id,action){
  if(isOffDutyPaused()){await showAppAlert('Off Duty pause is on. Resume duty in Settings before switching a feeder.',{title:'Off Duty'});return;}
- const time=now();
- let candidate={feeder:id,action,time,source:'control'};
- let validation=validateSwitchEvent(candidate,data.events,{now:time});
- if(!validation.ok&&validation.override&&!validation.overrideReason){
-  const reason=await showAppPrompt(validation.error,{title:'Override reason required',label:'Override reason',placeholder:'Enter the reason for this override ON',maxLength:500,required:true,errorMessage:'Enter the override reason before switching ON.',confirmLabel:'Switch ON with override'});
-  if(reason===null)return;
-  candidate={...candidate,overrideReason:reason};
-  validation=validateSwitchEvent(candidate,data.events,{now:time});
+ let overrideReason='';
+ let manuallyConfirmed=false;
+ while(true){
+  const time=now();
+  const candidate={feeder:id,action,time,source:'control',...(overrideReason?{overrideReason}:{})};
+  const validation=validateSwitchEvent(candidate,data.events,{now:time});
+  if(!validation.ok&&validation.override&&!validation.overrideReason){
+   const reason=await showAppPrompt(validation.error,{title:'Confirm override ON for '+feederName(id)+'?',label:'Override reason',placeholder:'Enter the reason for this override ON',maxLength:500,required:true,errorMessage:'Enter the override reason before switching ON.',confirmLabel:'Switch ON with override'});
+   if(reason===null)return;
+   overrideReason=reason;
+   manuallyConfirmed=true;
+   continue;
+  }
+  if(!validation.ok){await showAppAlert(validation.error,{title:'Switching not allowed'});return;}
+  if(!manuallyConfirmed){
+   const message=id==='33'&&action==='OFF'
+    ?'This will record the 33kV supply OFF. Outgoing feeders that are ON will also be recorded OFF.'
+    :id==='33'&&action==='ON'
+     ?'This will record the 33kV supply ON. Outgoing feeders will not switch ON unless an enabled schedule and remaining allowance allow it.'
+     :'This will record '+feederName(id)+' '+action+' at the confirmation time.';
+   if(!await showAppConfirm(message,{title:'Switch '+feederName(id)+' '+action+'?',confirmLabel:'Switch '+action,destructive:action==='OFF'}))return;
+   manuallyConfirmed=true;
+   continue;
+  }
+  addEvent(id,action,time,'control',validation.event);
+  break;
  }
- if(!validation.ok){await showAppAlert(validation.error,{title:'Switching not allowed'});return;}
- addEvent(id,action,time,'control',validation.event);
  normalizeTimeline();save();render();
 }
 function feederCard(f,r){
