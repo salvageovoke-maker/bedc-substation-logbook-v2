@@ -1,5 +1,13 @@
 # BEDC Substation Logbook PWA
 
+## Unreleased breaker operation sounds
+
+Manual feeder and 33kV ON/OFF operations now play a short recording of a real breaker closing or opening after the operation is confirmed and recorded. Current automatic schedule operations also play the matching sound when they occur while the app is open. Backdated automatic operations reconstructed after reopening the app stay silent, as do cancelled or blocked manual operations and Log record edits or deletions. Settings has a **Breaker Operation Sounds** switch and ON/OFF test buttons. The setting is included in backups, and older backups without it restore with sounds on. Records and calculations are unchanged.
+
+Sound source: “switch big breaker metal click on, off” by kyles on Freesound, Creative Commons 0, https://freesound.org/people/kyles/sounds/451933/ . The ON and OFF sections were trimmed, faded and embedded in the app for offline use.
+
+This web update uses PWA cache v77 while app version remains 1.4.5. The signed Android APK will lag behind until a later release and signed build are approved.
+
 ## Release 1.4.5
 
 Android version name **1.4.5**, version code **19**. This release prepares the update made since the signed 1.4.4 build for a signed Android APK and AAB build:
