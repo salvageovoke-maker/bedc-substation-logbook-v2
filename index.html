@@ -800,6 +800,13 @@ input,select,textarea{font-size:16px}
       <div class="muted" id="offDutyStatus" role="status" aria-live="polite" style="margin-top:8px">Off Duty pause is off.</div>
     </div>
     <div class="trend-card" style="margin-top:14px">
+      <div class="trend-card-head"><div><h3>Breaker Operation Sounds</h3><p>Play a short recording of a real breaker closing or opening after a manual operation is recorded, and when a current automatic schedule operation occurs while the app is open. Backdated automatic operations reconstructed after reopening the app stay silent.</p></div></div>
+      <label class="off-duty-switch" for="breakerSoundToggle"><input id="breakerSoundToggle" type="checkbox" checked> Breaker sounds</label>
+      <div class="alert-actions" style="margin-top:12px"><button class="btn-light" id="testBreakerOnSoundBtn" type="button">Test ON sound</button><button class="btn-light" id="testBreakerOffSoundBtn" type="button">Test OFF sound</button></div>
+      <div class="muted" id="breakerSoundStatus" role="status" aria-live="polite" style="margin-top:8px">Breaker sounds are on. Sound follows the phone media volume.</div>
+      <div class="muted" style="margin-top:8px">Sound source: “switch big breaker metal click on, off” by kyles on Freesound, Creative Commons 0. The ON and OFF sections were trimmed for this logbook.</div>
+    </div>
+    <div class="trend-card" style="margin-top:14px">
       <div class="trend-card-head"><div><h3>11kV Feeder Configuration</h3><p>Choose one or two 11kV incomers, configure up to two outgoing feeders under each, and set each outgoing feeder's name and independent supply allowance.</p></div></div>
       <div id="topologySettingsHost"></div>
     </div>
@@ -2276,6 +2283,47 @@ function scheduleCandidateForSegment(segment,events,simulatedEvents,nowMs){
  }
  return null;
 }
+const BREAKER_SOUND_SOURCES={ON:'data:audio/mpeg;base64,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',OFF:'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYzLjE2LjEwMAAAAAAAAAAAAAAA//tQxAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAUAAARIwAYGBgYJCQkJCQwMDAwMDw8PDw8SUlJSUlVVVVVVWFhYWFhbW1tbW15eXl5eYaGhoaGkpKSkpKenp6enqqqqqqqtra2trbDw8PDw8/Pz8/P29vb29vn5+fn5/Pz8/Pz//////8AAAAATGF2YzYzLjI0AAAAAAAAIFMAAAAAJAUQAAAAAAAAESOW/0JuAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7UMQAA8AAAaQAAAAgAAAAAAAABAmgGpvAVjI3krE3LGbgGcMM81IcigiZfgAgviJQBC4Pg/Lg+fggGFg+ag+D/EAIcEDgIBjLv4YwwUOCf5QEwfgg70/+zcXfKOiAaCBcP/ieUOt1yRxymWCINhMJAEvwwM6o9MnIS6blUcvMVCjEwlCxh+fiACVbLggBIoWhPwgKCNA5dNaZKCzg9wiYasHYmaJxB4dcPRADdzpESBILTeF0w+cP0EmGZJoUGLLGZT/LZmUSDkQGTNlF9I3/+1LEXYAJ+DrYdPGAAmkl5zc3IALS/oE+6jdCbkueTLhMGH/TTWmt3ZxzSYYwMTYghFDT/9I826q5eMCoWKh85//yKK2pLLdbXI7FGK1YrEAw50pMMWRsjMIBKGicZrZbwMCSCPSOQKwOkUhqA8JgDggDeB3EginzQpBPL0S066yYXG581HsvQHDy4d9NPmxPm0B2PctwZRMMvo0ZRzeaHEHn9zHV+9ZM+bn90sTnzde7Y/p7HU95+9noHiFT+IfNRMvvm/12aFW9M//////////7UsRGgBNJkVe5pYAaYasvdx7AA///8mhpQ7yefamfY4Pbm1/u12tuscZsdgsWpes54uxqCuFtTqZYEYDELbkB3PkligWlyy0/fdJPGRYHUewYJS3AnSPuZCWx0IhbTQ9RP/9LZMZf+iGzqGVf6eyszSnTRx2JUym6emdm7nsOXYPGaPPc/O/u7W8/PXmb5z95XXq1ViYrfvzs/2d0yZx0lt9ZTmFjrTLUEtMpcnHGltWfavWgDX++OAJ1aIaGZ3d3hlbXW22yCAWgTB5XVOlw//tSxAsADSlZofjEABFyny87mDAA2ME7r9URmddDwj0KkNYUBScEYowhrRnJmzszyaKirDGmli6uokcY0jO3pZdZX9Eadn6nup7r4iSnKZ7Zvv/1///i0pYXlv///////qMcv9RkxcOQmimZCI5BQIOwPn4/hWWl4uEyJ1CNI3VH4SJmbRHzJzSNucLNlIpTgRPkcOO6uSfThVY75cdvz58mSG5F83+f8/92dWHUUIlREPadN9+qlrMhqlx7nn3tijropDs1N2WowAAScuBKaab/+1LEBgAL/L93hhhwgXIPbfz0jSgoCk5k9OGWT5loQT0S2Z3xWOqJedG91OOwYsi5OgKlClc4ez9zPJi8sKWuzM2XoKCgAeCSRrMkJQaUHUA00s8qk6vt/1Px8KmAmdGiJVBZpUiDR5aGrS6KxmQSSk6K41pgpTQUpYrHAoDgFNiUZcAqgqBxcRX1mqw65FQpcXv8Zk9SuzGXGFAzKwVeComHPYxvtEp0dfhssWBp821ewNZGeUST1rsVh2TFXSKcs0s10koG71VkkAkqOiKtRv/7UsQFgAuQz1+nsGHBdazsPMGWLGHoiiwOQFwikmp8dMY1Rm4qd+Q92IiULizXb3JVAm2XBkpycOr/5ZKrVnKNfLh+zTLI7/BdWiBcdGpBFh56Q6k2ke59083blodXtyxKuhSX3rAjdmaUcy2ySpwhRCKIQ5HZEDon+UGiwdPHR815z9cYU3qjFmxy1R1CnWM8rMr9rVb5l0NYtWbovR+iOnoDKtc6LLv7qWZy//9te+u/VWLa/pYzqOnlSTNhIOAktVEIANxIAgABQScPc27D//tSxAaAC/j3SawMscF2Hym1gZY5eui3tl0MYtAUMRyblTs6pm7X9AICGKsYzSBxhQcnAqIZB9n23UjEk6kUmxx9OI7LSKK0OGX5l7HV0DVIqtpsm6uOOEbWiQRLov3Jg0lIZOPbGkgE3dnGSkmrgJKg5uMqdJz3JljcpXJH5oKsFUMPX8Y3Z01FB+MO3VJbbSNhVlOElOOWvm0pqfj8CgG+vDvkSkyH72VroGs3Ob/fOExRgUG7QZeXpQ6r0NWhvPdi4LbVCiTkbJSBReBHtZz/+1LEBYAKZPVJrDBBgU6ep+mTCaB0A0WDyKTMQDo9J4+tHBgcUAjQQtFIhdmMHYlyliCipjtK5ZW1vp15pha3V3MjkTNdiZlVeK05f/KHBhJ6EQ/rZfEJfDLi4wkLDaAAAAEB3SBQJ1k+pc67kSKEPdGojEX1lqAGYWUYca2XL0FfLbpVudwISiGotWR8roxklZ+0SEd2Z2dmY7I9pqvV+LRESdP/sDcteZ/qEWVYDSkAEQlABJgAGAnwCUQTtQg8kyi0JW2t8xxldEWJolzTNf/7UsQQAAo9AziHmFGBTiFoOZMJqBqWZXKI7SrEYeSW3WUkb3+en31yl5rtj5ACAbf5hcpj6oqIdtQ8yis2gejb35gY3issAipyhoh/R8ADPL1No98GQ0w6s5LbSBvbs1HnEBJBwRk4C0NlzoUp1IG5ydn5czys7IiO7Od5nYz64kA/YhVEK7HckzUYzOw5psoI6dXfNCjPxvCqBbszTO0LAdlIWZdNrEEK3jwBubX1Jw4xl5X5pYapIsAHhx1GAqmFEBUHdxXix4HC5BE5TP6s//tSxBsACmELPY0Mr4FJHybhpJUwfNQTlm1HjxPWkslt5Hn0i+zq6Un/c3GjQzeerxADG5QQOpOM4QXcHAXIb11ZWzOAjSZsETIfJwQKIxWrBNVVS42mtNUjNoD3mER6spTY0yPo45Yx/zoChBaiVLKIB9nIk+rzP3VCTlJs2T6jtOf66gF1Ja0EiUoAdQGChjSHNWU4qj7N4FdWlgeLQ1Loa5VGqPIkYclFdFFzUftJu8U23cd0Qm9k0oO9F6jh2fJZjqY3Hbu0ybyJz7KencH/+1LEJgAKiQE/rRhPCUue6HWDFfwFG1jWuTffwQF9XauFuJBADTHveSUxZ5mhRSCIOcKLWofeeDJJUBUFybMmnOir0aizRuJ/Z19lLMt/GN20f9MD4/yZzjCGZuPmJMQ0qs6k2nX2ptRua82GRYnLVQEdYAAy0AjQUF9WtteYU7Lpuy1idnpa/CQUWD3gB1cm6bY2lAoZA+tKDmuBbRh4SNY/2Q8o84Zp0qGxH6s6Ue1JuWWaY/oxiNOo/MblVLGcvrAAtQ2BRuxhSNTgoiuJBf/7UsQwAMoxAzEMGO1BQCBl4ZSdeLmwZCs8BsFlyYCoxLHH3sK7FL8qJbe3JJ/mXdcqMz6K6ylbGFdBdMdKqYCAoTvq6P2L0Mz0P7opTmur+ZzXINyGpQAYEZA3UziAL4rCNMhLeTTIGXNfl4OI0JzxTgMtIkWybhkSB9iVKSysHwVzdlAT7Bm6nlkQ+6i/rNdwnH69TFaxlVMnM9TLqtC6Jpp39JbbSCl/gPyAJ9l0VqtzR4fZzLLkNfhErjddlEXnIrheop8eHRi+eOKuhNSa//tSxD0AChT3Lwyk68FCoGZllAowQ77VzZzxPSW0IgjnuNBL4liJQAgcU/XLZmpiV9UH+76A690/Z+PlVRrjNdGHdJKAHragkQwSeUDZxx9o1AENR+K1ovKqoJEhk5XR5tMWcu4qahfqrkkPJ7OuVhpG3CCGDM/dJwOJsxn5rn3moZ679XQqRn0I3GoXqnjAIVUBBIDtR0XMbA58LZo5b+OW7NZU+pSrTk2Wwv2ifd3v0QS2DoDlbbj2Lsy212BTk7lpcvkwo+jynYACWsujrTb/+1LESgAKUQs/rCCvgUYhpeWGCXg2bdDev135m7O3hWfBo3USAASAADji2GGOqfZK8sgfpicANVm4Jv2CKmu0NLr17rU3TBoAoFKNxTSTh5rraofvwgs7LqMGbou+GTVZmD4Tdnq6ksQiyM/0X1a239uiN4/KcG2RKcuZJXMVpW6pYBwH2AyXlVKOnlxY8eob7jVU/Pr2RsPYRD1uqJGEVGT8Iu+qhJq2upCW0a3u0YUItv4W755Tn7+Khv8dNdTrX5NZis5SACQACQAOvsRozf/7UsRWAsolAy0NpK3BQx1lFbYg+LR8XOiT0sta2+lWLS+PzU1lGUiNC67Xd0dWKS0gTNsrWVe3W6TNPVa99MZNHpYD6DHOM4m0BwHzlfa76Xq/R+6FdpSbcT1ozsqEUA1GQTC2QDryKNX4BZPZch22Q/BeUUiVGV4Fy4/dTL3Zyk5Tdu1TppBmdv5vRX+3N2k/o6va+wX1q8p8nwAA7/b2bzJEohwkOIGC7qnLDezfLSAJABAgDfhXSgzsJ1tfcVwlb3hguUxKCJKmOk/kgSPu//tSxGMACmTrKS2sr4FLF2Y1tg24SuppJbAsLsmNpJmMMzNSR+WtoZs1e/NsZhsezhFhwMBY/X+2reaqMjlaxXQqYV6iFZys6gDzCoNUMBoIQljwUSjwZFDT+sUfWBpM7tNFA8jPqTLKSlqMamDIgchHVCL1iqcNhQS8VWKyS04xlLQVHY2rkbnSAYjnpVqmcp7JHyka0royx6tfRu790bwLkRAPRL8zWBCUIrlTsT5EIEQGSd3IFRIhT5P7MSYMDNOt09THKiSIelo8sTjBGWn/+1LEbgAKWOspLCRNwW0gI8HElfhiaecW3l1k8rdyJ7uousxB9i+GNrcyiKsAYHHFM095meYqUDGWibTiwfY/Tpe8RRqTC7//tfu1gCMhA1ryGjtH5TVNwiAl0pCp3RxHciAWyM9irhNcfxskGNxiMP1ofncZVFnBWM1BmokDDQQ80PDoaEi54mnN8R39l5i8a6fXURMAyyikxAYJKKHkpxll+bUEHlsDGUJc1Psy3B2p/YfKbN9NTKqC1bRY7//fPATuoQCCAJThssRACZ0Orv/7UsR1AIylARguMK3B4qAi4bSO4GTOa1Dz6v6oR4vUoxXjvbJ5zgOUWC6tCtBCpHgyF3Ql9QG1RNEyzUir0xZEi/xv81jhpFXpy2sOF1W1uf7U98q/qkQNEYBdUPizlXzv/p/4diUVLZb/6gXTaRKmM2ASaa671mvGbENTud4lVHJeqpq7ycoGDkSIEONkkWi+dqqTAFuVstJbRrhgFVVSzIKVL1VfWUmZqq9/X+iQ15I8RDtRZ//WGvkfK4l5V35bagACAJDXYTYEjbkDBEUr//tSxGQCDGC7FG28yYFamiKpkw18FLqd3SxEAoKBMM4sfFK7PrY5LaeSkRGeJlVMbXP/lhrDWkZT1DAgKRGC0r94q3Wy36hdIz//+pjtaf7f8UpMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqr/+1LEZQPJcIDgbSRnwAAANIAAAASqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqg=='};
+let operationSoundsReady=false;
+let automaticBreakerSoundsSuppressed=false;
+let pendingAutomaticBreakerSounds=[];
+let nextBreakerSoundAt=0;
+const breakerSoundPlayers={};
+function breakerSoundsEnabled(){
+ return typeof alertSettings==='undefined'||!alertSettings||alertSettings.breakerSounds!==false;
+}
+function playBreakerSound(action,options){
+ const opts=options||{};
+ if(!opts.force&&!breakerSoundsEnabled())return Promise.resolve(false);
+ if(typeof Audio==='undefined'||!BREAKER_SOUND_SOURCES[action])return Promise.resolve(false);
+ const delay=Math.max(0,nextBreakerSoundAt-Date.now());
+ nextBreakerSoundAt=Date.now()+delay+450;
+ return new Promise(resolve=>{
+  const play=()=>{
+   try{
+    let player=breakerSoundPlayers[action];
+    if(!player){player=new Audio(BREAKER_SOUND_SOURCES[action]);player.preload='auto';breakerSoundPlayers[action]=player;}
+    player.pause();player.currentTime=0;player.volume=0.55;
+    const result=player.play();
+    if(result&&typeof result.then==='function')result.then(()=>resolve(true)).catch(()=>resolve(false));
+    else resolve(true);
+   }catch(e){resolve(false);}
+  };
+  if(delay>0&&typeof setTimeout==='function')setTimeout(play,delay);else play();
+ });
+}
+function queueAutomaticBreakerSound(event,nowMs){
+ if(!operationSoundsReady||!event||!['ON','OFF'].includes(event.action))return false;
+ if(!Number.isFinite(event.time)||event.time<nowMs-120000||event.time>nowMs+1000)return false;
+ if(automaticBreakerSoundsSuppressed)pendingAutomaticBreakerSounds.push(event.action);
+ else playBreakerSound(event.action);
+ return true;
+}
+function flushPendingAutomaticBreakerSounds(){
+ const actions=pendingAutomaticBreakerSounds;
+ pendingAutomaticBreakerSounds=[];
+ actions.forEach(action=>playBreakerSound(action));
+}
 function reconcileScheduleAutomation(nowMs=now()){
  if(!scheduleAutomationReady||!feederSchedules||!data||!Array.isArray(data.events))return 0;
  if(isOffDutyPaused(nowMs))return 0;
@@ -2307,6 +2355,7 @@ function reconcileScheduleAutomation(nowMs=now()){
    }
    data.events.push(candidate);
    data.events.sort(compareEvents);
+   queueAutomaticBreakerSound(candidate,nowMs);
    inserted++;
    insertedThisPass=true;
    break;
@@ -2530,7 +2579,11 @@ async function switchFeeder(id,action){
   addEvent(id,action,time,'control',validation.event);
   break;
  }
- normalizeTimeline();save();render();
+ automaticBreakerSoundsSuppressed=true;
+ try{normalizeTimeline();}finally{automaticBreakerSoundsSuppressed=false;}
+ save();render();
+ playBreakerSound(action);
+ flushPendingAutomaticBreakerSounds();
 }
 function feederCard(f,r){
  const on=r.states[f.id],used=r.used[f.id]||0,rem=f.budget===null?null:Math.max(0,f.budget-used);
@@ -4304,7 +4357,7 @@ async function decryptBackup(envelope,password){
 }
 function validateBackup(b){
  if(!b||typeof b!=='object'||Array.isArray(b)||b.format!=='BEDC_SUBSTATION_LOGBOOK_BACKUP'||![1,2,BACKUP_VERSION].includes(b.version)||!b.records||typeof b.records!=='object'||Array.isArray(b.records))throw new Error('This is not a supported BEDC Substation Logbook backup file.');
- const op=b.records.operations,ld=b.records.load,cd=b.records.consumption,ar=b.records.archive===undefined?[]:b.records.archive,fo=b.records.outages===undefined?[]:b.records.outages,eq=b.records.equipment===undefined?[]:b.records.equipment,as=b.records.alertSettings===undefined?{lowAllowanceMinutes:60,phaseImbalancePercent:20}:b.records.alertSettings;
+ const op=b.records.operations,ld=b.records.load,cd=b.records.consumption,ar=b.records.archive===undefined?[]:b.records.archive,fo=b.records.outages===undefined?[]:b.records.outages,eq=b.records.equipment===undefined?[]:b.records.equipment,as=b.records.alertSettings===undefined?{lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true}:b.records.alertSettings;
  if(b.version===3){
   if(typeof b.createdAt!=='string'||!Number.isFinite(Date.parse(b.createdAt))||typeof b.appVersion!=='string'||!b.appVersion||!b.counts||typeof b.counts!=='object'||Array.isArray(b.counts)||typeof b.checksum!=='string')throw new Error('The version 3 backup information is missing or invalid.');
   const expectedCounts=backupRecordCounts(b.records);
@@ -4350,7 +4403,7 @@ function validateBackup(b){
  if(hasDuplicateIds(fo))throw new Error('The outage/fault register section contains duplicate record IDs.');
  if(!Array.isArray(eq)||eq.some(x=>!isRecord(x)||!validId(x.id)||!validText(x.category,200)||!validText(x.name,200)||!Number.isFinite(x.inspectedAt)||x.inspectedAt<0||!['normal','attention','defect'].includes(x.condition)||!['open','closed','monitor'].includes(x.status)||!validText(x.observations,5000)||!optionalText(x.readings,5000)||!optionalText(x.action,5000)||!optionalText(x.inspector,200)||!optionalText(x.reference,200)||!(x.nextDue===undefined||x.nextDue===''||isValidDateKey(x.nextDue))||!optionalText(x.createdAt,64)||!optionalText(x.updatedAt,64)))throw new Error('The equipment inspection section is invalid.');
  if(hasDuplicateIds(eq))throw new Error('The equipment inspection section contains duplicate record IDs.');
- if(!isRecord(as)||![30,60,120,180,300].includes(Number(as.lowAllowanceMinutes))||![10,15,20,25,30].includes(Number(as.phaseImbalancePercent)))throw new Error('The alert settings section is invalid.');
+ if(!isRecord(as)||![30,60,120,180,300].includes(Number(as.lowAllowanceMinutes))||![10,15,20,25,30].includes(Number(as.phaseImbalancePercent))||(as.breakerSounds!==undefined&&typeof as.breakerSounds!=='boolean'))throw new Error('The alert settings section is invalid.');
 
  if(!isRecord(op)||!Number.isFinite(op.start)||!Array.isArray(op.events))throw new Error('The operations log section is missing or invalid.');
  if(op.operationalDate!==undefined&&!isValidDateKey(op.operationalDate))throw new Error('The operations log operational date is invalid.');
@@ -4420,7 +4473,7 @@ function restoreDatasetPlan(parsed){
   entry('archive','Historical report archive',ARCHIVE_KEY,r.archive,present('archive')?r.archive.length+' archived report(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; archive will be emptied'}),
   entry('outages','Outage and fault register',FAULT_KEY,r.outages,present('outages')?r.outages.length+' record(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; register will be emptied'}),
   entry('equipment','Equipment inspections',EQUIPMENT_KEY,r.equipment,present('equipment')?r.equipment.length+' record(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; inspections will be emptied'}),
-  entry('alertSettings','Alert settings',ALERT_SETTINGS_KEY,r.alertSettings,present('alertSettings')?'low allowance '+r.alertSettings.lowAllowanceMinutes+' min, imbalance '+r.alertSettings.phaseImbalancePercent+'%':'missing',{raw:JSON.stringify({lowAllowanceMinutes:60,phaseImbalancePercent:20}),text:'missing from backup; default settings will be used'}),
+  entry('alertSettings','Alert settings',ALERT_SETTINGS_KEY,r.alertSettings,present('alertSettings')?'low allowance '+r.alertSettings.lowAllowanceMinutes+' min, imbalance '+r.alertSettings.phaseImbalancePercent+'%, breaker sounds '+(r.alertSettings.breakerSounds===false?'off':'on'):'missing',{raw:JSON.stringify({lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true}),text:'missing from backup; default settings will be used'}),
   entry('substationName','Substation name',SUBSTATION_SETTINGS_KEY,present('substationName')?{name:r.substationName}:undefined,present('substationName')?r.substationName:'missing',{text:'missing from backup; default name will be used'}),
   entry('feederNames','Feeder names',FEEDER_NAMES_KEY,r.feederNames,present('feederNames')?Object.keys(r.feederNames).length+' name(s)':'missing',{text:'missing from backup; default names will be used'}),
   entry('feederAllowances','Feeder allowances',FEEDER_ALLOWANCES_KEY,r.feederAllowances,present('feederAllowances')?(r.feederAllowances.version===2?Object.keys(r.feederAllowances.current).length+' allowance(s), '+r.feederAllowances.history.length+' history entry/entries':Object.keys(r.feederAllowances).length+' legacy allowance(s)'):'missing',{text:'missing from backup; default allowances will be used'}),
@@ -5025,15 +5078,25 @@ equipmentRecords=loadEquipmentRecords();
 
 
 const ALERT_SETTINGS_KEY='bedc_substation_alert_settings_v1';
-let alertSettings={lowAllowanceMinutes:60,phaseImbalancePercent:20};
+let alertSettings={lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true};
 function loadAlertSettings(){
  const stored=readStoredJson(ALERT_SETTINGS_KEY);
  if(stored.missing||!stored.ok)return alertSettings;
- if(isPlainObject(stored.value))return {...alertSettings,...stored.value};
+ if(isPlainObject(stored.value))return {...alertSettings,...stored.value,breakerSounds:stored.value.breakerSounds!==false};
  rejectStoredShape(ALERT_SETTINGS_KEY,stored.raw);return alertSettings;
 }
+function renderBreakerSoundSettings(message){
+ const toggle=$('breakerSoundToggle'),status=$('breakerSoundStatus');
+ if(toggle)toggle.checked=breakerSoundsEnabled();
+ if(status)status.textContent=message||(breakerSoundsEnabled()?'Breaker sounds are on. Sound follows the phone media volume.':'Breaker sounds are off. Test buttons still play the sounds.');
+}
+function saveBreakerSoundSettings(){
+ alertSettings={...alertSettings,breakerSounds:!!$('breakerSoundToggle').checked};
+ const ok=writeStored(ALERT_SETTINGS_KEY,alertSettings);
+ renderBreakerSoundSettings(ok?undefined:'Could not save the breaker sound setting. Export a backup and free up device storage.');
+}
 function saveAlertSettings(){
- alertSettings={lowAllowanceMinutes:Number($('lowAllowanceThreshold').value)||60,phaseImbalancePercent:Number($('phaseImbalanceThreshold').value)||20};
+ alertSettings={...alertSettings,lowAllowanceMinutes:Number($('lowAllowanceThreshold').value)||60,phaseImbalancePercent:Number($('phaseImbalanceThreshold').value)||20,breakerSounds:breakerSoundsEnabled()};
  const ok=writeStored(ALERT_SETTINGS_KEY,alertSettings);
  $('alertSettingsStatus').textContent=ok?'Alert settings saved on this device.':(storageStale.has(ALERT_SETTINGS_KEY)?'Newer records were saved in another tab or view and were not overwritten. Reload the latest records using the warning at the top of the page.':storageBlocked.has(ALERT_SETTINGS_KEY)?'Damaged saved alert settings are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
  renderOperationalAlerts();
@@ -5376,6 +5439,10 @@ $('testNotificationBtn').onclick=sendTestNotification;
 alertSettings=loadAlertSettings();
 $('lowAllowanceThreshold').value=String(alertSettings.lowAllowanceMinutes);
 $('phaseImbalanceThreshold').value=String(alertSettings.phaseImbalancePercent);
+$('breakerSoundToggle').addEventListener('change',saveBreakerSoundSettings);
+$('testBreakerOnSoundBtn').onclick=()=>playBreakerSound('ON',{force:true});
+$('testBreakerOffSoundBtn').onclick=()=>playBreakerSound('OFF',{force:true});
+renderBreakerSoundSettings();
 loadOffDutyData();loadFeederSchedules();suspendIneligibleSchedules();refreshFeederModel();renderTopologySettings();renderScheduleSettings();syncFeederSelects();renderOffDutyControls();
 syncOperationalNotifications();
 setInterval(()=>{syncOperationalNotifications();},60000);
@@ -5393,7 +5460,7 @@ try{
   syncFeederSelects();
   applySubstationName();
   applyFeederNames();
-  normalizeTimeline();save();render();renderOffDutyControls();renderBackupProtection();
+  normalizeTimeline();save();render();renderOffDutyControls();renderBackupProtection();operationSoundsReady=true;
   setInterval(()=>{if(backupRestoreReloadPending)return;try{const beforeSignature=liveEventSignature();normalizeTimeline();save();
 const afterSignature=liveEventSignature();
 if(afterSignature!==beforeSignature||afterSignature!==lastLiveEventSignature)render({preserveLoad:true});else renderLive();refreshLoadRowsIfActivationChanged();}catch(e){console.error(e);showAppErrorBanner('App error: '+(e.message||'An unexpected error occurred')+'. Reload the app if records do not update.');}},1000);
