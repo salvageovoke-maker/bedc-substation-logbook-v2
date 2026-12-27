@@ -288,7 +288,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'latestHourlyReading', 'faultFeederName', 'collectOperationalAlerts', 'loadNotificationState', 'saveNotificationState', 'notificationIdForKey',
     'plannedNotifications', 'notificationSignature', 'localNotificationsPlugin',
     'showWebNotification', 'syncOperationalNotifications', 'enableOperationalNotifications', 'sendTestNotification',
-    'consumptionAvailabilityText', 'consumptionAvailabilityTotals', 'planConsumptionAvailabilityFill',
+    'consumptionAvailabilityText', 'consumptionAvailabilityTotals', 'monthEndEnergyReadings', 'planConsumptionAvailabilityFill',
     'planOperationalDayRollover', 'loadActivationSignature', 'loadInputNeedsProtection', 'refreshLoadRowsIfActivationChanged', 'refreshLoadRowsManually', 'renderLoadRows', 'switchFeeder', 'feederCard', 'render', 'openModal', 'deleteEvent',
     'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'isEncryptedBackup', 'validateBackup', 'feederEscape', 'csvCell', 'csvText', 'backupDownloadMessage',
   ];
@@ -910,6 +910,177 @@ test('late multi-month rollover carries Present energy sequentially through arch
     'selected February Previous comes from January Present; blank January Present preserves manual February Previous',
   );
   assert.equal(plan.data.monthKey, '2027-02', 'selected month does not change');
+});
+
+
+test('month-end rollover transfers final daily Energy readings to Present then Previous', () => {
+  const loadData = {
+    version: 2,
+    days: {
+      '2026-12-31': {
+        '22': { incomer: 1111, fedEnergy: 222, orhoEnergy: 333 },
+        '23': { incomer: 1234.5, fedEnergy: 'invalid', orhoEnergy: 345 },
+      },
+    },
+    undated: {},
+  };
+  const app = loadAppFunctions(loadData, {
+    selectedLoadDate: '2026-12-31',
+    now: () => new Date(2027, 0, 1, 9).getTime(),
+    feederNames: {
+      '33': 'Abraka 33kV feeder',
+      '11b': 'Fed. Polytechnic feeder',
+      '11a': 'Orhoerha/Emonu feeder',
+    },
+  });
+  const readings = app.monthEndEnergyReadings(['2026-12-30', '2026-12-31']);
+  assert.deepEqual(JSON.parse(JSON.stringify(readings)), {
+    '2026-12-31': { '33': 1234.5, '11b': 222, '11a': 345 },
+  }, 'only the month-end date is used; Incomer Energy and each feeder Energy take the latest valid daily-report reading, skipping a later invalid entry');
+
+  const blankSheet = () => ({
+    durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
+    previous: ['', '', '', '', ''],
+    present: ['', '', '', '', ''],
+  });
+  const current = {
+    monthKey: '2026-11',
+    months: {
+      '2026-12': { ...blankSheet(), previous: [1000, 200, 300, '', ''], present: [1, 2, 3, '', ''] },
+      '2027-01': { ...blankSheet(), previous: [9, 9, 9, '', ''] },
+    },
+    ...blankSheet(),
+    previous: [10, 20, 30, '', ''],
+    present: [40, 50, 60, '', ''],
+  };
+  const plan = app.planConsumptionAvailabilityFill(
+    structuredClone(current),
+    ['2026-12-31'],
+    { '2026-12-31': {} },
+    ['33', '11b', '11a'],
+    readings,
+  );
+  assert.deepEqual(
+    [...plan.presentMonths].map(({ monthKey, dateKey }) => [monthKey, dateKey]),
+    [['2026-12', '2026-12-31']],
+  );
+  assert.deepEqual([...plan.data.months['2026-12'].present], [1234.5, 222, 345, '', ''],
+    'December Present is overwritten in the Abraka 33kV, Fed. Polytechnic and Orhoerha/Emonu columns');
+  assert.deepEqual([...plan.data.months['2027-01'].previous], [1234.5, 222, 345, '', ''],
+    'the same rollover then copies the filled December Present values to January Previous');
+  assert.equal(plan.data.monthKey, '2026-11', 'selected Consumption month is preserved');
+  assert.deepEqual([...plan.data.present], [40, 50, 60, '', ''], 'selected sheet is unchanged');
+  assert.deepEqual([...current.months['2026-12'].present], [1, 2, 3, '', ''],
+    'planning does not mutate current records before confirmation');
+});
+
+test('month-end Energy transfer excludes Isolators and preserves Present for zero, blank or invalid finals', () => {
+  const loadData = {
+    version: 2,
+    days: {
+      '2026-12-31': {
+        '23': { incomer: 999, fedEnergy: 0, orhoEnergy: 777 },
+      },
+    },
+    undated: {},
+  };
+  const app = loadAppFunctions(loadData, {
+    selectedLoadDate: '2026-12-31',
+    now: () => new Date(2027, 0, 1, 9).getTime(),
+    topology: {
+      incomerCount: 1,
+      incomers: [
+        { id: 'inc1', name: 'Isolator', outgoingCount: 2 },
+        { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+      ],
+    },
+    feederNames: {
+      '11b': 'Fed. Polytechnic feeder',
+      '11a': 'Orogun Main Town Isolator',
+    },
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(app.monthEndEnergyReadings(['2026-12-31']))), {},
+    'Isolator incomer and outgoing readings are excluded and a zero final reading is not transferred');
+
+  const blankSheet = () => ({
+    durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
+    previous: ['', '', '', '', ''],
+    present: ['', '', '', '', ''],
+  });
+  const current = {
+    monthKey: '2026-12',
+    months: { '2027-01': { ...blankSheet(), previous: [11, 22, 33, 44, 55] } },
+    ...blankSheet(),
+    present: [100, 200, '', 400, 500],
+  };
+  const plan = app.planConsumptionAvailabilityFill(
+    structuredClone(current),
+    ['2026-12-31'],
+    { '2026-12-31': {} },
+    ['33', '11b', '11a', '11c', '11d'],
+    { '2026-12-31': { '33': 0, '11b': 'invalid', '11a': '', '11c': 888 } },
+  );
+  assert.deepEqual([...plan.data.present], [100, 200, '', 888, 500],
+    'zero, invalid and blank finals and a feeder with no final reading keep manual Present; a positive final overwrites it');
+  assert.deepEqual([...plan.data.months['2027-01'].previous], [100, 200, 33, 888, 500],
+    'existing Present-to-Previous carry still applies after the transfer');
+});
+
+test('late multi-month rollover fills each month Present before carrying to the next Previous', () => {
+  const app = loadAppFunctions();
+  const blankSheet = () => ({
+    durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
+    previous: ['', '', '', '', ''],
+    present: ['', '', '', '', ''],
+  });
+  const current = {
+    monthKey: '2027-02',
+    months: {
+      '2026-12': { ...blankSheet(), present: [1, 2, 3, '', ''] },
+      '2027-01': { ...blankSheet(), previous: [9, 9, 9, '', ''], present: [4, 5, 260, '', ''] },
+    },
+    ...blankSheet(),
+    previous: [8, 8, 8, '', ''],
+  };
+  const plan = app.planConsumptionAvailabilityFill(
+    structuredClone(current),
+    ['2026-12-31', '2027-01-31'],
+    { '2026-12-31': {}, '2027-01-31': {} },
+    ['33', '11b', '11a'],
+    {
+      '2026-12-31': { '33': 1000, '11b': 500, '11a': 300 },
+      '2027-01-31': { '33': 1100, '11b': 550 },
+    },
+  );
+  assert.deepEqual(
+    [...plan.presentMonths].map(({ monthKey }) => monthKey),
+    ['2026-12', '2027-01'],
+  );
+  assert.deepEqual([...plan.data.months['2026-12'].present], [1000, 500, 300, '', '']);
+  assert.deepEqual([...plan.data.months['2027-01'].previous], [1000, 500, 300, '', ''],
+    'January Previous comes from the filled December Present');
+  assert.deepEqual([...plan.data.months['2027-01'].present], [1100, 550, 260, '', ''],
+    'January Present is filled from 31 January; the feeder with no final reading keeps manual Present');
+  assert.deepEqual([...plan.data.previous], [1100, 550, 260, '', ''],
+    'selected February Previous comes from January Present in the same rollover');
+  assert.equal(plan.data.monthKey, '2027-02', 'selected month does not change');
+
+  const february = {
+    monthKey: '2027-02',
+    months: {},
+    ...blankSheet(),
+    present: [7, '', '', '', ''],
+  };
+  const februaryPlan = app.planConsumptionAvailabilityFill(
+    structuredClone(february),
+    ['2027-02-28'],
+    { '2027-02-28': {} },
+    ['33'],
+    { '2027-02-28': { '33': 42 } },
+  );
+  assert.deepEqual([...februaryPlan.data.present], [42, '', '', '', ''],
+    '28 February is treated as month end in a non-leap year');
+  assert.deepEqual([...februaryPlan.data.months['2027-03'].previous], [42, '', '', '', '']);
 });
 
 test('daily report uses the selected date for availability and readings', () => {
@@ -1914,7 +2085,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v79/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v80/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -3041,7 +3212,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v79/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v80/);
 });
 
 
@@ -3133,18 +3304,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v79': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v80': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v79').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v80').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v79': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v80': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -3156,12 +3327,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v79': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v80': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v79').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v80').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -3185,18 +3356,18 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v79').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v80').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v79',
+    'bedc-substation-logbook-pwa-v80',
   ]);
   assert.equal(sw.self.claimed, true);
 
   const versionReplies = [];
   await sw.dispatchLifecycle('message', { data: { type: 'GET_VERSION' }, ports: [{ postMessage: (data) => versionReplies.push(data) }] });
-  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v79' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v80' }]);
   await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
   assert.equal(sw.self.skipWaitingCalls, 1);
 });
@@ -3324,7 +3495,7 @@ function loadPwaFunctions({ capacitor = null } = {}) {
 test('PWA update notice activates waiting worker and reloads only once', async () => {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v79' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v80' }); } };
   let updateCalls = 0;
   const registrationListeners = {};
   const registration = {
@@ -3349,7 +3520,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 
   const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
   assert.ok(banner, 'waiting worker shows an update notice');
-  assert.match(banner.children[0].textContent, /newer version.*update v79/);
+  assert.match(banner.children[0].textContent, /newer version.*update v80/);
   assert.equal(updateCalls, 1, 'checks for updates on load');
   assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
   pwa.documentListeners.visibilitychange();
@@ -3378,7 +3549,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 async function setupPwaUpdate() {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v79' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v80' }); } };
   const registration = {
     waiting: waitingWorker,
     installing: null,
@@ -3446,7 +3617,7 @@ test('PWA update confirm coalesces a successor worker into one consent', async (
     addEventListener(type, handler) { this.listeners[type] = handler; },
     postMessage(message, ports) {
       successorMessages.push(message);
-      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v79' });
+      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v80' });
     },
   };
   registration.installing = successor;
@@ -4182,7 +4353,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v79/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v80/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -4237,7 +4408,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v79/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v80/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -4359,7 +4530,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v79/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v80/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -4641,6 +4812,7 @@ test('rollover succeeds when the post-save Trends refresh fails', async () => {
     downloadBackup: () => {},
     outgoingTableOrder: () => [{ id: '11b' }, { id: '11a' }],
     consumptionAvailabilityTotals: () => ({}),
+    monthEndEnergyReadings: () => ({}),
     planConsumptionAvailabilityFill: (current) => ({ data: structuredClone(current), filledDates: [] }),
     saveConsumption: () => { throw new Error('consumption must not be written before 15 Dec'); },
     renderConsumption: () => { throw new Error('consumption must not render when nothing was filled'); },
@@ -4780,6 +4952,7 @@ test('rollover consumption fill is transactional and guarded', async () => {
       downloadBackup: () => { downloadCalls += 1; },
       outgoingTableOrder: () => [{ id: '11b' }, { id: '11a' }],
       consumptionAvailabilityTotals: () => ({}),
+      monthEndEnergyReadings: () => ({}),
       planConsumptionAvailabilityFill: (current) => {
         const planned = structuredClone(current);
         planned.durations[14] = ['24:00', '7:30', '0:00', '', ''];
@@ -4944,7 +5117,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v79/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v80/);
 
   const elements = {};
   const makeElement = () => ({
@@ -5254,7 +5427,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v79/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v80/);
 });
 
 
@@ -5306,7 +5479,7 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v79/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v80/);
 });
 
 const scheduleTime = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
@@ -5995,7 +6168,7 @@ test('Off Duty resume override reasons and backup history are validated', () => 
   assert.match(indexHtml, /id="dashboardOffDutyBanner"/);
   assert.match(indexHtml, /id="logOffDutyBanner"/);
   assert.match(indexHtml, /id="offDutyResumeModal"/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v79/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v80/);
 });
 
 
