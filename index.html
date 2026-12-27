@@ -3825,7 +3825,32 @@ function consumptionAvailabilityTotals(completedDates){
  }
  return totalsByDate;
 }
-function planConsumptionAvailabilityFill(currentConsumption,completedDates,totalsByDate,feederIds){
+function monthEndEnergyReadings(completedDates){
+ // Final Energy values exactly as the daily report reads them: the latest
+ // valid hourly Energy reading for the last day of the month, including a
+ // generated estimate already stored. Isolator sections have no Energy line
+ // in the daily report, so they are excluded. A missing or zero final
+ // reading is omitted so the manually entered Present value is preserved.
+ const readingsByDate={};
+ for(const dateKey of completedDates||[]){
+  if(!isValidDateKey(dateKey))continue;
+  const [year,month,day]=dateKey.split('-').map(Number);
+  if(new Date(year,month-1,day+1).getMonth()===month-1)continue;
+  const readings={};
+  if(!isIsolatorIncomer(0)){
+   const incomer=latestValidEnergyReading('incomer',dateKey);
+   if(incomer&&Number(incomer.value)>0)readings['33']=Number(incomer.value);
+  }
+  for(const feeder of outgoingTableOrder()){
+   if(isIsolatorOutgoing(feeder.id))continue;
+   const latest=latestValidEnergyReading(LEGACY_LOAD_MAP[feeder.id].energy,dateKey);
+   if(latest&&Number(latest.value)>0)readings[feeder.id]=Number(latest.value);
+  }
+  if(Object.keys(readings).length)readingsByDate[dateKey]=readings;
+ }
+ return readingsByDate;
+}
+function planConsumptionAvailabilityFill(currentConsumption,completedDates,totalsByDate,feederIds,monthEndEnergy){
  const eligibleDates=(completedDates||[]).filter(dateKey=>isValidDateKey(dateKey)&&dateKey>=AUTO_CONSUMPTION_AVAILABILITY_START_DATE);
  const monthTransitions=[];
  for(const dateKey of completedDates||[]){
@@ -3834,13 +3859,14 @@ function planConsumptionAvailabilityFill(currentConsumption,completedDates,total
   const nextDate=new Date(year,month-1,day+1);
   if(nextDate.getMonth()!==month-1){
    monthTransitions.push({
+    dateKey,
     fromMonth:dateKey.slice(0,7),
     toMonth:nextDate.getFullYear()+'-'+String(nextDate.getMonth()+1).padStart(2,'0'),
    });
   }
  }
  const next=JSON.parse(JSON.stringify(currentConsumption||{}));
- if(!eligibleDates.length&&!monthTransitions.length)return {data:next,filledDates:[],carriedMonths:[]};
+ if(!eligibleDates.length&&!monthTransitions.length)return {data:next,filledDates:[],carriedMonths:[],presentMonths:[]};
  if(!isValidMonthKey(next.monthKey))throw new Error('The Consumption sheet month is invalid, so monthly Consumption data could not be updated.');
  if(!isPlainObject(next.months))next.months={};
  const selectedSheet=normalizeConsumptionSheet(next);
@@ -3866,6 +3892,20 @@ function planConsumptionAvailabilityFill(currentConsumption,completedDates,total
    if(col>=0)sheet.durations[row][col]=consumptionAvailabilityText(totalsByDate?.[dateKey]?.[feederId]?.on);
   }
  }
+ const presentMonths=[];
+ for(const transition of monthTransitions){
+  const readings=monthEndEnergy?.[transition.dateKey]||{};
+  const filledFeederIds=[];
+  for(const feederId of feederIds||[]){
+   const col=CONS_COL_IDS.indexOf(feederId);
+   if(col<0||!Object.prototype.hasOwnProperty.call(readings,feederId))continue;
+   const value=readings[feederId];
+   if(value===null||value===undefined||String(value).trim()===''||readingValueError(value)||Number(value)<=0)continue;
+   sheetForMonth(transition.fromMonth,true).present[col]=Number(value);
+   filledFeederIds.push(feederId);
+  }
+  if(filledFeederIds.length)presentMonths.push({monthKey:transition.fromMonth,dateKey:transition.dateKey,feederIds:filledFeederIds});
+ }
  const carriedMonths=[];
  for(const transition of monthTransitions){
   const source=sheetForMonth(transition.fromMonth,false);
@@ -3884,7 +3924,7 @@ function planConsumptionAvailabilityFill(currentConsumption,completedDates,total
   for(const copy of copies)destination.previous[copy.col]=copy.present;
   carriedMonths.push(transition);
  }
- return {data:next,filledDates:eligibleDates,carriedMonths};
+ return {data:next,filledDates:eligibleDates,carriedMonths,presentMonths};
 }
 function planOperationalDayRollover(currentData,currentLoad,statesAtMidnight,todayKey=localDateKey(),idFactory=uid){
  const operationalDate=operationalDateForData(currentData);
@@ -3963,14 +4003,17 @@ async function startNewOperationalDay(){
    completedDates,
    consumptionAvailabilityTotals(completedDates),
    feederIds,
+   monthEndEnergyReadings(completedDates),
   );
  }catch(error){
   await showAppAlert('Rollover stopped. '+error.message+' No records were changed.',{title:'Rollover stopped'});return;
  }
  const carriedMonths=consumptionPlan.carriedMonths||[];
- const consumptionChanged=consumptionPlan.filledDates.length>0||carriedMonths.length>0;
+ const presentMonths=consumptionPlan.presentMonths||[];
+ const consumptionChanged=consumptionPlan.filledDates.length>0||carriedMonths.length>0||presentMonths.length>0;
  const consumptionMessageParts=[];
  if(consumptionPlan.filledDates.length)consumptionMessageParts.push('Consumption availability will be entered for '+consumptionDateList+'.');
+ if(presentMonths.length)consumptionMessageParts.push('Final Energy readings from '+presentMonths.map(x=>formatDateKey(x.dateKey)).join(', ')+' will be entered as Present energy for '+presentMonths.map(x=>monthKeyLabel(x.monthKey)).join(', ')+', overwriting any manually entered Present readings there. A feeder with no valid final Energy reading, or a final reading of zero, will keep its Present reading. Isolators are excluded.');
  if(carriedMonths.length)consumptionMessageParts.push('Present energy readings will be copied to Previous for '+carriedMonths.map(x=>monthKeyLabel(x.toMonth)).join(', ')+', overwriting any manually entered Previous readings there. Blank, invalid or zero Present readings will leave Previous unchanged.');
  const consumptionMessage=consumptionMessageParts.length?consumptionMessageParts.join(' '):'Monthly consumption data will be preserved.';
  if(!await showAppConfirm(`A full backup will be downloaded first. Daily reports for ${completedDates.length} completed day${completedDates.length===1?'':'s'} (${dateList}) will be archived.\n\nFeeders that were ON at midnight will remain ON. Events and hourly readings already recorded for today will be preserved. Archived-day events and readings will then be cleared from the current session.\n\nOutage records, equipment inspections and historical reports will be preserved. ${consumptionMessage}`,{title:`Start the operational day for ${formatDateKey(todayKey)}?`,confirmLabel:'Start new day'}))return;
@@ -4016,7 +4059,7 @@ async function startNewOperationalDay(){
   try{if(typeof renderLoadTrends==='function')renderLoadTrends();}catch(trendsError){}
   $('dailyReportBox').classList.remove('show');
   const carried=plan.carryEvents.map(e=>feederName(e.feeder));
-  const filledMessage=(consumptionPlan.filledDates.length?' Consumption availability filled for '+consumptionDateList+'.':'')+(carriedMonths.length?' Present energy readings copied to Previous for '+carriedMonths.map(x=>monthKeyLabel(x.toMonth)).join(', ')+'.':'');
+  const filledMessage=(consumptionPlan.filledDates.length?' Consumption availability filled for '+consumptionDateList+'.':'')+(presentMonths.length?' Final Energy readings entered as Present energy for '+presentMonths.map(x=>monthKeyLabel(x.monthKey)).join(', ')+'.':'')+(carriedMonths.length?' Present energy readings copied to Previous for '+carriedMonths.map(x=>monthKeyLabel(x.toMonth)).join(', ')+'.':'');
   showNewDayConfetti();
   await showAppAlert('Archived '+completedDates.length+' completed day'+(completedDates.length===1?'':'s')+': '+dateList+'. '+(carried.length?'Carried ON across midnight: '+carried.join(', ')+'.':'No feeder was ON at midnight.')+filledMessage+' Today\'s existing events and readings were preserved. Check that the JSON backup file was saved.',{title:'Operational day started for '+formatDateKey(todayKey)});
  }catch(error){

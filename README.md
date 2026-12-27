@@ -1,10 +1,16 @@
 # BEDC Substation Logbook PWA
 
-## Unreleased Start New Day confetti
+## Unreleased month-end Present energy transfer
+
+When Start New Day rollover completes the last day of a month, the final Energy reading from that day's daily report data is entered as that month's Present energy in the Consumption table: Incomer Energy goes to the 33kV column and each outgoing feeder's Energy goes to its own column, excluding Isolators. The latest valid hourly Energy reading for the last day is used, including a generated estimate already stored, and it overwrites a manually entered Present reading. A feeder with no valid final reading, or a final reading of zero, keeps its Present reading. The existing carry-over then copies Present readings above zero into the next month's Previous row during the same rollover, including late rollovers crossing more than one month. Records, calculations and backup format are otherwise unchanged.
+
+This web update uses PWA cache v80 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update or the Start New Day confetti until a later release and signed build are approved.
+
+## Start New Day confetti
 
 After Start New Day completes successfully, full-screen confetti spreads across the logbook for about 2.5 seconds. The confetti does not block taps or the completion message, respects reduced-motion settings, and does not appear when rollover is cancelled or fails. Records and calculations are unchanged.
 
-This web update uses PWA cache v79 while app version remains 1.4.6. The signed Android APK will lag behind until a later release and signed build are approved.
+This web update used PWA cache v79 while app version remained 1.4.6.
 
 ## Release 1.4.6
 
@@ -209,7 +215,7 @@ The application continues to use the browser's local storage as implemented in t
 
 ## Operational days and hourly readings
 
-Operational days run from local midnight to local midnight. Feeder and 33kV ON state carries across midnight, while each outgoing feeder's used supply allowance resets for the new day. If rollover is late, the app warns that completed days are overdue for archiving. **Start New Day** downloads a backup, archives a daily report for each completed day, preserves events and readings already recorded for today, and clears only the archived days from the current session. For completed days on or after 15 December 2026, rollover also enters each active feeder’s final Time ON in H:MM format into the correct month, day row and Availability column of the Consumption sheet. Earlier dates are not backfilled. When rollover crosses into a new month, each feeder’s valid Present energy reading is copied to the next month’s Previous row, overwriting a manually entered Previous value; a blank Present reading leaves Previous unchanged. Late rollovers crossing more than one month carry the readings sequentially.
+Operational days run from local midnight to local midnight. Feeder and 33kV ON state carries across midnight, while each outgoing feeder's used supply allowance resets for the new day. If rollover is late, the app warns that completed days are overdue for archiving. **Start New Day** downloads a backup, archives a daily report for each completed day, preserves events and readings already recorded for today, and clears only the archived days from the current session. For completed days on or after 15 December 2026, rollover also enters each active feeder’s final Time ON in H:MM format into the correct month, day row and Availability column of the Consumption sheet. Earlier dates are not backfilled. When rollover completes the last day of a month, each reportable feeder’s final daily Energy reading is entered as that month’s Present energy, excluding Isolators and overwriting a manually entered Present value; a missing or zero final reading leaves Present unchanged. Each feeder’s valid Present energy reading is then copied to the next month’s Previous row, overwriting a manually entered Previous value; a blank Present reading leaves Previous unchanged. Late rollovers crossing more than one month fill and carry the readings sequentially.
 
 Hourly readings are stored by operational date. The 00:00 row is midnight at the end of the selected date. Future time slots cannot be entered and future-dated readings are not counted as current. Legacy undated readings are assigned to the stored operational date when that date is reliable. If no reliable date exists, they are preserved separately as undated until the user assigns them to a selected date without overwriting existing values.
 
