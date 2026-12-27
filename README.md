@@ -1,5 +1,11 @@
 # BEDC Substation Logbook PWA
 
+## Unreleased Start New Day confetti
+
+After Start New Day completes successfully, full-screen confetti spreads across the logbook for about 2.5 seconds. The confetti does not block taps or the completion message, respects reduced-motion settings, and does not appear when rollover is cancelled or fails. Records and calculations are unchanged.
+
+This web update uses PWA cache v79 while app version remains 1.4.6. The signed Android APK will lag behind until a later release and signed build are approved.
+
 ## Release 1.4.6
 
 Android version name **1.4.6**, version code **20**. This release prepares the update made since the signed 1.4.5 build for a signed Android APK and AAB build:
