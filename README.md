@@ -1,12 +1,18 @@
 # BEDC Substation Logbook PWA
 
+## Header digital clock
+
+The shared header above every tab now shows a bold 24-hour digital clock with hours, minutes and seconds under the bold present date, beside the existing analog 24-hour gradient clock. It updates every second, including across midnight, and remains visible on all tabs. Records, calculations, storage and backup format are unchanged.
+
+This web update uses PWA cache v85 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+
 ## Dashboard single line diagram
 
 The Dashboard Feeder Availability and Latest Load Readings sections have been replaced by a substation single line diagram. Each actual incomer is supplied by its own transformer connected directly to the configured 33kV supply. Transformer names and MVA ratings are editable in feeder configuration Settings. An incomer named Isolator has no transformer, incomer breaker or bus section in the diagram, and every outgoing Isolator feeder branches directly from the 33kV supply. When two actual incomers are configured, each feeds its own bus section and a bus sectionalizing breaker connects the sections.
 
 The 33kV supply, outgoing feeder breakers and Isolator feeders follow Log states and are not tappable in the diagram. Incomer and bus sectionalizing breakers can be tapped directly; after confirmation, only their present positions are saved for the diagram, with no Log record created. Closed breakers are red, energised conductors are amber, labels are stacked for mobile, and diagram settings and breaker positions are included in backups. Older backups restore with Transformer 1 and Transformer 2 at 7.5MVA, incomers closed and the sectionalizer open. Existing operation, load, consumption and report records are unchanged.
 
-This web update uses PWA cache v84 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the dashboard switchgear hero, the larger phone header clock, the header date and clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+This web update used PWA cache v84 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the dashboard switchgear hero, the larger phone header clock, the header date and clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
 
 ## Unreleased dashboard switchgear hero
 
