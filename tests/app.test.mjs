@@ -2088,7 +2088,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v85/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v86/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -3216,7 +3216,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v85/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v86/);
 });
 
 
@@ -3308,18 +3308,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v85': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v86': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v85').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v86').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v85': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v86': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -3331,12 +3331,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v85': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v86': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v85').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v86').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -3360,18 +3360,18 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v85').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v86').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v85',
+    'bedc-substation-logbook-pwa-v86',
   ]);
   assert.equal(sw.self.claimed, true);
 
   const versionReplies = [];
   await sw.dispatchLifecycle('message', { data: { type: 'GET_VERSION' }, ports: [{ postMessage: (data) => versionReplies.push(data) }] });
-  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v85' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v86' }]);
   await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
   assert.equal(sw.self.skipWaitingCalls, 1);
 });
@@ -3499,7 +3499,7 @@ function loadPwaFunctions({ capacitor = null } = {}) {
 test('PWA update notice activates waiting worker and reloads only once', async () => {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v85' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v86' }); } };
   let updateCalls = 0;
   const registrationListeners = {};
   const registration = {
@@ -3524,7 +3524,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 
   const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
   assert.ok(banner, 'waiting worker shows an update notice');
-  assert.match(banner.children[0].textContent, /newer version.*update v85/);
+  assert.match(banner.children[0].textContent, /newer version.*update v86/);
   assert.equal(updateCalls, 1, 'checks for updates on load');
   assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
   pwa.documentListeners.visibilitychange();
@@ -3553,7 +3553,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 async function setupPwaUpdate() {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v85' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v86' }); } };
   const registration = {
     waiting: waitingWorker,
     installing: null,
@@ -3621,7 +3621,7 @@ test('PWA update confirm coalesces a successor worker into one consent', async (
     addEventListener(type, handler) { this.listeners[type] = handler; },
     postMessage(message, ports) {
       successorMessages.push(message);
-      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v85' });
+      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v86' });
     },
   };
   registration.installing = successor;
@@ -4357,7 +4357,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v85/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v86/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -4412,7 +4412,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v85/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v86/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -4534,7 +4534,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v85/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v86/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -5121,7 +5121,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v85/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v86/);
 
   const elements = {};
   const makeElement = () => ({
@@ -5431,7 +5431,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v85/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v86/);
 });
 
 
@@ -5483,7 +5483,7 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v85/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v86/);
 });
 
 const scheduleTime = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
@@ -6172,7 +6172,7 @@ test('Off Duty resume override reasons and backup history are validated', () => 
   assert.match(indexHtml, /id="dashboardOffDutyBanner"/);
   assert.match(indexHtml, /id="logOffDutyBanner"/);
   assert.match(indexHtml, /id="offDutyResumeModal"/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v85/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v86/);
 });
 
 
@@ -6191,6 +6191,9 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.ok(header, 'shared header markup exists');
   assert.ok(html.indexOf('<header>') < html.indexOf('<main>'), 'header is outside tab panels');
   assert.ok(html.indexOf('</header>') < html.indexOf('class="menu-tabs"'), 'header remains above every tab');
+  assert.doesNotMatch(header, /33kV \/ 11kV feeder control, supply tracking and availability records/, 'header subtitle is removed');
+  assert.match(header, /<div class="eyebrow">BEDC Electricity Plc · Operations<\/div>/);
+  assert.match(header, /<h1>Injection Substation Logbook<\/h1>/);
   assert.match(header, /<div class="header-date"><time id="headerDate">/);
   assert.match(html, /\.header-date\{[^}]*font-weight:800/);
   assert.match(header, /<div class="header-digital-clock" id="headerDigitalClockWrap" role="timer" aria-label="Current time"><time id="headerDigitalClock" aria-hidden="true">00:00:00<\/time><span class="header-digital-zone" aria-hidden="true">WAT<\/span><\/div>/);
@@ -6213,7 +6216,7 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.match(html, /@media\(max-width:560px\)\{header\{padding:15px 12px\}[\s\S]*?\.header-clock\{width:112px;height:112px\}/);
   assert.match(html, /@media\(max-width:380px\)\{header\{padding:14px 10px\}\.header-inner\{gap:8px\}\.header-clock\{width:112px;height:112px\}/);
   assert.match(html, /headerClockTimer=setInterval\(\(\)=>renderHeaderClock\(\),1000\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v85/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v86/);
 
   const elements = new Map();
   const element = (id) => {
@@ -6311,7 +6314,7 @@ test('dashboard hero embeds switchgear background with gradient shade and fallba
   assert.match(html, /id="dashboardOpenLoad">View Load Readings<\/button>/);
   assert.match(html, /id="dashboardDailyReport">Daily Report<\/button>/);
   assert.doesNotMatch(html, /controlsoft\.ca|arc-it\.com|engicont\.com/, 'preview website photos are not used');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v85/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v86/);
 });
 
 
@@ -6321,7 +6324,7 @@ test('dashboard single line diagram topology, states and settings', () => {
   assert.match(html, /id="dashboardSingleLineDiagram"/);
   assert.match(html, /Substation Single Line Diagram/);
   assert.doesNotMatch(html, /33kV VT|33kV CT|T-off Isolator|stroke-dasharray="4 4"/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v85/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v86/);
 
   const sandbox = { console };
   vm.createContext(sandbox);

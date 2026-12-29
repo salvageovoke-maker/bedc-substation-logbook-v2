@@ -1,10 +1,16 @@
 # BEDC Substation Logbook PWA
 
+## Header subtitle removal
+
+The shared header no longer shows the subtitle "33kV / 11kV feeder control, supply tracking and availability records". The eyebrow, title, bold present date, digital clock and analog 24-hour clock remain visible on all tabs. Records, calculations, storage and backup format are unchanged.
+
+This web update uses PWA cache v86 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+
 ## Header digital clock
 
 The shared header above every tab now shows a bold 24-hour digital clock with hours, minutes and seconds under the bold present date, beside the existing analog 24-hour gradient clock. It updates every second, including across midnight, and remains visible on all tabs. Records, calculations, storage and backup format are unchanged.
 
-This web update uses PWA cache v85 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+This web update used PWA cache v85 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
 
 ## Dashboard single line diagram
 
