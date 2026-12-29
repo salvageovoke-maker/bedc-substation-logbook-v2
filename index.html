@@ -5021,6 +5021,53 @@ function performRestore(parsed,options){
  clearStorageBlocks();
  return {status:'restored',plan,snapshot,affected:[],locked:true,message:'Restore completed successfully. The selected backup has replaced the current records. Reloading the logbook…'};
 }
+function showRestoreReloadOverlay(){
+ if(typeof document==='undefined'||document.getElementById('restoreReloadOverlay'))return null;
+ const backdrop=document.createElement('div');
+ backdrop.className='modal-backdrop show';backdrop.id='restoreReloadOverlay';backdrop.style.zIndex='100001';
+ const dialog=document.createElement('div');
+ dialog.className='modal';dialog.setAttribute('role','alertdialog');dialog.setAttribute('aria-modal','true');
+ dialog.setAttribute('aria-labelledby','restoreReloadTitle');dialog.setAttribute('aria-describedby','restoreReloadNote');
+ const heading=document.createElement('h3');heading.id='restoreReloadTitle';heading.tabIndex=-1;
+ heading.textContent='Restore complete — reloading…';
+ const note=document.createElement('div');note.className='note';note.id='restoreReloadNote';
+ note.style.cssText='font-size:14px;line-height:1.5;color:#334155;margin-top:0';
+ note.textContent='Your restored records are saved on this device. The logbook is reloading to show them. Please wait.';
+ const actions=document.createElement('div');actions.className='modal-actions';
+ const reloadBtn=document.createElement('button');reloadBtn.type='button';reloadBtn.className='btn-primary';
+ reloadBtn.id='restoreReloadBtn';reloadBtn.textContent='Tap to reload';reloadBtn.hidden=true;
+ reloadBtn.onclick=()=>{reloadBtn.disabled=true;location.reload();};
+ actions.appendChild(reloadBtn);
+ dialog.appendChild(heading);dialog.appendChild(note);dialog.appendChild(actions);
+ backdrop.appendChild(dialog);
+ backdrop.addEventListener('keydown',event=>{
+  // Keep keyboard focus on the overlay while the reload is pending.
+  if(event.key==='Tab'){event.preventDefault();if(!reloadBtn.hidden)reloadBtn.focus();else heading.focus();}
+  if(event.key==='Escape')event.preventDefault();
+ });
+ document.body.appendChild(backdrop);
+ // Lock the stale screen behind the overlay so it cannot be edited or
+ // mistaken for a failed restore while the reload is pending.
+ for(const selector of ['header','main']){
+  const region=document.querySelector(selector);
+  if(region){region.inert=true;region.setAttribute('inert','');region.setAttribute('aria-hidden','true');}
+ }
+ if(typeof document.querySelectorAll==='function'){
+  document.querySelectorAll('button,input,select,textarea,a[href]').forEach(control=>{
+   if(control===reloadBtn)return;
+   if('disabled' in control)control.disabled=true;
+   control.setAttribute('tabindex','-1');
+  });
+ }
+ heading.focus();
+ // If the automatic reload has not happened within a few seconds, offer a
+ // manual reload instead of leaving the stale screen locked with no action.
+ if(typeof setTimeout==='function')setTimeout(()=>{
+  if(!document.getElementById('restoreReloadOverlay'))return;
+  reloadBtn.hidden=false;reloadBtn.focus();
+ },4000);
+ return backdrop;
+}
 $('exportBackupBtn').onclick=async()=>{
  try{
   const password=$('backupPassword').value,confirmPassword=$('backupPasswordConfirm').value;
@@ -5089,7 +5136,7 @@ $('restoreBackupFile').addEventListener('change',async event=>{
   }
   const result=performRestore(parsed,{expectedSnapshot:snapshot});
   $('backupStatus').textContent=result.message;
-  if(result.status==='restored')setTimeout(()=>location.reload(),900);
+  if(result.status==='restored'){showRestoreReloadOverlay();setTimeout(()=>location.reload(),900);}
   else event.target.value='';
  }catch(error){
   $('backupStatus').textContent='Restore failed before writing: '+error.message+' No restore writes were attempted.';

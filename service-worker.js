@@ -1,4 +1,4 @@
-const CACHE_NAME = "bedc-substation-logbook-pwa-v86";
+const CACHE_NAME = "bedc-substation-logbook-pwa-v87";
 const CACHE_PREFIX = "bedc-substation-logbook-pwa-";
 const APP_SHELL = [
   "./",
@@ -22,8 +22,12 @@ function isCacheable(response) {
   return response && response.ok && response.type === "basic";
 }
 
-async function putInCache(request, response) {
+async function putInCache(request, response, options) {
   if (!isCacheable(response)) return;
+  // Background refreshes must not recreate this cache after a newer worker
+  // has activated and deleted it. Only an awaited first-install response
+  // (no cached shell yet) may create the cache here.
+  if (!(options && options.createCache) && !(await caches.has(CACHE_NAME))) return;
   const cache = await caches.open(CACHE_NAME);
   await cache.put(request, response.clone());
 }
@@ -58,22 +62,37 @@ self.addEventListener("message", event => {
   }
 });
 
-async function networkFirst(request) {
-  try {
-    const response = await fetch(request);
-    await putInCache(request, response);
-    // Keep the offline navigation fallback in step with the newest page.
-    if (request.mode === "navigate") {
-      await putInCache(appUrl("./index.html"), response);
+// Only the most recently started navigation refresh may write the shell, so
+// a slow earlier response cannot overwrite a newer cached page.
+let navigationRefreshSequence = 0;
+
+async function navigationResponse(request, event) {
+  const cached = await caches.match(request, { ignoreSearch: true }) ||
+    await caches.match(appUrl("./index.html"));
+  const sequence = ++navigationRefreshSequence;
+  const network = fetch(request).then(async response => {
+    if (sequence === navigationRefreshSequence && isCacheable(response)) {
+      const options = { createCache: !cached };
+      await putInCache(request, response, options);
+      // Keep the offline navigation fallback in step with the newest page.
+      await putInCache(appUrl("./index.html"), response, options);
     }
     return response;
+  });
+  if (cached) {
+    // Open instantly from the device copy. The newest page is fetched in
+    // the background, and the in-page update check still prompts before a
+    // newer worker takes over.
+    event.waitUntil(network.catch(() => undefined));
+    return cached;
+  }
+  // First install (or cleared cache): there is no shell to serve yet, so
+  // wait for the network, then recheck the cache in case install finished.
+  try {
+    return await network;
   } catch (error) {
-    const cached = await caches.match(request, { ignoreSearch: request.mode === "navigate" });
-    if (cached) return cached;
-    if (request.mode === "navigate") {
-      const shell = await caches.match(appUrl("./index.html"));
-      if (shell) return shell;
-    }
+    const shell = await caches.match(appUrl("./index.html"));
+    if (shell) return shell;
     throw error;
   }
 }
@@ -109,7 +128,7 @@ self.addEventListener("fetch", event => {
     url.pathname.endsWith("/") ||
     url.pathname.endsWith("/index.html");
 
-  event.respondWith(isPage ? networkFirst(request) : staleWhileRevalidate(request, event));
+  event.respondWith(isPage ? navigationResponse(request, event) : staleWhileRevalidate(request, event));
 });
 
 self.addEventListener("notificationclick", event => {
