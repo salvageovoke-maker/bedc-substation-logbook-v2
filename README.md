@@ -1,10 +1,16 @@
 # BEDC Substation Logbook PWA
 
-## Unreleased month-end Present energy transfer
+## Unreleased header date and 24-hour clock
+
+The shared header above every tab now shows the present calendar date in bold and a 24-hour clock face. The clock has one hour hand that makes a full turn in 24 hours, with 0 at the top, 6 at the right, 12 at the bottom and 18 at the left. A blue, green, yellow and pink gradient trail fills the hours already passed today behind the hand. The date and clock update every second, including across midnight. Records, calculations and backup format are unchanged.
+
+This web update uses PWA cache v81 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+
+## Month-end Present energy transfer
 
 When Start New Day rollover completes the last day of a month, the final Energy reading from that day's daily report data is entered as that month's Present energy in the Consumption table: Incomer Energy goes to the 33kV column and each outgoing feeder's Energy goes to its own column, excluding Isolators. The latest valid hourly Energy reading for the last day is used, including a generated estimate already stored, and it overwrites a manually entered Present reading. A feeder with no valid final reading, or a final reading of zero, keeps its Present reading. The existing carry-over then copies Present readings above zero into the next month's Previous row during the same rollover, including late rollovers crossing more than one month. Records, calculations and backup format are otherwise unchanged.
 
-This web update uses PWA cache v80 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update or the Start New Day confetti until a later release and signed build are approved.
+This web update used PWA cache v80 while app version remained 1.4.6.
 
 ## Start New Day confetti
 
