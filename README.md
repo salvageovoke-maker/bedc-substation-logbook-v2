@@ -1,10 +1,16 @@
 # BEDC Substation Logbook PWA
 
-## Unreleased header date and 24-hour clock
+## Unreleased larger phone header clock
+
+The 24-hour header clock is now 112px on phone screens, matching the desktop size, with the title and bold present date beside it. Header text, spacing and padding adjust on narrow screens to prevent horizontal overflow. Records, calculations and backup format are unchanged.
+
+This web update uses PWA cache v82 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the header date and clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+
+## Header date and 24-hour clock
 
 The shared header above every tab now shows the present calendar date in bold and a 24-hour clock face. The clock has one hour hand that makes a full turn in 24 hours, with 0 at the top, 6 at the right, 12 at the bottom and 18 at the left. A blue, green, yellow and pink gradient trail fills the hours already passed today behind the hand. The date and clock update every second, including across midnight. Records, calculations and backup format are unchanged.
 
-This web update uses PWA cache v81 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+This web update used PWA cache v81 while app version remained 1.4.6.
 
 ## Month-end Present energy transfer
 
