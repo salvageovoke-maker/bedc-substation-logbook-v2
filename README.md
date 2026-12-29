@@ -1,10 +1,16 @@
 # BEDC Substation Logbook PWA
 
+## Instant open and restore reload screen
+
+The logbook now opens immediately from the copy saved on the device instead of waiting for the network first, so slow mobile data no longer leaves a blank screen on the first open attempt. The newest page is fetched in the background, and the update notice still appears before a newer version takes over; after a future update is published, the first open may briefly show the previous version until the update is accepted. After a backup restore completes, a "Restore complete — reloading…" screen locks the old view while the logbook reloads to show the restored records, with a "Tap to reload" button if the automatic reload takes more than a few seconds. Records, calculations, storage and backup format are unchanged.
+
+This web update uses PWA cache v87 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+
 ## Header subtitle removal
 
 The shared header no longer shows the subtitle "33kV / 11kV feeder control, supply tracking and availability records". The eyebrow, title, bold present date, digital clock and analog 24-hour clock remain visible on all tabs. Records, calculations, storage and backup format are unchanged.
 
-This web update uses PWA cache v86 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+This web update used PWA cache v86 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
 
 ## Header digital clock
 
