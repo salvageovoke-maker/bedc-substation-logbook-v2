@@ -12,9 +12,18 @@
 <style>
 :root{--bg:#eef2f6;--panel:#172b3a;--panel2:#20394b;--ink:#17212b;--muted:#637383;--line:#d8e0e8;--white:#fff;--red:#ef5350;--green:#37c987;--amber:#f0b64d;--blue:#5aa9e6}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
-header{padding:22px max(18px,calc((100% - 1180px)/2));background:#fff;border-bottom:1px solid var(--line)}
+header{padding:18px max(18px,calc((100% - 1180px)/2));background:linear-gradient(135deg,#11164f,#1d2a7a);color:#fff;border-bottom:1px solid #11164f}
+.header-inner{display:flex;align-items:center;gap:18px;min-width:0}
+.header-copy{flex:1 1 auto;min-width:0}
+header .eyebrow{color:#f4c66c}
 .eyebrow{font-size:11px;letter-spacing:.13em;font-weight:800;color:#587082;text-transform:uppercase}
-h1{font-size:clamp(22px,4vw,30px);margin:5px 0 3px}header p{margin:0;color:var(--muted)}
+h1{font-size:clamp(22px,4vw,30px);line-height:1.15;margin:5px 0 3px;overflow-wrap:anywhere}header p{margin:0;color:#dbeafe}
+.header-date{font-size:clamp(15px,2.4vw,18px);font-weight:800;line-height:1.3;margin-top:10px;color:#fff;overflow-wrap:anywhere}
+.header-clock-wrap{flex:0 0 auto;text-align:center}
+.header-clock{width:112px;height:112px;display:block;filter:drop-shadow(0 5px 12px #00000033)}
+.header-clock-caption{font-size:10px;line-height:1.2;color:#dbeafe;margin-top:2px}
+@media(max-width:560px){header{padding:15px 14px}.header-inner{gap:11px}.header-clock{width:88px;height:88px}header h1{font-size:21px}header p{font-size:13px}.header-date{font-size:14.5px;margin-top:8px}}
+@media(max-width:380px){.header-inner{gap:8px}.header-clock{width:76px;height:76px}header .eyebrow{font-size:9px;letter-spacing:.1em}header h1{font-size:19px}header p{font-size:12px}.header-date{font-size:13.5px}.header-clock-caption{font-size:9px}}
 main{max-width:1180px;margin:22px auto;padding:0 16px 44px}
 .topbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
 .session{color:#536474;font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap}
@@ -450,9 +459,34 @@ input,select,textarea{font-size:16px}
 <body>
 
 <header>
-  <div class="eyebrow">BEDC Electricity Plc · Operations</div>
-  <h1>Injection Substation Logbook</h1>
-  <p>33kV / 11kV feeder control, supply tracking and availability records</p>
+  <div class="header-inner">
+    <div class="header-copy">
+      <div class="eyebrow">BEDC Electricity Plc · Operations</div>
+      <h1>Injection Substation Logbook</h1>
+      <p>33kV / 11kV feeder control, supply tracking and availability records</p>
+      <div class="header-date"><time id="headerDate">Tuesday, 29 December 2026</time></div>
+    </div>
+    <div class="header-clock-wrap">
+      <svg class="header-clock" id="headerClock" viewBox="0 0 120 120" role="img" aria-label="24-hour clock">
+        <title id="headerClockTitle">24-hour clock</title>
+        <defs>
+          <linearGradient id="headerClockTrailGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#38bdf8"/><stop offset="38%" stop-color="#22c55e"/><stop offset="72%" stop-color="#facc15"/><stop offset="100%" stop-color="#fb7185"/>
+          </linearGradient>
+          <filter id="headerClockTrailGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6"/></filter>
+        </defs>
+        <circle cx="60" cy="60" r="55" fill="rgba(255,255,255,.96)"/>
+        <circle cx="60" cy="60" r="51" fill="none" stroke="#dbeafe" stroke-width="7"/>
+        <path id="headerClockTrailGlowPath" fill="none" stroke="url(#headerClockTrailGradient)" stroke-width="10" stroke-linecap="round" opacity=".38" filter="url(#headerClockTrailGlow)"/>
+        <path id="headerClockTrail" fill="none" stroke="url(#headerClockTrailGradient)" stroke-width="7" stroke-linecap="round"/>
+        <g id="headerClockTicks" aria-hidden="true"><line x1="60.00" y1="17.00" x2="60.00" y2="10.00" stroke="#11164f" stroke-width="2" stroke-linecap="round"/><line x1="71.91" y1="15.57" x2="72.94" y2="11.70" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="83.00" y1="20.16" x2="85.00" y2="16.70" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="90.41" y1="29.59" x2="95.36" y2="24.64" stroke="#11164f" stroke-width="2" stroke-linecap="round"/><line x1="99.84" y1="37.00" x2="103.30" y2="35.00" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="104.43" y1="48.09" x2="108.30" y2="47.06" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="103.00" y1="60.00" x2="110.00" y2="60.00" stroke="#11164f" stroke-width="2" stroke-linecap="round"/><line x1="104.43" y1="71.91" x2="108.30" y2="72.94" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="99.84" y1="83.00" x2="103.30" y2="85.00" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="90.41" y1="90.41" x2="95.36" y2="95.36" stroke="#11164f" stroke-width="2" stroke-linecap="round"/><line x1="83.00" y1="99.84" x2="85.00" y2="103.30" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="71.91" y1="104.43" x2="72.94" y2="108.30" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="60.00" y1="103.00" x2="60.00" y2="110.00" stroke="#11164f" stroke-width="2" stroke-linecap="round"/><line x1="48.09" y1="104.43" x2="47.06" y2="108.30" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="37.00" y1="99.84" x2="35.00" y2="103.30" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="29.59" y1="90.41" x2="24.64" y2="95.36" stroke="#11164f" stroke-width="2" stroke-linecap="round"/><line x1="20.16" y1="83.00" x2="16.70" y2="85.00" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="15.57" y1="71.91" x2="11.70" y2="72.94" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="17.00" y1="60.00" x2="10.00" y2="60.00" stroke="#11164f" stroke-width="2" stroke-linecap="round"/><line x1="15.57" y1="48.09" x2="11.70" y2="47.06" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="20.16" y1="37.00" x2="16.70" y2="35.00" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="29.59" y1="29.59" x2="24.64" y2="24.64" stroke="#11164f" stroke-width="2" stroke-linecap="round"/><line x1="37.00" y1="20.16" x2="35.00" y2="16.70" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/><line x1="48.09" y1="15.57" x2="47.06" y2="11.70" stroke="#9aa7d8" stroke-width="1.2" stroke-linecap="round"/></g>
+        <g id="headerClockLabels" font-size="8.5" font-weight="700" fill="#26315f" text-anchor="middle" dominant-baseline="middle" aria-hidden="true"><text x="60.00" y="24.00">0</text><text x="85.46" y="34.54">3</text><text x="96.00" y="60.00">6</text><text x="85.46" y="85.46">9</text><text x="60.00" y="96.00">12</text><text x="34.54" y="85.46">15</text><text x="24.00" y="60.00">18</text><text x="34.54" y="34.54">21</text></g>
+        <line id="headerClockHourHand" x1="60" y1="60" x2="60" y2="22" stroke="#11164f" stroke-width="4.5" stroke-linecap="round"/>
+        <circle cx="60" cy="60" r="5" fill="#f5b301" stroke="#11164f" stroke-width="2"/>
+      </svg>
+      <div class="header-clock-caption">24-hour clock</div>
+    </div>
+  </div>
 </header>
 <main>
 
@@ -1878,6 +1912,73 @@ function applySubstationName(){
 }
 const now=()=>Date.now();
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+function headerClockState(value=new Date()){
+ const date=value instanceof Date?new Date(value.getTime()):new Date(value);
+ const current=Number.isNaN(date.getTime())?new Date():date;
+ const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+ const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const pad=n=>String(n).padStart(2,'0');
+ const dateLabel=weekdays[current.getDay()]+', '+current.getDate()+' '+months[current.getMonth()]+' '+current.getFullYear();
+ const dateKey=current.getFullYear()+'-'+pad(current.getMonth()+1)+'-'+pad(current.getDate());
+ const timeLabel=pad(current.getHours())+':'+pad(current.getMinutes())+':'+pad(current.getSeconds());
+ const fraction=(current.getHours()*3600+current.getMinutes()*60+current.getSeconds()+current.getMilliseconds()/1000)/86400;
+ const angleDegrees=fraction*360;
+ const angleRadians=(angleDegrees-90)*Math.PI/180;
+ const point=(radius)=>({
+  x:Number((60+Math.cos(angleRadians)*radius).toFixed(3)),
+  y:Number((60+Math.sin(angleRadians)*radius).toFixed(3))
+ });
+ const hand=point(38),trailEnd=point(51);
+ const trailPath=fraction>0?'M 60 9 A 51 51 0 '+(fraction>0.5?1:0)+' 1 '+trailEnd.x+' '+trailEnd.y:'';
+ return {
+  dateLabel,
+  dateKey,
+  timeLabel,
+  fraction,
+  angleDegrees,
+  handX:hand.x,
+  handY:hand.y,
+  trailPath,
+  accessibleLabel:'24-hour clock showing '+timeLabel+' on '+dateLabel
+ };
+}
+function renderHeaderClock(value=new Date()){
+ const state=headerClockState(value);
+ if(typeof document==='undefined')return state;
+ const dateEl=document.getElementById('headerDate');
+ if(dateEl){
+  if(dateEl.textContent!==state.dateLabel)dateEl.textContent=state.dateLabel;
+  dateEl.setAttribute('datetime',state.dateKey);
+ }
+ const clockEl=document.getElementById('headerClock');
+ if(clockEl)clockEl.setAttribute('aria-label',state.accessibleLabel);
+ const titleEl=document.getElementById('headerClockTitle');
+ if(titleEl&&titleEl.textContent!==state.accessibleLabel)titleEl.textContent=state.accessibleLabel;
+ const trailEl=document.getElementById('headerClockTrail');
+ if(trailEl)trailEl.setAttribute('d',state.trailPath);
+ const glowEl=document.getElementById('headerClockTrailGlowPath');
+ if(glowEl)glowEl.setAttribute('d',state.trailPath);
+ const handEl=document.getElementById('headerClockHourHand');
+ if(handEl){
+  handEl.setAttribute('x2',String(state.handX));
+  handEl.setAttribute('y2',String(state.handY));
+ }
+ return state;
+}
+let headerClockTimer=null;
+function startHeaderClock(){
+ renderHeaderClock();
+ if(headerClockTimer!==null||typeof setInterval==='undefined')return headerClockTimer;
+ headerClockTimer=setInterval(()=>renderHeaderClock(),1000);
+ if(typeof document!=='undefined'&&document.addEventListener){
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderHeaderClock();});
+ }
+ if(typeof window!=='undefined'&&window.addEventListener){
+  window.addEventListener('focus',()=>renderHeaderClock());
+ }
+ return headerClockTimer;
+}
+startHeaderClock();
 function localDateKey(value=new Date()){
  const d=value instanceof Date?value:new Date(value);
  if(Number.isNaN(d.getTime()))return '';
