@@ -17,15 +17,15 @@ header{padding:18px max(18px,calc((100% - 1180px)/2));background:linear-gradient
 .header-copy{flex:1 1 auto;min-width:0}
 header .eyebrow{color:#f4c66c}
 .eyebrow{font-size:11px;letter-spacing:.13em;font-weight:800;color:#587082;text-transform:uppercase}
-h1{font-size:clamp(22px,4vw,30px);line-height:1.15;margin:5px 0 3px;overflow-wrap:anywhere}header p{margin:0;color:#dbeafe}
-.header-date{font-size:clamp(15px,2.4vw,18px);font-weight:800;line-height:1.3;margin-top:10px;color:#fff;overflow-wrap:anywhere}
+h1{font-size:clamp(22px,4vw,30px);line-height:1.15;margin:5px 0 3px;overflow-wrap:anywhere}
+.header-date{font-size:clamp(15px,2.4vw,18px);font-weight:800;line-height:1.3;margin-top:8px;color:#fff;overflow-wrap:anywhere}
 .header-digital-clock{font-size:34px;line-height:1;font-weight:900;letter-spacing:.04em;font-variant-numeric:tabular-nums;margin-top:7px;color:#fff;text-shadow:0 2px 10px #00000040;white-space:nowrap}
 .header-digital-zone{font-size:11px;font-weight:800;letter-spacing:.12em;color:#9fd8ff;margin-left:6px;vertical-align:2px}
 .header-clock-wrap{flex:0 0 auto;text-align:center}
 .header-clock{width:112px;height:112px;display:block;filter:drop-shadow(0 5px 12px #00000033)}
 .header-clock-caption{font-size:10px;line-height:1.2;color:#dbeafe;margin-top:2px}
-@media(max-width:560px){header{padding:15px 12px}.header-inner{gap:10px}.header-clock{width:112px;height:112px}header h1{font-size:20px}header p{font-size:12.5px}.header-date{font-size:14px;margin-top:8px}.header-digital-clock{font-size:34px}}
-@media(max-width:380px){header{padding:14px 10px}.header-inner{gap:8px}.header-clock{width:112px;height:112px}header .eyebrow{font-size:8.5px;letter-spacing:.08em}header h1{font-size:18px}header p{font-size:11.5px}.header-date{font-size:13px}.header-digital-clock{font-size:28px}.header-digital-zone{font-size:10px;margin-left:4px}.header-clock-caption{font-size:9px}}
+@media(max-width:560px){header{padding:15px 12px}.header-inner{gap:10px}.header-clock{width:112px;height:112px}header h1{font-size:20px}.header-date{font-size:14px;margin-top:8px}.header-digital-clock{font-size:34px}}
+@media(max-width:380px){header{padding:14px 10px}.header-inner{gap:8px}.header-clock{width:112px;height:112px}header .eyebrow{font-size:8.5px;letter-spacing:.08em}header h1{font-size:18px}.header-date{font-size:13px}.header-digital-clock{font-size:28px}.header-digital-zone{font-size:10px;margin-left:4px}.header-clock-caption{font-size:9px}}
 main{max-width:1180px;margin:22px auto;padding:0 16px 44px}
 .topbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
 .session{color:#536474;font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap}
@@ -483,7 +483,6 @@ input,select,textarea{font-size:16px}
     <div class="header-copy">
       <div class="eyebrow">BEDC Electricity Plc · Operations</div>
       <h1>Injection Substation Logbook</h1>
-      <p>33kV / 11kV feeder control, supply tracking and availability records</p>
       <div class="header-date"><time id="headerDate">Tuesday, 29 December 2026</time></div>
       <div class="header-digital-clock" id="headerDigitalClockWrap" role="timer" aria-label="Current time"><time id="headerDigitalClock" aria-hidden="true">00:00:00</time><span class="header-digital-zone" aria-hidden="true">WAT</span></div>
     </div>
