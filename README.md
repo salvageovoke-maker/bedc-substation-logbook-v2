@@ -1,10 +1,16 @@
 # BEDC Substation Logbook PWA
 
-## Unreleased larger phone header clock
+## Unreleased dashboard switchgear hero
+
+The Dashboard hero now uses a generated control-room switchgear corridor image as its full background, with a navy and teal shade strongest on the left so the substation name, live-operations badge, heading, description and action buttons stay readable while the switchgear panels show on the right. The image is compressed and embedded in `index.html`, so it appears offline in the PWA and will be included in a future Android build without a separate image file. If the image cannot be decoded, the previous navy-to-teal gradient remains as the fallback. Records, calculations and backup format are unchanged.
+
+This web update uses PWA cache v83 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the larger phone header clock, the header date and clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+
+## Larger phone header clock
 
 The 24-hour header clock is now 112px on phone screens, matching the desktop size, with the title and bold present date beside it. Header text, spacing and padding adjust on narrow screens to prevent horizontal overflow. Records, calculations and backup format are unchanged.
 
-This web update uses PWA cache v82 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the header date and clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+This web update used PWA cache v82 while app version remained 1.4.6.
 
 ## Header date and 24-hour clock
 
