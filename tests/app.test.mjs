@@ -174,6 +174,9 @@ function loadAppFunctions(loadData = {}, options = {}) {
     KEY: 'bedc_injection_logbook_v1',
     SCHEDULE_KEY: 'bedc_substation_feeder_schedules_v1',
     OFF_DUTY_KEY: 'bedc_substation_off_duty_v1',
+    DIAGRAM_SETTINGS_KEY: 'bedc_substation_single_line_diagram_v1',
+    diagramSettings: options.diagramSettings || { version: 1, transformers: [{ name: 'Transformer 1', mva: 7.5 }, { name: 'Transformer 2', mva: 7.5 }], breakers: { incomer1: true, incomer2: true, sectionalizer: false } },
+    diagramSettingsReady: true,
     offDutyData: options.offDutyData || { version: 1, periods: [] },
     offDutyReady: options.offDutyReady ?? true,
     storageBlocked: options.storageBlocked || new Map(),
@@ -281,7 +284,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'loadDayRows', 'loadRow',
     'countLoadReadings', 'assignUndatedReadings',
     'loadSlotTimestamp', 'loadSlotFeederStatus', 'loadFieldFeederId', 'loadSlotInServiceAtReadingTime', 'effectiveLoadValues', 'readingValueError', 'formatReadingNumber', 'planMissingReadings', 'trendRows', 'trendHas', 'trendNum', 'phaseImbalance', 'imbalanceStats', 'feederLoadSummary', 'latestLoadValue', 'latestValidEnergyReading', 'missingDailyReportEnergy', 'dashboardEnergy', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'faultDuration', 'faultDateInputValue', 'equipmentDueDateLabel',
-    'activeOutgoing', 'activeIncomers', 'outgoingTableOrder', 'isIsolatorNamePair', 'isolatorOutgoingFeeders', 'isIsolatorOutgoing', 'isIsolatorIncomer', 'isolatorLoadFields', 'isIsolatorLoadField',
+    'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'isDiagramIsolatorFeederName', 'diagramTopology', 'diagramEnergisation', 'diagramLabelLines', 'activeOutgoing', 'activeIncomers', 'outgoingTableOrder', 'isIsolatorNamePair', 'isolatorOutgoingFeeders', 'isIsolatorOutgoing', 'isIsolatorIncomer', 'isolatorLoadFields', 'isIsolatorLoadField',
     'printAvailabilityReport', 'buildDailyReport', 'renderDailyReport', 'copyDailyReport', 'durationText', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'renderMonthlyReport', 'blankConsumptionSheet', 'normalizeConsumptionSheet',
     'activeLoadColumns', 'activeConsumptionCols', 'consumptionInvalidEntries',
     'reportQualityTime', 'reportBackupQualityWarning', 'reportQualityWarnings', 'renderReportQuality', 'shareReport',
@@ -2085,7 +2088,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v83/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v84/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -2138,7 +2141,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive', 'saveReportToArchive',
-    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'normalizeOffDutyData', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'normalizeOffDutyData', 'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -2154,6 +2157,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     "const TOPOLOGY_KEY='bedc_substation_feeder_topology_v1';",
     "const SCHEDULE_KEY='bedc_substation_feeder_schedules_v1';",
     "const OFF_DUTY_KEY='bedc_substation_off_duty_v1';",
+    "const DIAGRAM_SETTINGS_KEY='bedc_substation_single_line_diagram_v1';",
     'let offDutyData={version:1,periods:[]}; let offDutyReady=true;',
     "const SCHEDULE_BAND_RANGES={A:[20,24],B:[16,20],C:[12,16],D:[8,12],E:[4,8]};",
     "const SCHEDULE_DEFAULTS={'fed. polytechnic':{band:'B',hours:[1,1,1,1,1,1,0,0,0,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1]},'orhoerha/emonu':{band:'E',hours:[1,1,1,0,0,0,0,1,1,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0]}};",
@@ -2999,10 +3003,10 @@ test('restore preview lists every section, counts, and missing sections to clear
   assert.equal(sandbox.validateBackup(structuredClone(backup)), true,
     'older missing-section backup remains valid after explicit confirmation');
   const plan = sandbox.restoreDatasetPlan(backup);
-  assert.equal(plan.length, 13);
+  assert.equal(plan.length, 14);
   assert.deepEqual([...plan.map((x) => x.id)], [
     'operations', 'load', 'consumption', 'archive', 'outages', 'equipment',
-    'alertSettings', 'substationName', 'feederNames', 'feederAllowances', 'topology', 'feederSchedules', 'offDuty',
+    'alertSettings', 'substationName', 'feederNames', 'feederAllowances', 'topology', 'feederSchedules', 'offDuty', 'diagramSettings',
   ]);
   const snapshot = new Map(plan.map((item) => [item.key, store.get(item.key) ?? null]));
   const preflight = sandbox.restoreStoragePreflight(plan, snapshot, null);
@@ -3011,13 +3015,13 @@ test('restore preview lists every section, counts, and missing sections to clear
     'Feeder operations', 'Hourly load readings', 'Monthly consumption',
     'Historical report archive', 'Outage and fault register', 'Equipment inspections',
     'Alert settings', 'Substation name', 'Feeder names', 'Feeder allowances',
-    'Feeder configuration', 'Feeder schedules', 'Off duty pause history',
+    'Feeder configuration', 'Feeder schedules', 'Off duty pause history', 'Single line diagram settings',
   ]) assert.match(preview, new RegExp(label));
   assert.match(preview, /Feeder operations: present in backup, 3 event\(s\) — REPLACE/);
   assert.match(preview, /Hourly load readings: present in backup, 1 dated day\(s\), 27 reading\(s\)/);
   assert.match(preview, /Historical report archive: MISSING from backup — CLEAR.*archive will be emptied/);
   assert.match(preview, /Alert settings: MISSING from backup — CLEAR.*default settings/);
-  assert.match(preview, /WARNING: This older backup is missing 10 section\(s\)/);
+  assert.match(preview, /WARNING: This older backup is missing 11 section\(s\)/);
   assert.match(preview, /Available storage could not be estimated/);
   assert.match(indexHtml, /showAppConfirm\(restorePreviewText\(parsed,plan,preflight\),\{title:'Restore this backup\?',confirmLabel:'Restore records',destructive:true\}\)/);
   assert.match(indexHtml, /downloadBackup\('_SAFETY_BEFORE_RESTORE'\)/,
@@ -3212,7 +3216,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v83/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v84/);
 });
 
 
@@ -3304,18 +3308,18 @@ test('service worker serves newest page online and cached page offline', async (
   const indexUrl = 'https://example.test/app/index.html';
   const online = loadServiceWorker({
     fetchImpl: async () => online.makeResponse('new page'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v83': { [indexUrl]: 'old page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v84': { [indexUrl]: 'old page' } },
   });
   const fresh = await online.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(fresh.body, 'new page');
   assert.equal(
-    online.cacheStore.get('bedc-substation-logbook-pwa-v83').get(indexUrl).body,
+    online.cacheStore.get('bedc-substation-logbook-pwa-v84').get(indexUrl).body,
     'new page',
   );
 
   const offline = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v83': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v84': { [indexUrl]: 'cached page' } },
   });
   const fallback = await offline.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -3327,12 +3331,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v83': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v84': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v83').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v84').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -3356,18 +3360,18 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v83').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v84').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v83',
+    'bedc-substation-logbook-pwa-v84',
   ]);
   assert.equal(sw.self.claimed, true);
 
   const versionReplies = [];
   await sw.dispatchLifecycle('message', { data: { type: 'GET_VERSION' }, ports: [{ postMessage: (data) => versionReplies.push(data) }] });
-  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v83' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v84' }]);
   await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
   assert.equal(sw.self.skipWaitingCalls, 1);
 });
@@ -3495,7 +3499,7 @@ function loadPwaFunctions({ capacitor = null } = {}) {
 test('PWA update notice activates waiting worker and reloads only once', async () => {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v83' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v84' }); } };
   let updateCalls = 0;
   const registrationListeners = {};
   const registration = {
@@ -3520,7 +3524,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 
   const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
   assert.ok(banner, 'waiting worker shows an update notice');
-  assert.match(banner.children[0].textContent, /newer version.*update v83/);
+  assert.match(banner.children[0].textContent, /newer version.*update v84/);
   assert.equal(updateCalls, 1, 'checks for updates on load');
   assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
   pwa.documentListeners.visibilitychange();
@@ -3549,7 +3553,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 async function setupPwaUpdate() {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v83' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v84' }); } };
   const registration = {
     waiting: waitingWorker,
     installing: null,
@@ -3617,7 +3621,7 @@ test('PWA update confirm coalesces a successor worker into one consent', async (
     addEventListener(type, handler) { this.listeners[type] = handler; },
     postMessage(message, ports) {
       successorMessages.push(message);
-      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v83' });
+      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v84' });
     },
   };
   registration.installing = successor;
@@ -4353,7 +4357,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v83/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v84/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -4408,7 +4412,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v83/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v84/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -4530,7 +4534,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v83/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v84/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -5117,7 +5121,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v83/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v84/);
 
   const elements = {};
   const makeElement = () => ({
@@ -5427,7 +5431,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v83/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v84/);
 });
 
 
@@ -5479,7 +5483,7 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v83/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v84/);
 });
 
 const scheduleTime = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
@@ -6168,7 +6172,7 @@ test('Off Duty resume override reasons and backup history are validated', () => 
   assert.match(indexHtml, /id="dashboardOffDutyBanner"/);
   assert.match(indexHtml, /id="logOffDutyBanner"/);
   assert.match(indexHtml, /id="offDutyResumeModal"/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v83/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v84/);
 });
 
 
@@ -6203,7 +6207,7 @@ test('shared header shows bold present date and one-hand 24-hour gradient clock'
   assert.match(html, /@media\(max-width:560px\)\{header\{padding:15px 12px\}[\s\S]*?\.header-clock\{width:112px;height:112px\}/);
   assert.match(html, /@media\(max-width:380px\)\{header\{padding:14px 10px\}\.header-inner\{gap:8px\}\.header-clock\{width:112px;height:112px\}/);
   assert.match(html, /headerClockTimer=setInterval\(\(\)=>renderHeaderClock\(\),1000\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v83/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v84/);
 
   const elements = new Map();
   const element = (id) => {
@@ -6292,5 +6296,116 @@ test('dashboard hero embeds switchgear background with gradient shade and fallba
   assert.match(html, /id="dashboardOpenLoad">View Load Readings<\/button>/);
   assert.match(html, /id="dashboardDailyReport">Daily Report<\/button>/);
   assert.doesNotMatch(html, /controlsoft\.ca|arc-it\.com|engicont\.com/, 'preview website photos are not used');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v83/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v84/);
+});
+
+
+test('dashboard single line diagram topology, states and settings', () => {
+  const html = read('index.html');
+  assert.doesNotMatch(html, /id="dashboardAvailability"|id="dashboardLoad"|<h2>Feeder Availability<\/h2>|<h2>Latest Load Readings<\/h2>/);
+  assert.match(html, /id="dashboardSingleLineDiagram"/);
+  assert.match(html, /Substation Single Line Diagram/);
+  assert.doesNotMatch(html, /33kV VT|33kV CT|T-off Isolator|stroke-dasharray="4 4"/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v84/);
+
+  const sandbox = { console };
+  vm.createContext(sandbox);
+  const slotDefs = indexHtml.match(/const SLOT_DEFS=(\[[\s\S]*?\n\]);/)[1];
+  vm.runInContext(`
+    const SLOT_DEFS=${slotDefs};
+    let topology={incomerCount:2,incomers:[{id:'inc1',name:'11kV Incomer 1',outgoingCount:2},{id:'inc2',name:'Isolator',outgoingCount:1}]};
+    let feederNames={'33':'Abraka 33kV feeder','11a':'Orhoerha/Emonu feeder','11b':'Fed. Polytechnic feeder','11c':'Orogun Main Town Isolator','11d':'11kV Feeder 4'};
+    function isPlainObject(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
+    function feederEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+    function feederName(id){return feederNames[id]||id;}
+    let diagramSettings=null;
+  `, sandbox);
+  vm.runInContext([
+    'defaultDiagramSettings','validTransformerMva','normalizeDiagramSettings',
+    'isDiagramIsolatorFeederName','diagramTopology','diagramEnergisation',
+    'diagramLabelLines','diagramText','diagramBreaker','buildSingleLineDiagramSvg'
+  ].map((name) => extractFunction(indexHtml, name)).join('\n'), sandbox);
+  sandbox.diagramSettings = sandbox.defaultDiagramSettings();
+
+  assert.equal(sandbox.isDiagramIsolatorFeederName('Orogun Main Town Isolator'), true);
+  assert.equal(sandbox.isDiagramIsolatorFeederName('Orogun MainIsolator'), false);
+  const current = sandbox.diagramTopology();
+  assert.equal(current.actual.length, 1);
+  assert.deepEqual([...current.actual[0].feeders.map((f) => f.id)], ['11a', '11b']);
+  assert.deepEqual([...current.isolators.map((f) => f.id)], ['11c']);
+
+  const currentSvg = sandbox.buildSingleLineDiagramSvg({
+    supplyOn: true,
+    states: { '11a': true, '11b': false, '11c': true },
+    settings: sandbox.defaultDiagramSettings(),
+  });
+  assert.equal((currentSvg.match(/33\/11kV/g) || []).length, 1, 'one transformer in current setup');
+  assert.doesNotMatch(currentSvg, /Sectionalizing|Bus Section 2|Transformer 2/);
+  assert.match(currentSvg, /Orogun/);
+  assert.match(currentSvg, /data-diagram-breaker="incomer1"/);
+  assert.doesNotMatch(currentSvg, /data-diagram-breaker="(?:11a|11b|11c|sectionalizer)"/);
+  assert.match(currentSvg, /fill="#d92d20"/, 'closed breakers and isolator blade are red');
+  assert.match(currentSvg, /LOG: ON/);
+  assert.match(currentSvg, /LOG: OFF/);
+
+  const twoTopology = { incomerCount: 2, incomers: [
+    { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+    { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+  ] };
+  const twoNames = { '33': 'Abraka 33kV feeder', '11a': 'Feeder One', '11b': 'Town Isolator', '11c': 'Feeder Three', '11d': 'Feeder Four' };
+  const two = sandbox.diagramTopology(twoTopology, twoNames);
+  assert.equal(two.actual.length, 2);
+  assert.deepEqual([...two.isolators.map((f) => f.id)], ['11b']);
+  const twoSvg = sandbox.buildSingleLineDiagramSvg({
+    supplyOn: true,
+    states: { '11a': true, '11b': true, '11c': true, '11d': false },
+    settings: sandbox.defaultDiagramSettings(),
+    topologyValue: twoTopology,
+    names: twoNames,
+  });
+  assert.equal((twoSvg.match(/33\/11kV/g) || []).length, 2, 'two transformers for two actual incomers');
+  assert.match(twoSvg, /Sectionalizing/);
+  assert.match(twoSvg, /data-diagram-breaker="sectionalizer"/);
+  assert.match(twoSvg, /Bus/);
+  assert.doesNotMatch(twoSvg, /stroke-dasharray="4 4"/, 'no dashed tap rings');
+
+  assert.deepEqual(JSON.parse(JSON.stringify(
+    sandbox.diagramEnergisation(true, [0, 1], { incomer1: false, incomer2: true, sectionalizer: true }))),
+    { 0: true, 1: true },
+    'sectionalizer can supply bus section 1 from incomer 2',
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(
+    sandbox.diagramEnergisation(true, [0, 1], { incomer1: false, incomer2: true, sectionalizer: false }))),
+    { 0: false, 1: true },
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(
+    sandbox.diagramEnergisation(false, [0, 1], { incomer1: true, incomer2: true, sectionalizer: true }))),
+    { 0: false, 1: false },
+  );
+
+  assert.equal(sandbox.normalizeDiagramSettings(null), null);
+  assert.equal(sandbox.normalizeDiagramSettings({
+    version: 1,
+    transformers: [{ name: 'Main Transformer', mva: 7.5 }, { name: 'Transformer 2', mva: 15 }],
+    breakers: { incomer1: false, incomer2: true, sectionalizer: true },
+  }).transformers[0].name, 'Main Transformer');
+  assert.equal(sandbox.normalizeDiagramSettings({
+    version: 1,
+    transformers: [{ name: '', mva: 7.5 }, { name: 'Transformer 2', mva: 7.5 }],
+    breakers: { incomer1: true, incomer2: true, sectionalizer: false },
+  }), null);
+  assert.equal(sandbox.validTransformerMva(0), false);
+  assert.equal(sandbox.validTransformerMva(1001), false);
+  assert.deepEqual([...sandbox.diagramLabelLines('Fed. Polytechnic feeder', 11, 3)], ['Fed.', 'Polytechnic', 'feeder']);
+
+  assert.match(html, /DIAGRAM_SETTINGS_KEY='bedc_substation_single_line_diagram_v1'/);
+  assert.match(html, /diagramSettings:JSON\.parse\(JSON\.stringify\(typeof diagramSettings/);
+  assert.match(html, /entry\('diagramSettings','Single line diagram settings'/);
+  assert.match(html, /missing from backup; default transformer settings and breaker positions will be used/);
+  assert.match(html, /No Log record will be created/);
+  assert.match(html, /playBreakerSound\(nextState\?'ON':'OFF'\)/);
+  assert.match(html, /Off Duty pause is on\. Resume duty in Settings before operating a breaker/);
+  assert.match(html, /settingTransformerName_/);
+  assert.match(html, /settingTransformerMva_/);
+  assert.match(html, /No transformer or bus section is shown for this configuration/);
 });

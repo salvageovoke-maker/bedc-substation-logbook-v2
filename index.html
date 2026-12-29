@@ -213,6 +213,24 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .dashboard-feeder h3{font-size:13px;color:#183b53;margin-bottom:10px}
 .dashboard-stat{font-size:11px;color:#687b89;margin:7px 0}
 .dashboard-stat strong{color:#19384e;font-weight:800}
+.sld-card{border:1px solid #dbe7ef;border-radius:16px;background:#f7fafc;overflow:hidden;box-shadow:0 5px 15px #17354b08}
+.sld-svg{display:block;width:100%;height:auto}
+.sld-svg text{font-family:inherit;paint-order:stroke;stroke:#f7fafc;stroke-width:3px;stroke-linejoin:round}
+.sld-label{font-size:9.5px;font-weight:800;fill:#24465c}
+.sld-small{font-size:8.5px;fill:#6b7f8d}
+.sld-state{font-size:8px;font-weight:900;letter-spacing:.02em}
+.sld-zone{font-size:8.5px;font-weight:900;letter-spacing:.12em;fill:#7b8f9c;stroke:none}
+.sld-operable{cursor:pointer}
+.sld-operable:focus{outline:none}
+.sld-operable:focus .sld-breaker-shape{stroke:#0b5cad;stroke-width:3.5}
+.sld-operable[aria-disabled="true"]{cursor:not-allowed;opacity:.72}
+.sld-legend{display:flex;flex-wrap:wrap;gap:7px 12px;padding:8px 14px 12px;color:#526b7a;font-size:10.5px}
+.sld-legend span{display:flex;align-items:center;gap:5px}
+.sld-legend i{display:inline-block}
+.sld-legend .line{width:18px;height:4px;border-radius:4px;background:#f2a900}
+.sld-legend .line.off{background:#aebbc4}
+.sld-legend .box{width:11px;height:11px;border:2px solid #b42318;background:#d92d20;border-radius:2px}
+.sld-legend .box.open{background:#fff;border-color:#8296a4}
 .dashboard-note{margin-top:15px;padding:10px 12px;border-radius:10px;background:#eaf2f6;color:#607786;font-size:10px}
 .dashboard-actions{display:none}
 @media(max-width:650px){
@@ -525,7 +543,7 @@ input,select,textarea{font-size:16px}
         <div class="dashboard-hero-copy">
           <div class="eyebrow">33kV / 11kV Operations Centre</div>
           <h2 id="dashboardHeading">Substation Dashboard</h2>
-          <p>Feeder status, supply availability and load readings in one operational view.</p>
+          <p>Feeder status, supply availability and the substation single line diagram in one operational view.</p>
         </div>
         <div class="dashboard-hero-actions">
           <button id="dashboardOpenLog">Open Feeder Log</button>
@@ -537,18 +555,14 @@ input,select,textarea{font-size:16px}
         <div class="off-duty-banner" id="dashboardOffDutyBanner" hidden></div>
         <div class="alert-banner" id="dashboardAlertBanner"><strong>Operational alerts loading…</strong></div>
         <div class="section-head" style="margin-bottom:11px">
-          <div><div class="eyebrow" style="color:#668092">Operational overview</div><div class="muted" id="dashboardUpdated">Live summary of feeder status and recorded load data.</div></div>
+          <div><div class="eyebrow" style="color:#668092">Operational overview</div><div class="muted" id="dashboardUpdated">Live summary of feeder status and recorded operations.</div></div>
         </div>
         <div class="dashboard-grid" id="dashboardOverview"></div>
         <div class="dashboard-section">
-          <div class="section-head"><div><h2>Feeder Availability</h2><div class="muted">Availability for today, split at local midnight.</div></div></div>
-          <div class="dashboard-feeder-grid" id="dashboardAvailability"></div>
+          <div class="section-head"><div><h2>Substation Single Line Diagram</h2><div class="muted">Supply, feeder and Isolator states come from the Log. Tap an incomer or bus sectionalizing breaker to operate it.</div></div></div>
+          <div id="dashboardSingleLineDiagram"></div>
         </div>
-        <div class="dashboard-section">
-          <div class="section-head"><div><h2>Latest Load Readings</h2><div class="muted">Latest energy entries and highest recorded phase current.</div></div></div>
-          <div class="dashboard-feeder-grid" id="dashboardLoad"></div>
-        </div>
-        <div class="dashboard-note">Dashboard values update automatically from the Log and Load sections. Blank readings are shown as Nil. Load summaries use the values currently entered in the hourly sheet.</div>
+        <div class="dashboard-note">Incomer and bus sectionalizing breaker positions are saved for this diagram only and do not create Log records.</div>
       </div>
     </div>
   </section>
@@ -924,6 +938,7 @@ const FEEDER_ALLOWANCES_KEY='bedc_substation_feeder_allowances_v1';
 const TOPOLOGY_KEY='bedc_substation_feeder_topology_v1';
 const SCHEDULE_KEY='bedc_substation_feeder_schedules_v1';
 const OFF_DUTY_KEY='bedc_substation_off_duty_v1';
+const DIAGRAM_SETTINGS_KEY='bedc_substation_single_line_diagram_v1';
 const LEGACY_ALLOWANCES={'11a':5,'11b':16};
 const LEGACY_NAME_IDS=['11a','11b'];
 // Storage protection: damaged saved data is copied to a recovery key and the
@@ -942,7 +957,8 @@ const STORAGE_LABELS={
  'bedc_substation_feeder_allowances_v1':'feeder allowances',
  'bedc_substation_feeder_topology_v1':'feeder configuration',
  'bedc_substation_feeder_schedules_v1':'feeder schedules',
- 'bedc_substation_off_duty_v1':'off duty pause history'
+ 'bedc_substation_off_duty_v1':'off duty pause history',
+ 'bedc_substation_single_line_diagram_v1':'single line diagram settings'
 };
 const storageBlocked=new Map();
 // Cross-view protection: remember the exact stored value this view last read
@@ -1448,6 +1464,207 @@ function feederName(id){if(id==='33')return feederNames['33']||DEFAULT_FEEDER_NA
 function feederEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function feederBaseName(id){return feederName(id).replace(/\s+feeder$/i,'').trim();}
 function feederBaseFromName(name){return String(name||'').replace(/\s+feeder$/i,'').trim();}
+
+function defaultDiagramSettings(){
+ return {version:1,transformers:[{name:'Transformer 1',mva:7.5},{name:'Transformer 2',mva:7.5}],breakers:{incomer1:true,incomer2:true,sectionalizer:false}};
+}
+function validTransformerMva(value){
+ const mva=Number(value);
+ return Number.isFinite(mva)&&mva>0&&mva<=1000;
+}
+function normalizeDiagramSettings(value){
+ if(!isPlainObject(value)||value.version!==1||!Array.isArray(value.transformers)||value.transformers.length!==2||!isPlainObject(value.breakers))return null;
+ const transformers=[];
+ for(const item of value.transformers){
+  if(!isPlainObject(item)||typeof item.name!=='string'||!item.name.trim()||item.name.trim().length>60||!validTransformerMva(item.mva))return null;
+  transformers.push({name:item.name.trim(),mva:Number(item.mva)});
+ }
+ const breakers={};
+ for(const key of ['incomer1','incomer2','sectionalizer']){
+  if(typeof value.breakers[key]!=='boolean')return null;
+  breakers[key]=value.breakers[key];
+ }
+ return {version:1,transformers,breakers};
+}
+let diagramSettings=defaultDiagramSettings();
+let diagramSettingsReady=true;
+function loadDiagramSettings(){
+ const stored=readStoredJson(DIAGRAM_SETTINGS_KEY);
+ if(stored.missing){diagramSettings=defaultDiagramSettings();diagramSettingsReady=true;return diagramSettings;}
+ if(!stored.ok){diagramSettings=defaultDiagramSettings();diagramSettingsReady=false;return diagramSettings;}
+ const normalized=normalizeDiagramSettings(stored.value);
+ if(!normalized){rejectStoredShape(DIAGRAM_SETTINGS_KEY,stored.raw);diagramSettings=defaultDiagramSettings();diagramSettingsReady=false;return diagramSettings;}
+ diagramSettings=normalized;diagramSettingsReady=true;return diagramSettings;
+}
+function saveDiagramSettings(next){
+ const normalized=normalizeDiagramSettings(next);
+ if(!normalized||!writeStored(DIAGRAM_SETTINGS_KEY,normalized))return false;
+ diagramSettings=normalized;diagramSettingsReady=true;return true;
+}
+function isDiagramIsolatorFeederName(name){
+ return /(?:^|\s)isolator$/i.test(String(name||'').trim());
+}
+function diagramTopology(topologyValue=topology,names=feederNames){
+ const incomerCount=[1,2].includes(Number(topologyValue?.incomerCount))?Number(topologyValue.incomerCount):1;
+ const outgoing=SLOT_DEFS.filter(d=>d.incomer<=incomerCount&&d.slot<=(topologyValue.incomers?.[d.incomer-1]?.outgoingCount||0))
+  .map(d=>({...d,name:names[d.id]||d.defaultName,isolator:isDiagramIsolatorFeederName(names[d.id]||d.defaultName)}));
+ const actual=[];
+ for(let index=0;index<incomerCount;index++){
+  const incomer=topologyValue.incomers?.[index]||{id:'inc'+(index+1),name:'11kV Incomer '+(index+1),outgoingCount:0};
+  const feeders=outgoing.filter(f=>f.incomer===index+1&&!f.isolator);
+  if(String(incomer.name||'').trim().toLowerCase()!=='isolator'&&feeders.length){
+   actual.push({index,incomer,feeders});
+  }
+ }
+ return {actual,isolators:outgoing.filter(f=>f.isolator),outgoing};
+}
+function diagramEnergisation(supplyOn,actualIndexes,breakers){
+ const busByIndex={};
+ const indexes=Array.isArray(actualIndexes)?actualIndexes:[];
+ for(const index of indexes){
+  const own=!!breakers['incomer'+(index+1)];
+  const otherIndex=indexes.find(other=>other!==index);
+  const other=otherIndex===undefined?false:!!breakers['incomer'+(otherIndex+1)];
+  busByIndex[index]=!!supplyOn&&(own||(indexes.length===2&&!!breakers.sectionalizer&&other));
+ }
+ return busByIndex;
+}
+function diagramLabelLines(text,maxChars=12,maxLines=4){
+ const clean=String(text||'').trim().replace(/\s+/g,' ');
+ if(!clean)return [''];
+ const tokens=clean.replace(/\//g,'/ ').split(' ').filter(Boolean);
+ const lines=[];
+ let current='';
+ for(const token of tokens){
+  const candidate=current?current+' '+token:token;
+  if(candidate.length<=maxChars||!current)current=candidate;
+  else{lines.push(current);current=token;}
+ }
+ if(current)lines.push(current);
+ if(lines.length<=maxLines)return lines;
+ const kept=lines.slice(0,maxLines-1);
+ kept.push(lines.slice(maxLines-1).join(' '));
+ return kept;
+}
+function diagramText(x,y,lines,className='sld-label',gap=13,anchor='middle'){
+ const longest=Math.max(...lines.map(line=>line.length),1);
+ const size=longest>16?7.5:longest>13?8.5:longest>11?9:undefined;
+ return lines.map((line,i)=>`<text class="${className}" x="${x}" y="${y+i*gap}" text-anchor="${anchor}"${size?` font-size="${size}"`:''}>${feederEscape(line)}</text>`).join('');
+}
+function diagramBreaker(x,y,closed,operableKey='',label='',paused=false){
+ const fill=closed?'#d92d20':'#fff',stroke=closed?'#b42318':'#8296a4';
+ const mark=closed?`M${x-6} ${y}h12`:`M${x-6} ${y+6}l12-12`;
+ const shape=`<rect class="sld-breaker-shape" x="${x-12}" y="${y-12}" width="24" height="24" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/><path d="${mark}" stroke="${closed?'#fff':'#8296a4'}" stroke-width="3" stroke-linecap="round"/>`;
+ if(!operableKey)return shape;
+ return `<g class="sld-operable" data-diagram-breaker="${operableKey}" data-diagram-label="${feederEscape(label)}" tabindex="${paused?-1:0}" role="button" aria-label="Operate ${feederEscape(label)}" aria-disabled="${paused?'true':'false'}"><circle cx="${x}" cy="${y}" r="27" fill="transparent"/>${shape}</g>`;
+}
+function buildSingleLineDiagramSvg(options){
+ options=options||{};
+ const supplyName=options.supplyName||feederName('33');
+ const supplyOn=!!options.supplyOn;
+ const states=options.states||{};
+ const settings=normalizeDiagramSettings(options.settings||diagramSettings)||defaultDiagramSettings();
+ const paused=!!options.paused;
+ const model=diagramTopology(options.topologyValue||topology,options.names||feederNames);
+ const actual=model.actual,isolators=model.isolators;
+ const busByIndex=diagramEnergisation(supplyOn,actual.map(item=>item.index),settings.breakers);
+ const energised='#f2a900',dead='#aebbc4',lineColour=on=>on?energised:dead;
+ const entities=[];
+ if(actual.length===2&&isolators.length===1)entities.push({type:'isolator',feeder:isolators[0]},...actual.map(item=>({type:'actual',item})));
+ else if(actual.length===2&&isolators.length>=2)entities.push({type:'isolator',feeder:isolators[0]},...actual.map(item=>({type:'actual',item})),...isolators.slice(1).map(feeder=>({type:'isolator',feeder})));
+ else entities.push(...actual.map(item=>({type:'actual',item})),...isolators.map(feeder=>({type:'isolator',feeder})));
+ const positions=entities.length<=1?[180]:entities.length===2?(actual.length===1&&isolators.length===1?[145,292]:[110,250]):entities.length===3?(actual.length===2?[48,145,265]:[70,180,290]):[48,128,232,312];
+ entities.forEach((entity,i)=>{entity.x=positions[i]||180;});
+ const actualX=new Map(entities.filter(e=>e.type==='actual').map(e=>[e.item.index,e.x]));
+ const height=actual.length?620:340;
+ let svg=`<svg class="sld-svg" viewBox="0 0 360 ${height}" role="img" aria-label="Substation single line diagram">`;
+ svg+=`<rect x="8" y="8" width="344" height="258" rx="15" fill="#eef6f8" stroke="#cfe0e8" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="27">SWITCHYARD · 33kV</text>`;
+ if(actual.length)svg+=`<rect x="8" y="276" width="344" height="322" rx="15" fill="#f4f7fa" stroke="#d7e3eb" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="295">CONTROL ROOM · 11kV</text>`;
+ svg+=`<line x1="26" y1="62" x2="334" y2="62" stroke="${lineColour(supplyOn)}" stroke-width="5" stroke-linecap="round"/>`;
+ svg+=diagramText(26,48,diagramLabelLines(supplyName,24,1),'sld-label',13,'start');
+ svg+=`<text class="sld-state" x="334" y="48" text-anchor="end" fill="${supplyOn?'#087a4b':'#c2413a'}">LOG: SUPPLY ${supplyOn?'ON':'OFF'}</text>`;
+ for(const entity of entities){
+  const x=entity.x;
+  svg+=`<circle cx="${x}" cy="62" r="5" fill="#173b53"/>`;
+  if(entity.type==='isolator'){
+   const feeder=entity.feeder,closed=!!states[feeder.id],live=supplyOn&&closed;
+   svg+=`<line x1="${x}" y1="62" x2="${x}" y2="110" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
+   svg+=`<circle cx="${x}" cy="108" r="4" fill="#173b53"/><circle cx="${x}" cy="142" r="4" fill="#173b53"/>`;
+   svg+=`<line x1="${x}" y1="142" x2="${closed?x:x+22}" y2="108" stroke="${closed?'#d92d20':'#8296a4'}" stroke-width="4" stroke-linecap="round"/>`;
+   svg+=`<line x1="${x}" y1="140" x2="${x}" y2="202" stroke="${lineColour(live)}" stroke-width="4"/>`;
+   svg+=`<path d="M${x-7} 190l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
+   const lines=diagramLabelLines(feeder.name,11,3);
+   svg+=diagramText(x,222,lines,'sld-label',13);
+   svg+=`<text class="sld-state" x="${x}" y="${222+lines.length*13+1}" text-anchor="middle" fill="${live?'#087a4b':closed?'#b77900':'#718391'}">${closed?(live?'LOG: ON':'LOG: CLOSED'):'LOG: OFF'}</text>`;
+  }else{
+   const item=entity.item,transformer=settings.transformers[item.index];
+   svg+=`<line x1="${x}" y1="62" x2="${x}" y2="114" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
+   svg+=`<circle cx="${x}" cy="137" r="25" fill="#fff" stroke="#315f7d" stroke-width="3"/><circle cx="${x}" cy="173" r="25" fill="#fff" stroke="#147b75" stroke-width="3"/>`;
+   svg+=`<text class="sld-label" x="${x}" y="141" text-anchor="middle">33kV</text><text class="sld-label" x="${x}" y="177" text-anchor="middle">11kV</text>`;
+   svg+=`<line x1="${x}" y1="196" x2="${x}" y2="328" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
+   const nameLines=diagramLabelLines(transformer.name,13,2);
+   const labelSide=actual.length===2?(item.index===0?-1:1):(x<110?1:-1);
+   const labelX=x+labelSide*9,labelAnchor=labelSide<0?'end':'start';
+   svg+=diagramText(labelX,218,nameLines,'sld-label',13,labelAnchor);
+   svg+=diagramText(labelX,218+nameLines.length*13,[`${transformer.mva}MVA`,'33/11kV'],'sld-small',12,labelAnchor);
+  }
+ }
+ if(actual.length){
+  const busY=386;
+  for(const item of actual){
+   const x=actualX.get(item.index),busOn=busByIndex[item.index],closed=!!settings.breakers['incomer'+(item.index+1)];
+   const labelLines=diagramLabelLines(item.incomer.name,11,2);
+   const labelX=actual.length===2?(item.index===0?x-18:x+18):x-18;
+   const anchor=actual.length===2&&item.index===1?'start':'end';
+   svg+=diagramText(labelX,312,labelLines,'sld-label',13,anchor);
+   svg+=diagramBreaker(x,338,closed,'incomer'+(item.index+1),item.incomer.name+' breaker',paused);
+   svg+=`<line x1="${x}" y1="348" x2="${x}" y2="388" stroke="${lineColour(busOn)}" stroke-width="4"/>`;
+   const busLabel=actual.length===2?['Bus','Section '+(item.index+1)]:['11kV','Busbar'];
+   const busLabelSide=actual.length===2&&item.index===0?-1:1;
+   svg+=diagramText(x+busLabelSide*18,364,busLabel,'sld-label',13,busLabelSide<0?'end':'start');
+   const half=actual.length===2?52:103;
+   const left=Math.max(42,x-half),right=Math.min(318,x+half);
+   svg+=`<line x1="${left}" y1="${busY}" x2="${right}" y2="${busY}" stroke="${lineColour(busOn)}" stroke-width="6" stroke-linecap="round"/><circle cx="${x}" cy="${busY}" r="4" fill="#173b53"/>`;
+   const feederXs=item.feeders.length===1?[x]:item.feeders.map((_,i)=>x+(i===0?-1:1)*(actual.length===2?27:57));
+   item.feeders.forEach((feeder,i)=>{
+    const fx=feederXs[i],closedFeeder=!!states[feeder.id],live=busOn&&closedFeeder;
+    svg+=`<line x1="${fx}" y1="384" x2="${fx}" y2="422" stroke="${lineColour(busOn)}" stroke-width="4"/><circle cx="${fx}" cy="${busY}" r="4" fill="#173b53"/>`;
+    svg+=diagramBreaker(fx,432,closedFeeder);
+    svg+=`<line x1="${fx}" y1="442" x2="${fx}" y2="490" stroke="${lineColour(live)}" stroke-width="4"/>`;
+    svg+=`<path d="M${fx-7} 478l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
+    const lines=diagramLabelLines(feeder.name,11,3);
+    svg+=diagramText(fx,510,lines,'sld-label',13);
+    const stateY=510+lines.length*13+4;
+    const stateLines=closedFeeder?(live?['LOG: ON','ENERGISED']:['LOG: CLOSED','NO SUPPLY']):['LOG: OFF','OPEN'];
+    svg+=diagramText(fx,stateY,stateLines,'sld-state',13);
+   });
+  }
+  if(actual.length===2){
+   const x1=actualX.get(actual[0].index),x2=actualX.get(actual[1].index),mid=(x1+x2)/2;
+   svg+=diagramText(mid,316,['Bus','Sectionalizing','Breaker'],'sld-label',13);
+   svg+=diagramBreaker(mid,busY,!!settings.breakers.sectionalizer,'sectionalizer','Bus sectionalizing breaker',paused);
+   svg+=`<text class="sld-state" x="${mid}" y="420" text-anchor="middle" fill="${settings.breakers.sectionalizer?'#087a4b':'#718391'}">${settings.breakers.sectionalizer?'CLOSED':'OPEN'}</text>`;
+  }
+ }
+ svg+='</svg>';
+ return svg;
+}
+async function operateDiagramBreaker(key,label){
+ if(isOffDutyPaused()){await showAppAlert('Off Duty pause is on. Resume duty in Settings before operating a breaker.',{title:'Off Duty'});return;}
+ if(!diagramSettingsReady){await showAppAlert('Single line diagram settings could not be read. Restore a known-good backup before changing breaker states. No records were changed.',{title:'Diagram settings unavailable'});return;}
+ const current=!!diagramSettings.breakers[key];
+ const nextState=!current;
+ if(!await showAppConfirm(`This will save the ${label} as ${nextState?'CLOSED':'OPEN'} for the single line diagram only. No Log record will be created.`,{title:`${nextState?'Close':'Open'} ${label}?`,confirmLabel:nextState?'Close breaker':'Open breaker',destructive:!nextState}))return;
+ if(isOffDutyPaused())return;
+ const next=JSON.parse(JSON.stringify(diagramSettings));
+ next.breakers[key]=nextState;
+ if(!saveDiagramSettings(next)){
+  await showAppAlert('The breaker state could not be saved. Reload the latest records or export a backup and free up device storage. No Log record was created.',{title:'Breaker state not saved'});
+  return;
+ }
+ renderDashboard();
+ playBreakerSound(nextState?'ON':'OFF');
+}
 const SCHEDULE_BAND_RANGES={A:[20,24],B:[16,20],C:[12,16],D:[8,12],E:[4,8]};
 const SCHEDULE_DEFAULTS={
  'fed. polytechnic':{band:'B',hours:[1,1,1,1,1,1,0,0,0,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1]},
@@ -1800,10 +2017,24 @@ function syncFeederSelects(){
 }
 function renderTopologySettings(){
  const host=$('topologySettingsHost');if(!host)return;
- const incs=defaultTopology().incomers.map((baseInc,i)=>{const inc=topology.incomers.find(x=>x.id===baseInc.id)||baseInc;return `<div id="incomerConfig_${i+1}" class="trend-card" style="margin-top:12px" ${i+1>topology.incomerCount?'hidden':''}><div class="trend-card-head"><div><h3>11kV Incomer ${i+1}</h3><p>This name appears as an energy column in the Load table.</p></div></div><div class="report-meta-grid"><label for="settingIncName_${i+1}">Incomer name<input id="settingIncName_${i+1}" maxlength="100" value="${feederEscape(inc.name)}"></label><label for="settingOutCount_${i+1}">Outgoing feeders under this incomer<select id="settingOutCount_${i+1}"><option value="1" ${inc.outgoingCount===1?'selected':''}>1 outgoing feeder</option><option value="2" ${inc.outgoingCount===2?'selected':''}>2 outgoing feeders</option></select></label></div>${SLOT_DEFS.filter(d=>d.incomer===i+1).map(d=>`<div class="report-meta-grid" style="margin-top:10px" id="settingSlot_${d.id}" ${d.slot>inc.outgoingCount?'hidden':''}><label for="settingName_${d.id}">Outgoing feeder ${d.slot} name<input id="settingName_${d.id}" maxlength="100" value="${feederEscape(feederNames[d.id]||d.defaultName)}"></label><label for="settingAllowance_${d.id}">Supply allowance (hours)<input id="settingAllowance_${d.id}" type="number" min="0.25" max="744" step="0.25" value="${currentAllowance(d.id)}"></label></div>`).join('')}</div>`;}).join('');
- host.innerHTML=`<div class="report-meta-grid"><label for="settingFeeder33Name">33kV supply feeder name<input id="settingFeeder33Name" maxlength="100" value="${feederEscape(feederNames['33']||DEFAULT_FEEDER_NAMES['33'])}"></label><label for="settingIncomerCount">Number of 11kV incomers<select id="settingIncomerCount"><option value="1" ${topology.incomerCount===1?'selected':''}>1 incomer</option><option value="2" ${topology.incomerCount===2?'selected':''}>2 incomers</option></select></label><div class="muted" style="align-self:end">One 33kV supply is retained. Each 11kV incomer can have up to two outgoing feeders. 11kV incomers appear only in the Load table; outgoing feeders appear on the Dashboard and reports.</div></div>${incs}<p class="muted" style="margin-top:12px">Each outgoing feeder has an independent ON-time allowance. When its allowance is exhausted, it switches OFF automatically and the event is logged. Allowance changes take effect when saved and do not rewrite earlier hours. Increasing an allowance after exhaustion does not switch the feeder ON automatically unless an enabled regimented schedule period is ON and allowance is again available. An ON event during 33kV OFF, allowance exhaustion or scheduled OFF is an override and requires a reason. The 33kV supply has no time limit. Opening the 33kV supply automatically switches OFF every outgoing feeder that is ON. Reclosing the 33kV supply does not automatically reclose those feeders unless an enabled schedule period is ON and allowance remains.</p><div class="archive-actions" style="margin-top:14px"><button class="btn-primary" id="saveTopologyBtn" type="button">Save Feeder Configuration</button></div><div class="muted" id="topologyStatus" role="status" aria-live="polite" style="margin-top:9px">Current configuration: ${topology.incomerCount} 11kV incomer(s), ${activeOutgoing().length} outgoing feeder(s).</div>`;
+ const incs=defaultTopology().incomers.map((baseInc,i)=>{const inc=topology.incomers.find(x=>x.id===baseInc.id)||baseInc;return `<div id="incomerConfig_${i+1}" class="trend-card" style="margin-top:12px" ${i+1>topology.incomerCount?'hidden':''}><div class="trend-card-head"><div><h3>11kV Incomer ${i+1}</h3><p>This name appears as an energy column in the Load table.</p></div></div><div class="report-meta-grid"><label for="settingIncName_${i+1}">Incomer name<input id="settingIncName_${i+1}" maxlength="100" value="${feederEscape(inc.name)}"></label><label for="settingOutCount_${i+1}">Outgoing feeders under this incomer<select id="settingOutCount_${i+1}"><option value="1" ${inc.outgoingCount===1?'selected':''}>1 outgoing feeder</option><option value="2" ${inc.outgoingCount===2?'selected':''}>2 outgoing feeders</option></select></label></div><div id="transformerConfig_${i+1}" class="report-meta-grid" style="margin-top:10px"><label for="settingTransformerName_${i+1}">Transformer name<input id="settingTransformerName_${i+1}" maxlength="60" value="${feederEscape(diagramSettings.transformers[i].name)}"></label><label for="settingTransformerMva_${i+1}">Transformer rating (MVA)<input id="settingTransformerMva_${i+1}" type="number" min="0.1" max="1000" step="0.1" value="${diagramSettings.transformers[i].mva}"></label></div><div class="muted" id="transformerConfigNote_${i+1}" style="margin-top:7px"></div>${SLOT_DEFS.filter(d=>d.incomer===i+1).map(d=>`<div class="report-meta-grid" style="margin-top:10px" id="settingSlot_${d.id}" ${d.slot>inc.outgoingCount?'hidden':''}><label for="settingName_${d.id}">Outgoing feeder ${d.slot} name<input id="settingName_${d.id}" maxlength="100" value="${feederEscape(feederNames[d.id]||d.defaultName)}"></label><label for="settingAllowance_${d.id}">Supply allowance (hours)<input id="settingAllowance_${d.id}" type="number" min="0.25" max="744" step="0.25" value="${currentAllowance(d.id)}"></label></div>`).join('')}</div>`;}).join('');
+ host.innerHTML=`<div class="report-meta-grid"><label for="settingFeeder33Name">33kV supply feeder name<input id="settingFeeder33Name" maxlength="100" value="${feederEscape(feederNames['33']||DEFAULT_FEEDER_NAMES['33'])}"></label><label for="settingIncomerCount">Number of 11kV incomers<select id="settingIncomerCount"><option value="1" ${topology.incomerCount===1?'selected':''}>1 incomer</option><option value="2" ${topology.incomerCount===2?'selected':''}>2 incomers</option></select></label><div class="muted" style="align-self:end">One 33kV supply is retained. Each 11kV incomer can have up to two outgoing feeders. Actual incomers appear in the Load table and single line diagram. An incomer named Isolator has no transformer or bus section in the diagram; outgoing Isolator feeders branch from the 33kV supply.</div></div>${incs}<p class="muted" style="margin-top:12px">Each outgoing feeder has an independent ON-time allowance. When its allowance is exhausted, it switches OFF automatically and the event is logged. Allowance changes take effect when saved and do not rewrite earlier hours. Increasing an allowance after exhaustion does not switch the feeder ON automatically unless an enabled regimented schedule period is ON and allowance is again available. An ON event during 33kV OFF, allowance exhaustion or scheduled OFF is an override and requires a reason. The 33kV supply has no time limit. Opening the 33kV supply automatically switches OFF every outgoing feeder that is ON. Reclosing the 33kV supply does not automatically reclose those feeders unless an enabled schedule period is ON and allowance remains.</p><div class="archive-actions" style="margin-top:14px"><button class="btn-primary" id="saveTopologyBtn" type="button">Save Feeder Configuration</button></div><div class="muted" id="topologyStatus" role="status" aria-live="polite" style="margin-top:9px">Current configuration: ${topology.incomerCount} 11kV incomer(s), ${activeOutgoing().length} outgoing feeder(s).</div>`;
  $('settingIncomerCount').onchange=()=>{const count=Number($('settingIncomerCount').value);const second=$('incomerConfig_2');if(second)second.hidden=count===1;};
  for(let i=1;i<=2;i++){const sel=$('settingOutCount_'+i);if(sel)sel.onchange=()=>{for(const d of SLOT_DEFS.filter(x=>x.incomer===i)){const row=$('settingSlot_'+d.id);if(row)row.hidden=d.slot>Number(sel.value);}};}
+ const updateTransformerVisibility=()=>{
+  const count=Number($('settingIncomerCount').value);
+  for(let i=1;i<=2;i++){
+   const incName=$('settingIncName_'+i)?.value||'';
+   const outCount=Number($('settingOutCount_'+i)?.value||0);
+   const hasActualFeeder=SLOT_DEFS.filter(d=>d.incomer===i&&d.slot<=outCount).some(d=>!isDiagramIsolatorFeederName($('settingName_'+d.id)?.value||''));
+   const actual=i<=count&&incName.trim().toLowerCase()!=='isolator'&&hasActualFeeder;
+   const box=$('transformerConfig_'+i),note=$('transformerConfigNote_'+i);
+   if(box)box.hidden=!actual;
+   if(note)note.textContent=actual?'This transformer is shown directly on the 33kV supply in the single line diagram.':'No transformer or bus section is shown for this configuration in the single line diagram.';
+  }
+ };
+ document.querySelectorAll('#topologySettingsHost input,#topologySettingsHost select').forEach(el=>{el.addEventListener('input',updateTransformerVisibility);el.addEventListener('change',updateTransformerVisibility);});
+ updateTransformerVisibility();
  $('saveTopologyBtn').onclick=saveTopologySettings;
 }
 async function saveTopologySettings(){
@@ -1821,14 +2052,23 @@ async function saveTopologySettings(){
    nextNames[d.id]=feeder;nextAllowances[d.id]=allowance;
   }
  }
+ const nextDiagramSettings=JSON.parse(JSON.stringify(diagramSettings));
+ const nextModel=diagramTopology(next,nextNames);
+ for(const item of nextModel.actual){
+  const transformerName=$('settingTransformerName_'+(item.index+1))?.value.trim();
+  const transformerMva=Number($('settingTransformerMva_'+(item.index+1))?.value);
+  if(!transformerName||transformerName.length>60){$('topologyStatus').textContent=`Enter a valid transformer name for ${item.incomer.name}.`;return;}
+  if(!validTransformerMva(transformerMva)){$('topologyStatus').textContent=`Set ${transformerName} rating between 0.1 and 1000 MVA.`;return;}
+  nextDiagramSettings.transformers[item.index]={name:transformerName,mva:transformerMva};
+ }
  const oldActive=activeOutgoing().map(x=>x.id),newActive=SLOT_DEFS.filter(d=>d.incomer<=count&&d.slot<=next.incomers[d.incomer-1].outgoingCount).map(d=>d.id);
  const removed=oldActive.filter(id=>!newActive.includes(id));
  if(removed.some(id=>currentState().states[id])){await showAppAlert('Switch OFF all outgoing feeders that will be removed from the configuration before saving. Their historical records will be preserved.',{title:'Feeder still ON'});return;}
  try{
-  if([TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].some(k=>storageBlocked.has(k)))throw new Error('Damaged saved feeder configuration data is protected from being overwritten. Restore a known-good backup or discard the damaged data using the warning at the top of the page.');
-  if(![TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].every(k=>checkStoredCurrent(k)))throw new Error('Feeder configuration changed in another tab or view. Reload the latest records using the warning at the top of the page before saving here.');
+  if([TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY,DIAGRAM_SETTINGS_KEY].some(k=>storageBlocked.has(k)))throw new Error('Damaged saved feeder configuration data is protected from being overwritten. Restore a known-good backup or discard the damaged data using the warning at the top of the page.');
+  if(![TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY,DIAGRAM_SETTINGS_KEY].every(k=>checkStoredCurrent(k)))throw new Error('Feeder configuration changed in another tab or view. Reload the latest records using the warning at the top of the page before saving here.');
   const allowanceEffectiveAt=Date.now(),nextAllowanceHistory=JSON.parse(JSON.stringify(feederAllowanceHistory));let allowanceOrder=Math.max(0,...nextAllowanceHistory.map(x=>Number(x.order)||0));for(const d of SLOT_DEFS){if(newActive.includes(d.id)&&Number(nextAllowances[d.id])!==currentAllowance(d.id))nextAllowanceHistory.push({id:uid(),feeder:d.id,allowance:Number(nextAllowances[d.id]),effectiveAt:allowanceEffectiveAt,order:++allowanceOrder});}const nextAllowanceDataset=feederAllowanceDataset(nextAllowances,nextAllowanceHistory);
-  if(!writeStored(TOPOLOGY_KEY,next)||!writeStored(FEEDER_NAMES_KEY,nextNames)||!writeStored(FEEDER_ALLOWANCES_KEY,nextAllowanceDataset))throw new Error('Feeder configuration could not be saved. Export a backup and free up device storage.');
+  if(!writeStored(TOPOLOGY_KEY,next)||!writeStored(FEEDER_NAMES_KEY,nextNames)||!writeStored(FEEDER_ALLOWANCES_KEY,nextAllowanceDataset)||!saveDiagramSettings(nextDiagramSettings))throw new Error('Feeder configuration could not be saved. Export a backup and free up device storage.');
   topology=next;feederNames=nextNames;feederAllowances=nextAllowances;feederAllowanceHistory=nextAllowanceDataset.history;refreshFeederModel();suspendIneligibleSchedules();
   applyFeederNames();syncFeederSelects();
   normalizeTimeline();save();render();renderLoadRows();renderLoadTrends();renderConsumption();renderTopologySettings();renderScheduleSettings();
@@ -2818,16 +3058,12 @@ function renderLive(){
   }
  }
  const overview=[...document.querySelectorAll('#dashboardOverview .dashboard-card')];
- const availability=[...document.querySelectorAll('#dashboardAvailability .dashboard-feeder')];
- if(overview.length===FEEDERS.length&&availability.length===FEEDERS.length){
+ if(overview.length===FEEDERS.length){
   FEEDERS.forEach((f,i)=>{
    const on=r.states[f.id],status=on?'ON':'OFF';
    const dot=overview[i].querySelector('[data-dashboard-dot]');if(dot)dot.classList.toggle('on',!!on);
    setLiveText(overview[i].querySelector('[data-dashboard-status]'),status);
    setLiveText(overview[i].querySelector('[data-dashboard-meta]'),f.id==='33'?(on?'Incoming supply available':'Incoming supply unavailable')+' · No time limit':fmtDuration(remaining(f.id))+' supply allowance remaining');
-   setLiveText(availability[i].querySelector('[data-dashboard-on]'),fmtDuration(r.totals[f.id].on));
-   setLiveText(availability[i].querySelector('[data-dashboard-off]'),fmtDuration(r.totals[f.id].off));
-   setLiveText(availability[i].querySelector('[data-dashboard-current]'),status);
   });
   setLiveText($('dashboardUpdated'),'Updated '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' · Today, split at midnight');
  }
@@ -3583,9 +3819,16 @@ function renderDashboard(){
  const existingBanner=$('dashboardAlertBanner');const bannerKey=alertCount+':'+paused;if(existingBanner&&existingBanner.dataset.alertCount!==bannerKey){existingBanner.dataset.alertCount=bannerKey;existingBanner.innerHTML=paused?'<strong>Off Duty pause is on</strong><span>Alert notifications and rollover warnings are paused.</span>':alertCount?`<strong>${alertCount} active operational alert${alertCount===1?'':'s'}</strong><button type="button" class="btn-light" id="dashboardViewAlerts">Review alerts</button>`:'<strong>No active operational alerts</strong>';existingBanner.style.display='flex';const b=$('dashboardViewAlerts');if(b)b.onclick=()=>showPage('alerts');} lastLiveAlertCount=alertCount;lastLiveAlertCheck=Date.now();renderOffDutyControls();
  const status=id=>r.states[id]?'ON':'OFF';
  $('dashboardOverview').innerHTML=`<article class="dashboard-card"><h3>${feederEscape(feederBaseName('33'))} Supply</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states['33']?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status('33')}</span></div><div class="dashboard-meta" data-dashboard-meta>${r.states['33']?'Incoming supply available':'Incoming supply unavailable'} · No time limit</div></article>`+activeOutgoing().map(f=>`<article class="dashboard-card"><h3>${feederEscape(f.name)}</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states[f.id]?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status(f.id)}</span></div><div class="dashboard-meta" data-dashboard-meta>${fmtDuration(remaining(f.id))} supply allowance remaining</div></article>`).join('');
- $('dashboardAvailability').innerHTML=FEEDERS.map(f=>`<article class="dashboard-feeder"><h3>${feederEscape(f.name)}</h3><div class="dashboard-stat"><span>Today ON time</span><strong data-dashboard-on>${fmtDuration(todayReplay.totals[f.id].on)}</strong></div><div class="dashboard-stat"><span>Today OFF time</span><strong data-dashboard-off>${fmtDuration(todayReplay.totals[f.id].off)}</strong></div><div class="dashboard-stat"><span>Current status</span><strong data-dashboard-current>${status(f.id)}</strong></div></article>`).join('');
- $('dashboardLoad').innerHTML=activeOutgoing().map(f=>{const m=LEGACY_LOAD_MAP[f.id],peak=peakPhase([m.R,m.Y,m.B],localDateKey()),energy=latestLoadValue(m.energy,localDateKey());return `<article class="dashboard-feeder"><h3>${feederEscape(f.name)}</h3><div class="dashboard-stat"><span>Latest energy</span><strong>${feederEscape(dashboardEnergy(m.energy))}</strong></div><div class="dashboard-stat"><span>Peak phase current</span><strong>${peak?peak.value+' A ('+peak.phase+')':'Nil'}</strong></div><div class="dashboard-stat"><span>Peak reading time</span><strong>${peak?peak.time:'Nil'}</strong></div><div class="dashboard-stat"><span>Latest energy time</span><strong>${energy?energy.time:'Nil'}</strong></div></article>`;}).join('');
- $('dashboardUpdated').textContent='Updated '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+(paused?' · Off Duty paused':' · Today, split at midnight');
+ const diagramHost=$('dashboardSingleLineDiagram');
+ if(diagramHost){
+  diagramHost.innerHTML=`<div class="sld-card">${buildSingleLineDiagramSvg({supplyName:feederName('33'),supplyOn:r.states['33'],states:r.states,settings:diagramSettings,paused})}<div class="sld-legend"><span><i class="line"></i>Energised</span><span><i class="line off"></i>De-energised</span><span><i class="box"></i>Breaker closed</span><span><i class="box open"></i>Breaker open</span></div></div>`;
+  diagramHost.querySelectorAll('[data-diagram-breaker]').forEach(el=>{
+   const operate=()=>operateDiagramBreaker(el.dataset.diagramBreaker,el.dataset.diagramLabel);
+   el.addEventListener('click',operate);
+   el.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();operate();}});
+  });
+ }
+ $('dashboardUpdated').textContent='Updated '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+(paused?' · Off Duty paused':' · Log states and saved breaker positions');
 }
 
 async function printAvailabilityReport(kind){
@@ -4397,7 +4640,7 @@ function backupChecksumPayload(backup){
 }
 function buildBackup(){
  const operations=JSON.parse(JSON.stringify(data));operations.events=repairEventIds(operations.events);
- const records={operations,load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology)),feederSchedules:JSON.parse(JSON.stringify(typeof feederSchedules!=='undefined'&&feederSchedules?feederSchedules:defaultScheduleDataset(Date.now()))),offDuty:JSON.parse(JSON.stringify(typeof offDutyData!=='undefined'&&offDutyData?offDutyData:{version:1,periods:[]}))};
+ const records={operations,load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology)),feederSchedules:JSON.parse(JSON.stringify(typeof feederSchedules!=='undefined'&&feederSchedules?feederSchedules:defaultScheduleDataset(Date.now()))),offDuty:JSON.parse(JSON.stringify(typeof offDutyData!=='undefined'&&offDutyData?offDutyData:{version:1,periods:[]})),diagramSettings:JSON.parse(JSON.stringify(typeof diagramSettings!=='undefined'&&diagramSettings?diagramSettings:defaultDiagramSettings()))};
  const backup={format:'BEDC_SUBSTATION_LOGBOOK_BACKUP',version:BACKUP_VERSION,createdAt:new Date().toISOString(),appVersion:APP_VERSION,counts:backupRecordCounts(records),records};
  backup.checksum=backupChecksumText(canonicalBackupText(backupChecksumPayload(backup)));
  return backup;
@@ -4580,6 +4823,7 @@ function validateBackup(b){
  }
  if(b.records.feederSchedules!==undefined&&!normalizeFeederSchedules(b.records.feederSchedules))throw new Error('The feeder schedule setting is invalid.');
  if(b.records.offDuty!==undefined&&!normalizeOffDutyData(b.records.offDuty))throw new Error('The off duty pause history is invalid.');
+ if(b.records.diagramSettings!==undefined&&!normalizeDiagramSettings(b.records.diagramSettings))throw new Error('The single line diagram settings section is invalid.');
  const validArchiveSnapshot=x=>x.snapshot===undefined||(isRecord(x.snapshot)&&optionalText(x.snapshot.substationName,100)&&(x.snapshot.feederNames===undefined||(isRecord(x.snapshot.feederNames)&&Object.entries(x.snapshot.feederNames).every(([id,name])=>['33','11a','11b','11c','11d'].includes(id)&&validText(name,100,true))))&&optionalText(x.snapshot.appVersion,32));
  if(!Array.isArray(ar)||ar.some(x=>!isRecord(x)||!validId(x.id)||!['daily','monthly'].includes(x.type)||!validText(x.title,500)||!validText(x.body,1000000)||!validText(x.createdAt,64,true)||!validArchiveSnapshot(x)))throw new Error('The report archive section is invalid.');
  if(hasDuplicateIds(ar))throw new Error('The report archive section contains duplicate record IDs.');
@@ -4663,7 +4907,8 @@ function restoreDatasetPlan(parsed){
   entry('feederAllowances','Feeder allowances',FEEDER_ALLOWANCES_KEY,r.feederAllowances,present('feederAllowances')?(r.feederAllowances.version===2?Object.keys(r.feederAllowances.current).length+' allowance(s), '+r.feederAllowances.history.length+' history entry/entries':Object.keys(r.feederAllowances).length+' legacy allowance(s)'):'missing',{text:'missing from backup; default allowances will be used'}),
   entry('topology','Feeder configuration',TOPOLOGY_KEY,r.topology,present('topology')?r.topology.incomerCount+' incomer(s)':'missing',{text:'missing from backup; default configuration will be used'}),
   entry('feederSchedules','Feeder schedules',SCHEDULE_KEY,r.feederSchedules,present('feederSchedules')?Object.values(r.feederSchedules.feeders).reduce((sum,record)=>sum+record.history.length,0)+' schedule history entry/entries, '+Object.values(r.feederSchedules.feeders).reduce((sum,record)=>sum+Object.keys(record.deletedPeriods||{}).length,0)+' deleted automatic period(s)':'missing',{raw:JSON.stringify(defaultScheduleDataset(Date.now(),r.feederNames||{},r.topology||{incomerCount:1,incomers:[{id:'inc1',name:'11kV Incomer 1',outgoingCount:2},{id:'inc2',name:'11kV Incomer 2',outgoingCount:2}]})),text:'missing from backup; default schedules will be used from restore time'}),
-  entry('offDuty','Off duty pause history',OFF_DUTY_KEY,r.offDuty,present('offDuty')?r.offDuty.periods.length+' pause period(s)'+(r.offDuty.periods.some(period=>period.endedAt===null)?', currently paused':''):'missing',{raw:JSON.stringify({version:1,periods:[]}),text:'missing from backup; off duty pause history will be cleared'})
+  entry('offDuty','Off duty pause history',OFF_DUTY_KEY,r.offDuty,present('offDuty')?r.offDuty.periods.length+' pause period(s)'+(r.offDuty.periods.some(period=>period.endedAt===null)?', currently paused':''):'missing',{raw:JSON.stringify({version:1,periods:[]}),text:'missing from backup; off duty pause history will be cleared'}),
+  entry('diagramSettings','Single line diagram settings',DIAGRAM_SETTINGS_KEY,r.diagramSettings,present('diagramSettings')?r.diagramSettings.transformers.map(t=>t.name+' '+t.mva+'MVA').join(', '):'missing',{raw:JSON.stringify(defaultDiagramSettings()),text:'missing from backup; default transformer settings and breaker positions will be used'})
  ];
 }
 function restoreByteLength(raw){
@@ -5627,7 +5872,7 @@ $('breakerSoundToggle').addEventListener('change',saveBreakerSoundSettings);
 $('testBreakerOnSoundBtn').onclick=()=>playBreakerSound('ON',{force:true});
 $('testBreakerOffSoundBtn').onclick=()=>playBreakerSound('OFF',{force:true});
 renderBreakerSoundSettings();
-loadOffDutyData();loadFeederSchedules();suspendIneligibleSchedules();refreshFeederModel();renderTopologySettings();renderScheduleSettings();syncFeederSelects();renderOffDutyControls();
+loadOffDutyData();loadDiagramSettings();loadFeederSchedules();suspendIneligibleSchedules();refreshFeederModel();renderTopologySettings();renderScheduleSettings();syncFeederSelects();renderOffDutyControls();
 syncOperationalNotifications();
 setInterval(()=>{syncOperationalNotifications();},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncOperationalNotifications();});

@@ -1,5 +1,13 @@
 # BEDC Substation Logbook PWA
 
+## Dashboard single line diagram
+
+The Dashboard Feeder Availability and Latest Load Readings sections have been replaced by a substation single line diagram. Each actual incomer is supplied by its own transformer connected directly to the configured 33kV supply. Transformer names and MVA ratings are editable in feeder configuration Settings. An incomer named Isolator has no transformer, incomer breaker or bus section in the diagram, and every outgoing Isolator feeder branches directly from the 33kV supply. When two actual incomers are configured, each feeds its own bus section and a bus sectionalizing breaker connects the sections.
+
+The 33kV supply, outgoing feeder breakers and Isolator feeders follow Log states and are not tappable in the diagram. Incomer and bus sectionalizing breakers can be tapped directly; after confirmation, only their present positions are saved for the diagram, with no Log record created. Closed breakers are red, energised conductors are amber, labels are stacked for mobile, and diagram settings and breaker positions are included in backups. Older backups restore with Transformer 1 and Transformer 2 at 7.5MVA, incomers closed and the sectionalizer open. Existing operation, load, consumption and report records are unchanged.
+
+This web update uses PWA cache v84 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the dashboard switchgear hero, the larger phone header clock, the header date and clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+
 ## Unreleased dashboard switchgear hero
 
 The Dashboard hero now uses a generated control-room switchgear corridor image as its full background, with a navy and teal shade strongest on the left so the substation name, live-operations badge, heading, description and action buttons stay readable while the switchgear panels show on the right. The image is compressed and embedded in `index.html`, so it appears offline in the PWA and will be included in a future Android build without a separate image file. If the image cannot be decoded, the previous navy-to-teal gradient remains as the fallback. Records, calculations and backup format are unchanged.
