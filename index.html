@@ -90,9 +90,18 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 @media(max-width:850px){.grid{grid-template-columns:1fr 1fr}.report-grid{grid-template-columns:1fr}}
 @media(max-width:560px){main{padding:0 11px 30px}.grid{grid-template-columns:1fr}.card{padding:15px}.section{padding:14px}.log-item{grid-template-columns:1fr auto;gap:5px}.log-time{grid-column:1/-1}.log-message{grid-column:1}.log-actions{grid-column:2;grid-row:2}.timer-card{gap:13px}}
 
-/* Main menu */
-.menu-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 16px;padding:5px;background:#dfe7ee;border-radius:12px;width:100%;max-width:100%;box-sizing:border-box;overflow:visible}
-.menu-tab{flex:1 1 96px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.2;background:transparent;color:#334b5e;border:0;border-radius:8px;padding:10px 8px;font-size:clamp(11px,0.85vw,14px)}
+/* Main menu: arrows sit in reserved edge spaces outside the scrolling tab viewport,
+   so tab text can fade at the viewport edges without ever passing under an arrow. */
+.menu-tabs-shell{display:flex;align-items:stretch;gap:6px;margin:18px 0 16px;padding:5px;background:#dfe7ee;border-radius:999px;width:100%;max-width:100%;box-sizing:border-box}
+.menu-scroll-arrow{flex:0 0 34px;min-width:34px;min-height:44px;padding:0;border-radius:999px;background:#f4f8fb;color:#214f70;font-size:25px;line-height:1;box-shadow:0 1px 5px #142b3d1a}
+.menu-scroll-arrow:disabled{opacity:.22;cursor:default;box-shadow:none}
+.menu-tabs-viewport{flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-behavior:smooth;mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);-webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%)}
+.menu-tabs-viewport::-webkit-scrollbar{display:none}
+.menu-tabs-viewport.at-start{mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 28px),transparent 100%);-webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 28px),transparent 100%)}
+.menu-tabs-viewport.at-end{mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 100%);-webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 100%)}
+.menu-tabs-viewport.no-overflow{mask-image:none;-webkit-mask-image:none}
+.menu-tabs{display:flex;flex-wrap:nowrap;gap:6px;width:max-content;min-width:100%;box-sizing:border-box;padding:0 2px}
+.menu-tab{flex:1 0 auto;min-width:max-content;white-space:nowrap;line-height:1.2;background:transparent;color:#334b5e;border:0;border-radius:999px;padding:10px 13px;font-size:clamp(12px,0.9vw,14px)}
 .menu-tab.active{background:#214f70;color:#fff;box-shadow:0 2px 7px #142b3d25}
 [hidden]{display:none!important}
 .dashboard-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
@@ -112,7 +121,7 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .dashboard-actions{display:flex;gap:8px;flex-wrap:wrap}
 .dashboard-note{font-size:11px;color:#738391;margin-top:9px}
 @media(max-width:850px){.dashboard-grid,.dashboard-feeder-grid{grid-template-columns:1fr 1fr}}
-@media(max-width:560px){.dashboard-grid,.dashboard-feeder-grid{grid-template-columns:1fr}.menu-tabs{overflow-x:auto;justify-content:flex-start}.menu-tab{flex:0 0 auto;min-width:100px;padding:10px 13px}}
+@media(max-width:560px){.dashboard-grid,.dashboard-feeder-grid{grid-template-columns:1fr}}
 
 .load-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px}
 .load-toolbar h2{margin:0;font-size:18px}
@@ -140,7 +149,7 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .daily-report-head h3{margin:0;font-size:15px}
 .daily-report-content{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#172b3a}
 .report-quality{margin:0 0 12px;padding:12px;border:1px solid #f0c36d;border-left:5px solid #d79b2e;border-radius:10px;background:#fff7e6;color:#5f4712}.report-quality h4{margin:0 0 4px;font-size:14px}.report-quality p{margin:0 0 9px;font-size:12px;line-height:1.45}.report-quality ul{margin:0;padding-left:18px}.report-quality li{margin:7px 0;font-size:13px;line-height:1.45}.report-quality button{margin-left:8px;padding:7px 10px;min-height:36px}
-@media(max-width:560px){.menu-tabs{width:100%;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden}.menu-tab{flex:0 0 auto;min-width:100px;white-space:nowrap;font-size:13px}.load-scroll{height:68vh;min-height:320px}.load-table{width:max-content;min-width:100%}.load-table th,.load-table td{width:88px;min-width:88px}.load-table th:first-child,.load-table td:first-child{width:76px;min-width:76px}.load-table td input{font-size:14px;padding:3px 2px}}
+@media(max-width:560px){.menu-tabs-shell{gap:4px;padding:4px}.menu-scroll-arrow{flex-basis:32px;min-width:32px}.menu-tab{min-width:100px;font-size:13px}.load-scroll{height:68vh;min-height:320px}.load-table{width:max-content;min-width:100%}.load-table th,.load-table td{width:88px;min-width:88px}.load-table th:first-child,.load-table td:first-child{width:76px;min-width:76px}.load-table td input{font-size:14px;padding:3px 2px}}
 
 /* Consumption sheet */
 .consumption-scroll{height:min(72vh,720px);min-height:380px;overflow:auto;border:1px solid #aeb9c3;border-radius:8px;background:#fff;overscroll-behavior:contain}
@@ -511,6 +520,9 @@ input,select,textarea{font-size:16px}
 </header>
 <main>
 
+  <div class="menu-tabs-shell">
+    <button class="menu-scroll-arrow" id="menuTabsScrollLeft" type="button" aria-label="Scroll logbook tabs left" aria-controls="menuTabsViewport" disabled><span aria-hidden="true">‹</span></button>
+    <div class="menu-tabs-viewport at-start" id="menuTabsViewport">
   <div class="menu-tabs" role="tablist" aria-label="Logbook sections">
     <button class="menu-tab active" id="dashboardTab" role="tab" aria-selected="true" aria-controls="dashboardPage">Dashboard</button>
     <button class="menu-tab" id="logTab" role="tab" aria-selected="false" aria-controls="logPage">Log</button>
@@ -523,6 +535,9 @@ input,select,textarea{font-size:16px}
     <button class="menu-tab" id="alertsTab" role="tab" aria-selected="false" aria-controls="alertsPage">Alerts</button>
     <button class="menu-tab" id="backupTab" role="tab" aria-selected="false" aria-controls="backupPage">Backup</button>
     <button class="menu-tab" id="settingsTab" role="tab" aria-selected="false" aria-controls="settingsPage">Settings</button>
+  </div>
+    </div>
+    <button class="menu-scroll-arrow" id="menuTabsScrollRight" type="button" aria-label="Scroll logbook tabs right" aria-controls="menuTabsViewport"><span aria-hidden="true">›</span></button>
   </div>
 
 
@@ -4461,7 +4476,13 @@ async function startNewOperationalDay(){
  }
 }
 $('startNewDayBtn').addEventListener('click',startNewOperationalDay);
-function showPage(which){const pages=['dashboard','log','load','trends','archive','faults','equipment','alerts','consumption','backup','settings'];for(const name of pages){const active=name===which;$(name+'Page').hidden=!active;$(name+'Tab').classList.toggle('active',active);$(name+'Tab').setAttribute('aria-selected',String(active));}const pdfDetails=$('pdfReportDetails');if(pdfDetails)pdfDetails.hidden=!(which==='load'||which==='consumption');if(which==='trends'&&typeof renderLoadTrends==='function')renderLoadTrends();if(which==='archive'&&typeof renderArchive==='function')renderArchive();if(which==='faults'&&typeof renderFaultRegister==='function')renderFaultRegister();if(which==='equipment'&&typeof renderEquipmentRegister==='function')renderEquipmentRegister();if(which==='alerts'&&typeof renderOperationalAlerts==='function')renderOperationalAlerts();if(which==='backup'&&typeof renderBackupProtection==='function')renderBackupProtection();}
+function menuTabsScrollState(viewport){const maxScroll=Math.max(0,viewport.scrollWidth-viewport.clientWidth);return{maxScroll,atStart:viewport.scrollLeft<=2,atEnd:viewport.scrollLeft>=maxScroll-2,noOverflow:maxScroll<=2};}
+function updateMenuTabsScrollControls(){const viewport=$('menuTabsViewport'),left=$('menuTabsScrollLeft'),right=$('menuTabsScrollRight');if(!viewport||!left||!right)return;const state=menuTabsScrollState(viewport);left.disabled=state.noOverflow||state.atStart;right.disabled=state.noOverflow||state.atEnd;viewport.classList.toggle('at-start',!state.noOverflow&&state.atStart);viewport.classList.toggle('at-end',!state.noOverflow&&state.atEnd);viewport.classList.toggle('no-overflow',state.noOverflow);}
+function scrollMenuTabs(direction){const viewport=$('menuTabsViewport');if(!viewport)return;const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;viewport.scrollBy({left:direction*Math.max(180,Math.round(viewport.clientWidth*.65)),behavior:reduced?'auto':'smooth'});}
+function ensureMenuTabVisible(tab){const viewport=$('menuTabsViewport');if(!viewport||!tab)return;const fade=30,tabRect=tab.getBoundingClientRect(),viewRect=viewport.getBoundingClientRect(),tabLeft=viewport.scrollLeft+tabRect.left-viewRect.left,tabRight=tabLeft+tabRect.width,viewLeft=viewport.scrollLeft,viewRight=viewLeft+viewport.clientWidth;let target=null;if(tabLeft<viewLeft+fade)target=tabLeft-fade;else if(tabRight>viewRight-fade)target=tabRight-viewport.clientWidth+fade;if(target!==null){const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;viewport.scrollTo({left:Math.max(0,target),behavior:reduced?'auto':'smooth'});}updateMenuTabsScrollControls();}
+function initMenuTabsScrollControls(){const viewport=$('menuTabsViewport'),left=$('menuTabsScrollLeft'),right=$('menuTabsScrollRight');if(!viewport||!left||!right)return;left.addEventListener('click',()=>scrollMenuTabs(-1));right.addEventListener('click',()=>scrollMenuTabs(1));viewport.addEventListener('scroll',updateMenuTabsScrollControls,{passive:true});viewport.addEventListener('focusin',event=>{if(event.target.classList&&event.target.classList.contains('menu-tab'))ensureMenuTabVisible(event.target);});window.addEventListener('resize',updateMenuTabsScrollControls);if(window.ResizeObserver){const observer=new ResizeObserver(updateMenuTabsScrollControls);observer.observe(viewport);const tabs=viewport.querySelector('.menu-tabs');if(tabs)observer.observe(tabs);}updateMenuTabsScrollControls();}
+function showPage(which){const pages=['dashboard','log','load','trends','archive','faults','equipment','alerts','consumption','backup','settings'];for(const name of pages){const active=name===which;$(name+'Page').hidden=!active;$(name+'Tab').classList.toggle('active',active);$(name+'Tab').setAttribute('aria-selected',String(active));}ensureMenuTabVisible($(which+'Tab'));const pdfDetails=$('pdfReportDetails');if(pdfDetails)pdfDetails.hidden=!(which==='load'||which==='consumption');if(which==='trends'&&typeof renderLoadTrends==='function')renderLoadTrends();if(which==='archive'&&typeof renderArchive==='function')renderArchive();if(which==='faults'&&typeof renderFaultRegister==='function')renderFaultRegister();if(which==='equipment'&&typeof renderEquipmentRegister==='function')renderEquipmentRegister();if(which==='alerts'&&typeof renderOperationalAlerts==='function')renderOperationalAlerts();if(which==='backup'&&typeof renderBackupProtection==='function')renderBackupProtection();}
+initMenuTabsScrollControls();
 $('dashboardTab').onclick=()=>showPage('dashboard');
 $('settingsTab').onclick=()=>showPage('settings');
 $('dashboardOpenLog').onclick=()=>showPage('log');
