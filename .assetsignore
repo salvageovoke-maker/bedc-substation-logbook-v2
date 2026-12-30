@@ -1,0 +1,14 @@
+**/.git
+**/.github
+**/.gitignore
+**/.assetsignore
+**/.wrangler
+**/node_modules
+README.md
+android-version.json
+capacitor.config.ts
+package.json
+package-lock.json
+scripts/**
+tests/**
+wrangler.jsonc
