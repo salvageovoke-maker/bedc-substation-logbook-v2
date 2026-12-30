@@ -1,10 +1,16 @@
 # BEDC Substation Logbook PWA
 
+## Single line diagram availability totals
+
+The Dashboard single line diagram now shows total availability beside the 33kV supply, every outgoing feeder and every Isolator feeder. Each total uses the same calculation as Calculate availability for the current operational day, from 00:00 to the present time, and is shown in hours and minutes such as 5hrs 00mins. A feeder that is OFF keeps showing the availability it accumulated earlier in the day, and the totals update as time passes and after switching or record changes. Records, calculations, storage and backup format are unchanged.
+
+This web update uses PWA cache v88 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+
 ## Instant open and restore reload screen
 
 The logbook now opens immediately from the copy saved on the device instead of waiting for the network first, so slow mobile data no longer leaves a blank screen on the first open attempt. The newest page is fetched in the background, and the update notice still appears before a newer version takes over; after a future update is published, the first open may briefly show the previous version until the update is accepted. After a backup restore completes, a "Restore complete — reloading…" screen locks the old view while the logbook reloads to show the restored records, with a "Tap to reload" button if the automatic reload takes more than a few seconds. Records, calculations, storage and backup format are unchanged.
 
-This web update uses PWA cache v87 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+This web update used PWA cache v87 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
 
 ## Header subtitle removal
 
