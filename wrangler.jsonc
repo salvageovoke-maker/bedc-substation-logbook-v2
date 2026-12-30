@@ -1,0 +1,7 @@
+{
+  "name": "bedc-substation-logbook-v2",
+  "compatibility_date": "2026-12-30",
+  "assets": {
+    "directory": "."
+  }
+}
