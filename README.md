@@ -1,10 +1,16 @@
 # BEDC Substation Logbook PWA
 
+## Diagram polish
+
+The diagonal inside an OFF breaker is now centred in the breaker square, and connecting lines and busbars are drawn behind transformers, junction points, breakers and Isolator contacts where they meet, so lines no longer appear on top of those symbols. The animated energy flow, diagram topology, labels, records, calculations, storage and backup format are unchanged.
+
+This web update uses PWA cache v92 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the bigger diagram availability text and tab clipping fix, the full animation package and greeting, the scrollable tab menu arrows, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+
 ## Bigger diagram availability text
 
 The single line diagram availability labels and hours/minutes totals are larger, including the 33kV supply total, so they are easier to read on a phone. Label spacing was adjusted, and in the two-incomer layout neighbouring feeder availability labels are staggered so they do not overlap. The tab strip also gained small vertical padding so the top of the highlighted active menu button is no longer clipped on mobile. Records, calculations, storage and backup format are unchanged.
 
-This web update uses PWA cache v91 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the full animation package and greeting, the scrollable tab menu arrows, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+This web update used PWA cache v91 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the full animation package and greeting, the scrollable tab menu arrows, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
 
 ## Full animation package
 
