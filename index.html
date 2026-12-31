@@ -481,6 +481,54 @@ input,select,textarea{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
+/* Full animation package (cache v90). Motion is decorative only: records,
+   calculations and final displayed values are unchanged. */
+@property --progress{syntax:'<percentage>';inherits:false;initial-value:100%}
+button{transition:transform .15s ease,background-color .2s ease,box-shadow .2s ease}
+button:not(:disabled):active{transform:scale(.96)}
+.menu-tab{transition:transform .25s ease,background-color .25s ease,color .25s ease,box-shadow .25s ease}
+.menu-tab.active{transform:translateY(-1px)}
+.page-panel.page-enter{animation:pageEnter .38s ease both}
+@keyframes pageEnter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.dashboard-hero .dashboard-hero-copy,.dashboard-hero .dashboard-hero-actions{position:relative;z-index:2}
+.dashboard-hero-sweep{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(125,211,252,.20) 50%,transparent 65%);transform:translateX(-120%);animation:heroSweep 6s ease-in-out infinite}
+@keyframes heroSweep{0%,55%{transform:translateX(-120%)}88%,100%{transform:translateX(120%)}}
+.dashboard-live i{animation:livePulse 1.8s ease-out infinite}
+@keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(98,226,173,.55)}70%{box-shadow:0 0 0 7px rgba(98,226,173,0)}100%{box-shadow:0 0 0 0 rgba(98,226,173,0)}}
+.dashboard-card.card-enter,#feederCards>.card.card-enter{animation:cardEnter .5s ease both}
+@keyframes cardEnter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.dashboard-dot,.lamp{transition:background-color .3s ease,box-shadow .3s ease}
+.donut{transition:--progress .8s ease}
+.donut.donut-enter{animation:donutFill 1s ease both}
+@keyframes donutFill{from{--progress:0%}}
+.sld-conductor.energised{stroke-dasharray:7 5;animation:sldFlow .7s linear infinite}
+@keyframes sldFlow{to{stroke-dashoffset:-12}}
+.sld-breaker-shape{transform-box:fill-box;transform-origin:center;transition:fill .3s ease,stroke .3s ease}
+.sld-breaker-blade,.sld-isolator-blade{transition:transform .35s ease,stroke .3s ease}
+.sld-breaker-changed .sld-breaker-shape{animation:breakerPop .38s ease both}
+@keyframes breakerPop{0%{transform:scale(.88)}55%{transform:scale(1.08)}100%{transform:scale(1)}}
+.sld-breaker-changed.closed .sld-breaker-blade{animation:bladeClose .38s ease both}
+.sld-breaker-changed.open .sld-breaker-blade{animation:bladeOpen .38s ease both}
+@keyframes bladeClose{from{transform:rotate(-45deg)}to{transform:rotate(0deg)}}
+@keyframes bladeOpen{from{transform:rotate(0deg)}to{transform:rotate(-45deg)}}
+.sld-isolator-changed.closed .sld-isolator-blade{animation:isolatorClose .38s ease both}
+.sld-isolator-changed.open .sld-isolator-blade{animation:isolatorOpen .38s ease both}
+@keyframes isolatorClose{from{transform:rotate(33deg)}to{transform:rotate(0deg)}}
+@keyframes isolatorOpen{from{transform:rotate(0deg)}to{transform:rotate(33deg)}}
+.modal-backdrop.show .modal,.app-dialog{animation:dialogIn .28s ease both}
+@keyframes dialogIn{from{opacity:0;transform:scale(.94) translateY(8px)}to{opacity:1;transform:none}}
+.alert-item.critical{animation:criticalPulse 1.8s ease-in-out infinite}
+@keyframes criticalPulse{0%,100%{box-shadow:0 0 0 0 rgba(200,77,70,0)}50%{box-shadow:0 0 0 5px rgba(200,77,70,.18)}}
+.log-item.log-item-new{animation:logGlow 2.2s ease both}
+@keyframes logGlow{0%{background:#fff7db;box-shadow:0 0 0 3px rgba(242,189,87,.55)}100%{background:#fbfcfd;box-shadow:0 0 0 0 rgba(242,189,87,0)}}
+.app-toast{position:fixed;left:50%;bottom:22px;z-index:100003;max-width:min(92vw,440px);padding:12px 16px;border-radius:13px;background:#123d2b;color:#dcfce7;font-size:14px;font-weight:750;text-align:center;box-shadow:0 14px 36px rgba(0,0,0,.28);opacity:0;pointer-events:none;transform:translate(-50%,14px);transition:opacity .3s ease,transform .3s ease}
+.app-toast.show{opacity:1;transform:translate(-50%,0)}
+body.animations-off *,body.animations-off *:before,body.animations-off *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+body.animations-off .sld-conductor.energised{stroke-dasharray:none}
+body.animations-off .dashboard-hero-sweep{display:none}
+body.animations-paused *,body.animations-paused *:before,body.animations-paused *:after{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.sld-conductor.energised{stroke-dasharray:none}.dashboard-hero-sweep{display:none}}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.svg" sizes="192x192" type="image/svg+xml">
@@ -544,6 +592,7 @@ input,select,textarea{font-size:16px}
   <section id="dashboardPage" class="page-panel" aria-labelledby="dashboardHeading">
     <div class="section dashboard-shell" style="margin-top:0">
       <div class="dashboard-hero">
+        <div class="dashboard-hero-sweep" aria-hidden="true"></div>
         <div class="dashboard-hero-top">
           <div class="dashboard-brand">
             <div class="dashboard-brand-mark" aria-hidden="true">
@@ -873,6 +922,11 @@ input,select,textarea{font-size:16px}
       <div class="muted" style="margin-top:8px">Sound source: “switch big breaker metal click on, off” by kyles on Freesound, Creative Commons 0. The ON and OFF sections were trimmed for this logbook.</div>
     </div>
     <div class="trend-card" style="margin-top:14px">
+      <div class="trend-card-head"><div><h3>Animations</h3><p>Energy flow on the single line diagram, breaker movement, card and tab transitions, saved-record messages and other motion. Turn this off for a still interface. Your phone reduced-motion setting is also respected.</p></div></div>
+      <label class="off-duty-switch" for="animationsToggle"><input id="animationsToggle" type="checkbox" checked> Animations</label>
+      <div class="muted" id="animationsStatus" role="status" aria-live="polite" style="margin-top:8px">Animations are on.</div>
+    </div>
+    <div class="trend-card" style="margin-top:14px">
       <div class="trend-card-head"><div><h3>11kV Feeder Configuration</h3><p>Choose one or two 11kV incomers, configure up to two outgoing feeders under each, and set each outgoing feeder's name and independent supply allowance.</p></div></div>
       <div id="topologySettingsHost"></div>
     </div>
@@ -1024,6 +1078,34 @@ function handleStorageEvent(event){
  markStorageStale(event.key,event.newValue);
 }
 if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',handleStorageEvent);
+
+let appToastTimer=null;
+function animationsEnabled(){
+ try{return typeof alertSettings==='undefined'||!alertSettings||alertSettings.animations!==false;}catch(e){return true;}
+}
+function applyAnimationSettings(){
+ if(typeof document==='undefined'||!document.body)return animationsEnabled();
+ document.body.classList.toggle('animations-off',!animationsEnabled());
+ document.body.classList.toggle('animations-paused',!!document.hidden);
+ return animationsEnabled();
+}
+function showToast(message){
+ if(typeof document==='undefined'||!document.body||!message)return false;
+ let toast=document.getElementById('appToast');
+ if(!toast){
+  toast=document.createElement('div');
+  toast.id='appToast';toast.className='app-toast';toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');
+  document.body.appendChild(toast);
+ }
+ toast.textContent='✓ '+message;
+ toast.classList.remove('show');
+ void toast.offsetWidth;
+ toast.classList.add('show');
+ if(appToastTimer)clearTimeout(appToastTimer);
+ appToastTimer=setTimeout(()=>toast.classList.remove('show'),2600);
+ return true;
+}
+if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('visibilitychange',applyAnimationSettings);
 let appDialogQueue=[];
 let appDialogActive=false;
 let appDialogSequence=0;
@@ -1148,6 +1230,7 @@ function processAppDialogQueue(){
 }
 function showNewDayConfetti(){
  try{
+  if(!animationsEnabled())return;
   if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const existing=document.querySelector('.new-day-confetti');if(existing)existing.remove();
   const canvas=document.createElement('canvas');canvas.className='new-day-confetti';canvas.setAttribute('aria-hidden','true');document.body.appendChild(canvas);
@@ -1569,13 +1652,22 @@ function diagramText(x,y,lines,className='sld-label',gap=13,anchor='middle',font
  const size=fontSize||(longest>16?7.5:longest>13?8:longest>10?8.5:longest>8?9:undefined);
  return lines.map((line,i)=>`<text class="${className}" x="${x}" y="${y+i*gap}" text-anchor="${anchor}"${size?` font-size="${size}"`:''}>${feederEscape(line)}</text>`).join('');
 }
-function diagramBreaker(x,y,closed,operableKey='',label='',paused=false){
+const lastDiagramBreakerStates={};
+function diagramStateChanged(key,closed){
+ if(!key)return false;
+ const changed=Object.prototype.hasOwnProperty.call(lastDiagramBreakerStates,key)&&lastDiagramBreakerStates[key]!==!!closed;
+ lastDiagramBreakerStates[key]=!!closed;
+ return changed;
+}
+function diagramBreaker(x,y,closed,operableKey='',label='',paused=false,stateKey=''){
  const fill=closed?'#d92d20':'#fff',stroke=closed?'#b42318':'#8296a4';
- const mark=closed?`M${x-6} ${y}h12`:`M${x-6} ${y+6}l12-12`;
- const shape=`<rect class="sld-breaker-shape" x="${x-12}" y="${y-12}" width="24" height="24" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/><path d="${mark}" stroke="${closed?'#fff':'#8296a4'}" stroke-width="3" stroke-linecap="round"/>`;
+ const changed=diagramStateChanged(stateKey||operableKey,closed);
+ const blade=`<line class="sld-breaker-blade" x1="${x-6}" y1="${y}" x2="${x+6}" y2="${y}" stroke="${closed?'#fff':'#8296a4'}" stroke-width="3" stroke-linecap="round" style="transform-origin:${x-6}px ${y}px;transform:rotate(${closed?0:-45}deg)"/>`;
+ const shape=`<g class="sld-breaker ${closed?'closed':'open'}${changed?' sld-breaker-changed':''}"><rect class="sld-breaker-shape" x="${x-12}" y="${y-12}" width="24" height="24" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>${blade}</g>`;
  if(!operableKey)return shape;
  return `<g class="sld-operable" data-diagram-breaker="${operableKey}" data-diagram-label="${feederEscape(label)}" tabindex="${paused?-1:0}" role="button" aria-label="Operate ${feederEscape(label)}" aria-disabled="${paused?'true':'false'}"><circle cx="${x}" cy="${y}" r="27" fill="transparent"/>${shape}</g>`;
 }
+function diagramConductorClass(on){return `class="sld-conductor ${on?'energised':'de-energised'}"`;}
 function fmtAvailability(ms){
  ms=Math.max(0,Math.floor((Number(ms)||0)/60000)*60000);
  const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);
@@ -1615,7 +1707,7 @@ function buildSingleLineDiagramSvg(options){
  let svg=`<svg class="sld-svg" viewBox="0 0 360 ${height}" role="img" aria-label="Substation single line diagram">`;
  svg+=`<rect x="8" y="8" width="344" height="274" rx="15" fill="#eef6f8" stroke="#cfe0e8" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="27">SWITCHYARD · 33kV</text>`;
  if(actual.length)svg+=`<rect x="8" y="292" width="344" height="322" rx="15" fill="#f4f7fa" stroke="#d7e3eb" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="311">CONTROL ROOM · 11kV</text>`;
- svg+=`<line x1="26" y1="62" x2="334" y2="62" stroke="${lineColour(supplyOn)}" stroke-width="5" stroke-linecap="round"/>`;
+ svg+=`<line ${diagramConductorClass(supplyOn)} x1="26" y1="62" x2="334" y2="62" stroke="${lineColour(supplyOn)}" stroke-width="5" stroke-linecap="round"/>`;
  svg+=diagramText(26,44,diagramLabelLines(supplyName,24,1),'sld-label',13,'start');
  svg+=`<text class="sld-state" x="334" y="42" text-anchor="end" fill="${supplyOn?'#087a4b':'#c2413a'}">LOG: SUPPLY ${supplyOn?'ON':'OFF'}</text>`;
  if(availability&&Object.prototype.hasOwnProperty.call(availability,'33'))svg+=`<text class="sld-availability" x="334" y="56" text-anchor="end">Availability: <tspan data-diagram-availability="33">${fmtAvailability(availability['33'])}</tspan></text>`;
@@ -1624,10 +1716,11 @@ function buildSingleLineDiagramSvg(options){
   svg+=`<circle cx="${x}" cy="62" r="5" fill="#173b53"/>`;
   if(entity.type==='isolator'){
    const feeder=entity.feeder,closed=!!states[feeder.id],live=supplyOn&&closed;
-   svg+=`<line x1="${x}" y1="62" x2="${x}" y2="110" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
+   svg+=`<line ${diagramConductorClass(supplyOn)} x1="${x}" y1="62" x2="${x}" y2="110" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
    svg+=`<circle cx="${x}" cy="108" r="4" fill="#173b53"/><circle cx="${x}" cy="142" r="4" fill="#173b53"/>`;
-   svg+=`<line x1="${x}" y1="142" x2="${closed?x:x+22}" y2="108" stroke="${closed?'#d92d20':'#8296a4'}" stroke-width="4" stroke-linecap="round"/>`;
-   svg+=`<line x1="${x}" y1="140" x2="${x}" y2="202" stroke="${lineColour(live)}" stroke-width="4"/>`;
+   const isolatorChanged=diagramStateChanged('isolator-'+feeder.id,closed);
+   svg+=`<g class="sld-isolator ${closed?'closed':'open'}${isolatorChanged?' sld-isolator-changed':''}"><line class="sld-isolator-blade" x1="${x}" y1="142" x2="${x}" y2="108" stroke="${closed?'#d92d20':'#8296a4'}" stroke-width="4" stroke-linecap="round" style="transform-origin:${x}px 142px;transform:rotate(${closed?0:33}deg)"/></g>`;
+   svg+=`<line ${diagramConductorClass(live)} x1="${x}" y1="140" x2="${x}" y2="202" stroke="${lineColour(live)}" stroke-width="4"/>`;
    svg+=`<path d="M${x-7} 190l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
    const lines=diagramLabelLines(feeder.name,11,3);
    svg+=diagramText(x,214,lines,'sld-label',13);
@@ -1636,10 +1729,10 @@ function buildSingleLineDiagramSvg(options){
    svg+=diagramAvailabilityText(x,isolatorStateY+13,feeder.id,availability);
   }else{
    const item=entity.item,transformer=settings.transformers[item.index];
-   svg+=`<line x1="${x}" y1="62" x2="${x}" y2="114" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
+   svg+=`<line ${diagramConductorClass(supplyOn)} x1="${x}" y1="62" x2="${x}" y2="114" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
    svg+=`<circle cx="${x}" cy="137" r="25" fill="#fff" stroke="#315f7d" stroke-width="3"/><circle cx="${x}" cy="173" r="25" fill="#fff" stroke="#147b75" stroke-width="3"/>`;
    svg+=`<text class="sld-label" x="${x}" y="141" text-anchor="middle">33kV</text><text class="sld-label" x="${x}" y="177" text-anchor="middle">11kV</text>`;
-   svg+=`<line x1="${x}" y1="196" x2="${x}" y2="344" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
+   svg+=`<line ${diagramConductorClass(supplyOn)} x1="${x}" y1="196" x2="${x}" y2="344" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
    const nameLines=diagramLabelLines(transformer.name,13,2);
    const labelSide=actual.length===2?1:(x<110?1:-1);
    const labelX=x+labelSide*9,labelAnchor=labelSide<0?'end':'start';
@@ -1656,19 +1749,19 @@ function buildSingleLineDiagramSvg(options){
    const anchor=actual.length===2&&item.index===1?'start':'end';
    svg+=diagramText(labelX,328,labelLines,'sld-label',13,anchor);
    svg+=diagramBreaker(x,354,closed,'incomer'+(item.index+1),item.incomer.name+' breaker',paused);
-   svg+=`<line x1="${x}" y1="364" x2="${x}" y2="404" stroke="${lineColour(busOn)}" stroke-width="4"/>`;
+   svg+=`<line ${diagramConductorClass(busOn)} x1="${x}" y1="364" x2="${x}" y2="404" stroke="${lineColour(busOn)}" stroke-width="4"/>`;
    const busLabel=actual.length===2?['Bus','Section '+(item.index+1)]:['11kV','Busbar'];
    const busLabelSide=actual.length===2&&item.index===0?-1:1;
    svg+=diagramText(x+busLabelSide*18,380,busLabel,'sld-label',13,busLabelSide<0?'end':'start');
    const half=actual.length===2?52:103;
    const left=Math.max(42,x-half),right=Math.min(318,x+half);
-   svg+=`<line x1="${left}" y1="${busY}" x2="${right}" y2="${busY}" stroke="${lineColour(busOn)}" stroke-width="6" stroke-linecap="round"/><circle cx="${x}" cy="${busY}" r="4" fill="#173b53"/>`;
+   svg+=`<line ${diagramConductorClass(busOn)} x1="${left}" y1="${busY}" x2="${right}" y2="${busY}" stroke="${lineColour(busOn)}" stroke-width="6" stroke-linecap="round"/><circle cx="${x}" cy="${busY}" r="4" fill="#173b53"/>`;
    const feederXs=item.feeders.length===1?[x]:item.feeders.map((_,i)=>x+(i===0?-1:1)*(actual.length===2?27:57));
    item.feeders.forEach((feeder,i)=>{
     const fx=feederXs[i],closedFeeder=!!states[feeder.id],live=busOn&&closedFeeder;
-    svg+=`<line x1="${fx}" y1="400" x2="${fx}" y2="438" stroke="${lineColour(busOn)}" stroke-width="4"/><circle cx="${fx}" cy="${busY}" r="4" fill="#173b53"/>`;
-    svg+=diagramBreaker(fx,448,closedFeeder);
-    svg+=`<line x1="${fx}" y1="458" x2="${fx}" y2="506" stroke="${lineColour(live)}" stroke-width="4"/>`;
+    svg+=`<line ${diagramConductorClass(busOn)} x1="${fx}" y1="400" x2="${fx}" y2="438" stroke="${lineColour(busOn)}" stroke-width="4"/><circle cx="${fx}" cy="${busY}" r="4" fill="#173b53"/>`;
+    svg+=diagramBreaker(fx,448,closedFeeder,'','',paused,'feeder-'+feeder.id);
+    svg+=`<line ${diagramConductorClass(live)} x1="${fx}" y1="458" x2="${fx}" y2="506" stroke="${lineColour(live)}" stroke-width="4"/>`;
     svg+=`<path d="M${fx-7} 494l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
     const lines=diagramLabelLines(feeder.name,actual.length===2?9:11,actual.length===2?4:3);
     svg+=diagramText(fx,522,lines,'sld-label',11);
@@ -1703,6 +1796,7 @@ async function operateDiagramBreaker(key,label){
  }
  renderDashboard();
  playBreakerSound(nextState?'ON':'OFF');
+ showToast(label+' '+(nextState?'closed':'opened'));
 }
 const SCHEDULE_BAND_RANGES={A:[20,24],B:[16,20],C:[12,16],D:[8,12],E:[4,8]};
 const SCHEDULE_DEFAULTS={
@@ -3002,7 +3096,7 @@ async function switchFeeder(id,action){
    manuallyConfirmed=true;
    continue;
   }
-  addEvent(id,action,time,'control',validation.event);
+  highlightLogEventId=addEvent(id,action,time,'control',validation.event).id;
   break;
  }
  automaticBreakerSoundsSuppressed=true;
@@ -3010,8 +3104,9 @@ async function switchFeeder(id,action){
  save();render();
  playBreakerSound(action);
  flushPendingAutomaticBreakerSounds();
+ showToast(feederName(id)+' switched '+action);
 }
-function feederCard(f,r){
+function feederCard(f,r,animateEntrance=false){
  const on=r.states[f.id],used=r.used[f.id]||0,rem=f.budget===null?null:Math.max(0,f.budget-used);
  const progress=f.budget===null?100:Math.max(0,Math.min(100,rem/f.budget*100));
  const timer=f.budget===null?'No time limit':fmtDuration(rem);
@@ -3019,15 +3114,18 @@ function feederCard(f,r){
  const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);
  const paused=isOffDutyPaused();
  const scheduleText=paused?'Off Duty paused':schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):'';
- return `<article class="card" data-feeder-card="${f.id}">
+ return `<article class="card${animateEntrance?' card-enter':''}" data-feeder-card="${f.id}">
  <h2>${feederEscape(f.name)}</h2><div class="sub">${f.id==='33'?'33kV incomer':'11kV outgoing feeder'}</div>
  <div class="status"><span class="lamp ${on?'on':''}" data-live-lamp aria-hidden="true"></span><b data-live-status>${on?'ON · Supply available':'OFF · No supply'}</b><span class="tag off" data-live-lock ${lock?'':'hidden'}>Allowance exhausted</span></div>
  <div class="control"><button class="btn-on" data-switch="${f.id}:ON" ${on||paused?'disabled':''}>${!on&&f.id!=='33'&&(lock||!r.states['33']||schedule?.desired==='OFF')?'ON (override)':'ON'}</button><button class="btn-off" data-switch="${f.id}:OFF" ${!on||paused?'disabled':''}>OFF</button></div>
  ${f.budget===null?`<div class="metrics"><div class="metric"><small>Today ON time</small><strong data-live-on>${fmtDuration(r.totals[f.id].on)}</strong></div><div class="metric"><small>Today OFF time</small><strong data-live-off>${fmtDuration(r.totals[f.id].off)}</strong></div></div>`:
- `${scheduleText?`<div class="schedule-card-text" data-live-schedule>${feederEscape(scheduleText)}</div>`:''}<div class="timer-card"><div class="donut" data-live-donut style="--progress:${progress}%"><div><strong data-live-remaining>${fmtDuration(rem).replace('hrs ','h ').replace('mins','m')}</strong><small>REMAINING</small></div></div><div class="timer-info"><strong data-live-allowance>${f.budget/3600000} hour supply allowance</strong><p data-live-timer-note>${paused?'Off Duty pause is on. Allowance countdown is paused.':lock?'Allowance exhausted. An override ON requires a reason.':on?'Countdown running while feeder is ON.':'Countdown paused while feeder is OFF.'}</p><p data-live-used>Used today: ${fmtDuration(used)}</p></div></div>`}
+ `${scheduleText?`<div class="schedule-card-text" data-live-schedule>${feederEscape(scheduleText)}</div>`:''}<div class="timer-card"><div class="donut${animateEntrance?' donut-enter':''}" data-live-donut style="--progress:${progress}%"><div><strong data-live-remaining>${fmtDuration(rem).replace('hrs ','h ').replace('mins','m')}</strong><small>REMAINING</small></div></div><div class="timer-info"><strong data-live-allowance>${f.budget/3600000} hour supply allowance</strong><p data-live-timer-note>${paused?'Off Duty pause is on. Allowance countdown is paused.':lock?'Allowance exhausted. An override ON requires a reason.':on?'Countdown running while feeder is ON.':'Countdown paused while feeder is OFF.'}</p><p data-live-used>Used today: ${fmtDuration(used)}</p></div></div>`}
  </article>`;
 }
 let lastLiveEventSignature='';
+let dashboardEntrancePending=true;
+let logEntrancePending=true;
+let highlightLogEventId='';
 let lastLiveAlertCheck=0;
 let lastLiveAlertCount=null;
 let lastDiagramAvailabilityKey='';
@@ -3056,7 +3154,8 @@ function render(options){
  const r=currentState();r.totals=replayOperationalDay(localDateKey()).totals;
  if(!options.preserveLoad && typeof renderLoadRows==='function')renderLoadRows();
  if(typeof renderDashboard==='function')renderDashboard();
- $('feederCards').innerHTML=FEEDERS.map(f=>feederCard(f,r)).join('');
+ $('feederCards').innerHTML=FEEDERS.map((f,i)=>feederCard(f,r,logEntrancePending)).join('');
+ logEntrancePending=false;
  document.querySelectorAll('[data-switch]').forEach(b=>b.addEventListener('click',()=>{const [id,a]=b.dataset.switch.split(':');switchFeeder(id,a);}));
  updateOperationalClock();
  const list=sorted();
@@ -3064,7 +3163,7 @@ function render(options){
    const f=FEEDERS.find(x=>x.id===e.feeder),label=e.action==='ON'?'on':'off';
    const source=eventSourceLabel(e.source);
    const override=e.override?`<span class="tag off">Override: ${feederEscape(overrideReasonLabels(e.overrideReasons))}</span><div class="muted">Reason: ${feederEscape(e.overrideReason||'')}</div>`:'';
-   return `<div class="log-item"><div class="log-time">${dateTime(e.time)}</div><div class="log-message">${dateTime(e.time).split(' ').slice(-1)[0]} ${feederEscape(f?f.name:feederName(e.feeder))} ${label}<span class="tag ${label}">${source}</span>${override}</div><div class="log-actions"><button class="btn-light" data-edit="${feederEscape(e.id)}" aria-label="Edit ${feederEscape(f?f.name:feederName(e.feeder))} ${label} record at ${feederEscape(dateTime(e.time))}">Edit</button><button class="btn-light" data-delete="${feederEscape(e.id)}" aria-label="Delete ${feederEscape(f?f.name:feederName(e.feeder))} ${label} record at ${feederEscape(dateTime(e.time))}">Delete</button></div></div>`;
+   return `<div class="log-item${e.id===highlightLogEventId?' log-item-new':''}" data-log-event="${feederEscape(e.id)}"><div class="log-time">${dateTime(e.time)}</div><div class="log-message">${dateTime(e.time).split(' ').slice(-1)[0]} ${feederEscape(f?f.name:feederName(e.feeder))} ${label}<span class="tag ${label}">${source}</span>${override}</div><div class="log-actions"><button class="btn-light" data-edit="${feederEscape(e.id)}" aria-label="Edit ${feederEscape(f?f.name:feederName(e.feeder))} ${label} record at ${feederEscape(dateTime(e.time))}">Edit</button><button class="btn-light" data-delete="${feederEscape(e.id)}" aria-label="Delete ${feederEscape(f?f.name:feederName(e.feeder))} ${label} record at ${feederEscape(dateTime(e.time))}">Delete</button></div></div>`;
  }).join(''):'<div class="empty">No feeder events recorded yet. Switch a feeder ON or OFF to begin the log.</div>';
  document.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openModal(b.dataset.edit)));
  document.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteEvent(b.dataset.delete)));
@@ -3873,7 +3972,8 @@ function renderDashboard(){
  const paused=isOffDutyPaused();
  const existingBanner=$('dashboardAlertBanner');const bannerKey=alertCount+':'+paused;if(existingBanner&&existingBanner.dataset.alertCount!==bannerKey){existingBanner.dataset.alertCount=bannerKey;existingBanner.innerHTML=paused?'<strong>Off Duty pause is on</strong><span>Alert notifications and rollover warnings are paused.</span>':alertCount?`<strong>${alertCount} active operational alert${alertCount===1?'':'s'}</strong><button type="button" class="btn-light" id="dashboardViewAlerts">Review alerts</button>`:'<strong>No active operational alerts</strong>';existingBanner.style.display='flex';const b=$('dashboardViewAlerts');if(b)b.onclick=()=>showPage('alerts');} lastLiveAlertCount=alertCount;lastLiveAlertCheck=Date.now();renderOffDutyControls();
  const status=id=>r.states[id]?'ON':'OFF';
- $('dashboardOverview').innerHTML=`<article class="dashboard-card"><h3>${feederEscape(feederBaseName('33'))} Supply</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states['33']?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status('33')}</span></div><div class="dashboard-meta" data-dashboard-meta>${r.states['33']?'Incoming supply available':'Incoming supply unavailable'} · No time limit</div></article>`+activeOutgoing().map(f=>`<article class="dashboard-card"><h3>${feederEscape(f.name)}</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states[f.id]?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status(f.id)}</span></div><div class="dashboard-meta" data-dashboard-meta>${fmtDuration(remaining(f.id))} supply allowance remaining</div></article>`).join('');
+ const animateCards=dashboardEntrancePending;dashboardEntrancePending=false;
+ $('dashboardOverview').innerHTML=`<article class="dashboard-card${animateCards?' card-enter':''}"${animateCards?' style="animation-delay:0ms"':''}><h3>${feederEscape(feederBaseName('33'))} Supply</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states['33']?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status('33')}</span></div><div class="dashboard-meta" data-dashboard-meta>${r.states['33']?'Incoming supply available':'Incoming supply unavailable'} · No time limit</div></article>`+activeOutgoing().map((f,i)=>`<article class="dashboard-card${animateCards?' card-enter':''}"${animateCards?` style="animation-delay:${(i+1)*80}ms"`:''}><h3>${feederEscape(f.name)}</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states[f.id]?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status(f.id)}</span></div><div class="dashboard-meta" data-dashboard-meta>${fmtDuration(remaining(f.id))} supply allowance remaining</div></article>`).join('');
  lastDiagramAvailabilityKey='';
  const diagramHost=$('dashboardSingleLineDiagram');
  if(diagramHost){
@@ -4478,10 +4578,10 @@ async function startNewOperationalDay(){
 $('startNewDayBtn').addEventListener('click',startNewOperationalDay);
 function menuTabsScrollState(viewport){const maxScroll=Math.max(0,viewport.scrollWidth-viewport.clientWidth);return{maxScroll,atStart:viewport.scrollLeft<=2,atEnd:viewport.scrollLeft>=maxScroll-2,noOverflow:maxScroll<=2};}
 function updateMenuTabsScrollControls(){const viewport=$('menuTabsViewport'),left=$('menuTabsScrollLeft'),right=$('menuTabsScrollRight');if(!viewport||!left||!right)return;const state=menuTabsScrollState(viewport);left.disabled=state.noOverflow||state.atStart;right.disabled=state.noOverflow||state.atEnd;viewport.classList.toggle('at-start',!state.noOverflow&&state.atStart);viewport.classList.toggle('at-end',!state.noOverflow&&state.atEnd);viewport.classList.toggle('no-overflow',state.noOverflow);}
-function scrollMenuTabs(direction){const viewport=$('menuTabsViewport');if(!viewport)return;const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;viewport.scrollBy({left:direction*Math.max(180,Math.round(viewport.clientWidth*.65)),behavior:reduced?'auto':'smooth'});}
-function ensureMenuTabVisible(tab){const viewport=$('menuTabsViewport');if(!viewport||!tab)return;const fade=30,tabRect=tab.getBoundingClientRect(),viewRect=viewport.getBoundingClientRect(),tabLeft=viewport.scrollLeft+tabRect.left-viewRect.left,tabRight=tabLeft+tabRect.width,viewLeft=viewport.scrollLeft,viewRight=viewLeft+viewport.clientWidth;let target=null;if(tabLeft<viewLeft+fade)target=tabLeft-fade;else if(tabRight>viewRight-fade)target=tabRight-viewport.clientWidth+fade;if(target!==null){const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;viewport.scrollTo({left:Math.max(0,target),behavior:reduced?'auto':'smooth'});}updateMenuTabsScrollControls();}
+function scrollMenuTabs(direction){const viewport=$('menuTabsViewport');if(!viewport)return;const reduced=!animationsEnabled()||(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);viewport.scrollBy({left:direction*Math.max(180,Math.round(viewport.clientWidth*.65)),behavior:reduced?'auto':'smooth'});}
+function ensureMenuTabVisible(tab){const viewport=$('menuTabsViewport');if(!viewport||!tab)return;const fade=30,tabRect=tab.getBoundingClientRect(),viewRect=viewport.getBoundingClientRect(),tabLeft=viewport.scrollLeft+tabRect.left-viewRect.left,tabRight=tabLeft+tabRect.width,viewLeft=viewport.scrollLeft,viewRight=viewLeft+viewport.clientWidth;let target=null;if(tabLeft<viewLeft+fade)target=tabLeft-fade;else if(tabRight>viewRight-fade)target=tabRight-viewport.clientWidth+fade;if(target!==null){const reduced=!animationsEnabled()||(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);viewport.scrollTo({left:Math.max(0,target),behavior:reduced?'auto':'smooth'});}updateMenuTabsScrollControls();}
 function initMenuTabsScrollControls(){const viewport=$('menuTabsViewport'),left=$('menuTabsScrollLeft'),right=$('menuTabsScrollRight');if(!viewport||!left||!right)return;left.addEventListener('click',()=>scrollMenuTabs(-1));right.addEventListener('click',()=>scrollMenuTabs(1));viewport.addEventListener('scroll',updateMenuTabsScrollControls,{passive:true});viewport.addEventListener('focusin',event=>{if(event.target.classList&&event.target.classList.contains('menu-tab'))ensureMenuTabVisible(event.target);});window.addEventListener('resize',updateMenuTabsScrollControls);if(window.ResizeObserver){const observer=new ResizeObserver(updateMenuTabsScrollControls);observer.observe(viewport);const tabs=viewport.querySelector('.menu-tabs');if(tabs)observer.observe(tabs);}updateMenuTabsScrollControls();}
-function showPage(which){const pages=['dashboard','log','load','trends','archive','faults','equipment','alerts','consumption','backup','settings'];for(const name of pages){const active=name===which;$(name+'Page').hidden=!active;$(name+'Tab').classList.toggle('active',active);$(name+'Tab').setAttribute('aria-selected',String(active));}ensureMenuTabVisible($(which+'Tab'));const pdfDetails=$('pdfReportDetails');if(pdfDetails)pdfDetails.hidden=!(which==='load'||which==='consumption');if(which==='trends'&&typeof renderLoadTrends==='function')renderLoadTrends();if(which==='archive'&&typeof renderArchive==='function')renderArchive();if(which==='faults'&&typeof renderFaultRegister==='function')renderFaultRegister();if(which==='equipment'&&typeof renderEquipmentRegister==='function')renderEquipmentRegister();if(which==='alerts'&&typeof renderOperationalAlerts==='function')renderOperationalAlerts();if(which==='backup'&&typeof renderBackupProtection==='function')renderBackupProtection();}
+function showPage(which){const pages=['dashboard','log','load','trends','archive','faults','equipment','alerts','consumption','backup','settings'];const wasHidden=$(which+'Page').hidden;for(const name of pages){const active=name===which;$(name+'Page').hidden=!active;$(name+'Tab').classList.toggle('active',active);$(name+'Tab').setAttribute('aria-selected',String(active));}if(wasHidden){const panel=$(which+'Page');panel.classList.remove('page-enter');void panel.offsetWidth;panel.classList.add('page-enter');if(which==='dashboard'){dashboardEntrancePending=true;if(typeof renderDashboard==='function')renderDashboard();}if(which==='log'){logEntrancePending=true;if(typeof render==='function')render({preserveLoad:true});}}ensureMenuTabVisible($(which+'Tab'));const pdfDetails=$('pdfReportDetails');if(pdfDetails)pdfDetails.hidden=!(which==='load'||which==='consumption');if(which==='trends'&&typeof renderLoadTrends==='function')renderLoadTrends();if(which==='archive'&&typeof renderArchive==='function')renderArchive();if(which==='faults'&&typeof renderFaultRegister==='function')renderFaultRegister();if(which==='equipment'&&typeof renderEquipmentRegister==='function')renderEquipmentRegister();if(which==='alerts'&&typeof renderOperationalAlerts==='function')renderOperationalAlerts();if(which==='backup'&&typeof renderBackupProtection==='function')renderBackupProtection();}
 initMenuTabsScrollControls();
 $('dashboardTab').onclick=()=>showPage('dashboard');
 $('settingsTab').onclick=()=>showPage('settings');
@@ -4846,7 +4946,7 @@ async function decryptBackup(envelope,password){
 }
 function validateBackup(b){
  if(!b||typeof b!=='object'||Array.isArray(b)||b.format!=='BEDC_SUBSTATION_LOGBOOK_BACKUP'||![1,2,BACKUP_VERSION].includes(b.version)||!b.records||typeof b.records!=='object'||Array.isArray(b.records))throw new Error('This is not a supported BEDC Substation Logbook backup file.');
- const op=b.records.operations,ld=b.records.load,cd=b.records.consumption,ar=b.records.archive===undefined?[]:b.records.archive,fo=b.records.outages===undefined?[]:b.records.outages,eq=b.records.equipment===undefined?[]:b.records.equipment,as=b.records.alertSettings===undefined?{lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true}:b.records.alertSettings;
+ const op=b.records.operations,ld=b.records.load,cd=b.records.consumption,ar=b.records.archive===undefined?[]:b.records.archive,fo=b.records.outages===undefined?[]:b.records.outages,eq=b.records.equipment===undefined?[]:b.records.equipment,as=b.records.alertSettings===undefined?{lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true,animations:true}:b.records.alertSettings;
  if(b.version===3){
   if(typeof b.createdAt!=='string'||!Number.isFinite(Date.parse(b.createdAt))||typeof b.appVersion!=='string'||!b.appVersion||!b.counts||typeof b.counts!=='object'||Array.isArray(b.counts)||typeof b.checksum!=='string')throw new Error('The version 3 backup information is missing or invalid.');
   const expectedCounts=backupRecordCounts(b.records);
@@ -4893,7 +4993,7 @@ function validateBackup(b){
  if(hasDuplicateIds(fo))throw new Error('The outage/fault register section contains duplicate record IDs.');
  if(!Array.isArray(eq)||eq.some(x=>!isRecord(x)||!validId(x.id)||!validText(x.category,200)||!validText(x.name,200)||!Number.isFinite(x.inspectedAt)||x.inspectedAt<0||!['normal','attention','defect'].includes(x.condition)||!['open','closed','monitor'].includes(x.status)||!validText(x.observations,5000)||!optionalText(x.readings,5000)||!optionalText(x.action,5000)||!optionalText(x.inspector,200)||!optionalText(x.reference,200)||!(x.nextDue===undefined||x.nextDue===''||isValidDateKey(x.nextDue))||!optionalText(x.createdAt,64)||!optionalText(x.updatedAt,64)))throw new Error('The equipment inspection section is invalid.');
  if(hasDuplicateIds(eq))throw new Error('The equipment inspection section contains duplicate record IDs.');
- if(!isRecord(as)||![30,60,120,180,300].includes(Number(as.lowAllowanceMinutes))||![10,15,20,25,30].includes(Number(as.phaseImbalancePercent))||(as.breakerSounds!==undefined&&typeof as.breakerSounds!=='boolean'))throw new Error('The alert settings section is invalid.');
+ if(!isRecord(as)||![30,60,120,180,300].includes(Number(as.lowAllowanceMinutes))||![10,15,20,25,30].includes(Number(as.phaseImbalancePercent))||(as.breakerSounds!==undefined&&typeof as.breakerSounds!=='boolean')||(as.animations!==undefined&&typeof as.animations!=='boolean'))throw new Error('The alert settings section is invalid.');
 
  if(!isRecord(op)||!Number.isFinite(op.start)||!Array.isArray(op.events))throw new Error('The operations log section is missing or invalid.');
  if(op.operationalDate!==undefined&&!isValidDateKey(op.operationalDate))throw new Error('The operations log operational date is invalid.');
@@ -4963,7 +5063,7 @@ function restoreDatasetPlan(parsed){
   entry('archive','Historical report archive',ARCHIVE_KEY,r.archive,present('archive')?r.archive.length+' archived report(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; archive will be emptied'}),
   entry('outages','Outage and fault register',FAULT_KEY,r.outages,present('outages')?r.outages.length+' record(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; register will be emptied'}),
   entry('equipment','Equipment inspections',EQUIPMENT_KEY,r.equipment,present('equipment')?r.equipment.length+' record(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; inspections will be emptied'}),
-  entry('alertSettings','Alert settings',ALERT_SETTINGS_KEY,r.alertSettings,present('alertSettings')?'low allowance '+r.alertSettings.lowAllowanceMinutes+' min, imbalance '+r.alertSettings.phaseImbalancePercent+'%, breaker sounds '+(r.alertSettings.breakerSounds===false?'off':'on'):'missing',{raw:JSON.stringify({lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true}),text:'missing from backup; default settings will be used'}),
+  entry('alertSettings','Alert settings',ALERT_SETTINGS_KEY,r.alertSettings,present('alertSettings')?'low allowance '+r.alertSettings.lowAllowanceMinutes+' min, imbalance '+r.alertSettings.phaseImbalancePercent+'%, breaker sounds '+(r.alertSettings.breakerSounds===false?'off':'on')+', animations '+(r.alertSettings.animations===false?'off':'on'):'missing',{raw:JSON.stringify({lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true,animations:true}),text:'missing from backup; default settings will be used'}),
   entry('substationName','Substation name',SUBSTATION_SETTINGS_KEY,present('substationName')?{name:r.substationName}:undefined,present('substationName')?r.substationName:'missing',{text:'missing from backup; default name will be used'}),
   entry('feederNames','Feeder names',FEEDER_NAMES_KEY,r.feederNames,present('feederNames')?Object.keys(r.feederNames).length+' name(s)':'missing',{text:'missing from backup; default names will be used'}),
   entry('feederAllowances','Feeder allowances',FEEDER_ALLOWANCES_KEY,r.feederAllowances,present('feederAllowances')?(r.feederAllowances.version===2?Object.keys(r.feederAllowances.current).length+' allowance(s), '+r.feederAllowances.history.length+' history entry/entries':Object.keys(r.feederAllowances).length+' legacy allowance(s)'):'missing',{text:'missing from backup; default allowances will be used'}),
@@ -5616,11 +5716,11 @@ equipmentRecords=loadEquipmentRecords();
 
 
 const ALERT_SETTINGS_KEY='bedc_substation_alert_settings_v1';
-let alertSettings={lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true};
+let alertSettings={lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true,animations:true};
 function loadAlertSettings(){
  const stored=readStoredJson(ALERT_SETTINGS_KEY);
  if(stored.missing||!stored.ok)return alertSettings;
- if(isPlainObject(stored.value))return {...alertSettings,...stored.value,breakerSounds:stored.value.breakerSounds!==false};
+ if(isPlainObject(stored.value))return {...alertSettings,...stored.value,breakerSounds:stored.value.breakerSounds!==false,animations:stored.value.animations!==false};
  rejectStoredShape(ALERT_SETTINGS_KEY,stored.raw);return alertSettings;
 }
 function renderBreakerSoundSettings(message){
@@ -5633,12 +5733,25 @@ function saveBreakerSoundSettings(){
  const ok=writeStored(ALERT_SETTINGS_KEY,alertSettings);
  renderBreakerSoundSettings(ok?undefined:'Could not save the breaker sound setting. Export a backup and free up device storage.');
 }
+function renderAnimationSettings(message){
+ const toggle=$('animationsToggle'),status=$('animationsStatus');
+ if(toggle)toggle.checked=animationsEnabled();
+ if(status)status.textContent=message||(animationsEnabled()?'Animations are on.':'Animations are off. The interface will stay still.');
+ applyAnimationSettings();
+}
+function saveAnimationSettings(){
+ alertSettings={...alertSettings,animations:!!$('animationsToggle').checked};
+ const ok=writeStored(ALERT_SETTINGS_KEY,alertSettings);
+ renderAnimationSettings(ok?undefined:'Could not save the animations setting. Export a backup and free up device storage.');
+ if(ok)showToast('Animations '+(animationsEnabled()?'on':'off'));
+}
 function saveAlertSettings(){
- alertSettings={...alertSettings,lowAllowanceMinutes:Number($('lowAllowanceThreshold').value)||60,phaseImbalancePercent:Number($('phaseImbalanceThreshold').value)||20,breakerSounds:breakerSoundsEnabled()};
+ alertSettings={...alertSettings,lowAllowanceMinutes:Number($('lowAllowanceThreshold').value)||60,phaseImbalancePercent:Number($('phaseImbalanceThreshold').value)||20,breakerSounds:breakerSoundsEnabled(),animations:animationsEnabled()};
  const ok=writeStored(ALERT_SETTINGS_KEY,alertSettings);
  $('alertSettingsStatus').textContent=ok?'Alert settings saved on this device.':(storageStale.has(ALERT_SETTINGS_KEY)?'Newer records were saved in another tab or view and were not overwritten. Reload the latest records using the warning at the top of the page.':storageBlocked.has(ALERT_SETTINGS_KEY)?'Damaged saved alert settings are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
  renderOperationalAlerts();
  if(typeof syncOperationalNotifications==='function')syncOperationalNotifications();
+ if(ok)showToast('Alert settings saved');
 }
 function alertEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function latestHourlyReading(keys){
@@ -5978,9 +6091,11 @@ alertSettings=loadAlertSettings();
 $('lowAllowanceThreshold').value=String(alertSettings.lowAllowanceMinutes);
 $('phaseImbalanceThreshold').value=String(alertSettings.phaseImbalancePercent);
 $('breakerSoundToggle').addEventListener('change',saveBreakerSoundSettings);
+$('animationsToggle').addEventListener('change',saveAnimationSettings);
 $('testBreakerOnSoundBtn').onclick=()=>playBreakerSound('ON',{force:true});
 $('testBreakerOffSoundBtn').onclick=()=>playBreakerSound('OFF',{force:true});
 renderBreakerSoundSettings();
+renderAnimationSettings();
 loadOffDutyData();loadDiagramSettings();loadFeederSchedules();suspendIneligibleSchedules();refreshFeederModel();renderTopologySettings();renderScheduleSettings();syncFeederSelects();renderOffDutyControls();
 syncOperationalNotifications();
 setInterval(()=>{syncOperationalNotifications();},60000);
