@@ -926,6 +926,12 @@ body.animations-paused *,body.animations-paused *:before,body.animations-paused 
       <div class="muted" style="margin-top:8px">Sound source: “switch big breaker metal click on, off” by kyles on Freesound, Creative Commons 0. The ON and OFF sections were trimmed for this logbook.</div>
     </div>
     <div class="trend-card" style="margin-top:14px">
+      <div class="trend-card-head"><div><h3>Greeting</h3><p>The Dashboard greeting adds this name after Good morning, Good afternoon or Good evening. Clear the field to show the greeting without a name.</p></div></div>
+      <label for="greetingNameInput">Greeting name<input id="greetingNameInput" type="text" value="Emuejevoke" maxlength="40" autocomplete="name" placeholder="Enter name"></label>
+      <div class="alert-actions" style="margin-top:12px"><button class="btn-primary" id="saveGreetingNameBtn" type="button">Save greeting name</button></div>
+      <div class="muted" id="greetingNameStatus" role="status" aria-live="polite" style="margin-top:8px">Current greeting name: Emuejevoke</div>
+    </div>
+    <div class="trend-card" style="margin-top:14px">
       <div class="trend-card-head"><div><h3>Animations</h3><p>Energy flow on the single line diagram, breaker movement, card and tab transitions, saved-record messages and other motion. Turn this off for a still interface. Your phone reduced-motion setting is also respected.</p></div></div>
       <label class="off-duty-switch" for="animationsToggle"><input id="animationsToggle" type="checkbox" checked> Animations</label>
       <div class="muted" id="animationsStatus" role="status" aria-live="polite" style="margin-top:8px">Animations are on.</div>
@@ -2289,13 +2295,22 @@ function applySubstationName(){
 }
 const now=()=>Date.now();
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
-function timeOfDayGreeting(value=new Date()){
+const DEFAULT_GREETING_NAME='Emuejevoke';
+function normalizeGreetingName(value){
+ if(value===undefined)return 'Emuejevoke';
+ if(typeof value!=='string')return 'Emuejevoke';
+ return value.replace(/\s+/g,' ').trim().slice(0,40).trim();
+}
+function greetingName(){
+ try{return normalizeGreetingName(typeof alertSettings==='undefined'||!alertSettings?undefined:alertSettings.greetingName);}catch(e){return 'Emuejevoke';}
+}
+function timeOfDayGreeting(value=new Date(),nameValue){
  const date=value instanceof Date?new Date(value.getTime()):new Date(value);
  const current=Number.isNaN(date.getTime())?new Date():date;
  const hour=current.getHours();
- if(hour<12)return 'Good morning';
- if(hour<16)return 'Good afternoon';
- return 'Good evening';
+ const base=hour<12?'Good morning':hour<16?'Good afternoon':'Good evening';
+ const name=normalizeGreetingName(nameValue===undefined?greetingName():nameValue);
+ return name?base+', '+name:base;
 }
 function headerClockState(value=new Date()){
  const date=value instanceof Date?new Date(value.getTime()):new Date(value);
@@ -4969,7 +4984,7 @@ async function decryptBackup(envelope,password){
 }
 function validateBackup(b){
  if(!b||typeof b!=='object'||Array.isArray(b)||b.format!=='BEDC_SUBSTATION_LOGBOOK_BACKUP'||![1,2,BACKUP_VERSION].includes(b.version)||!b.records||typeof b.records!=='object'||Array.isArray(b.records))throw new Error('This is not a supported BEDC Substation Logbook backup file.');
- const op=b.records.operations,ld=b.records.load,cd=b.records.consumption,ar=b.records.archive===undefined?[]:b.records.archive,fo=b.records.outages===undefined?[]:b.records.outages,eq=b.records.equipment===undefined?[]:b.records.equipment,as=b.records.alertSettings===undefined?{lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true,animations:true}:b.records.alertSettings;
+ const op=b.records.operations,ld=b.records.load,cd=b.records.consumption,ar=b.records.archive===undefined?[]:b.records.archive,fo=b.records.outages===undefined?[]:b.records.outages,eq=b.records.equipment===undefined?[]:b.records.equipment,as=b.records.alertSettings===undefined?{lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true,animations:true,greetingName:'Emuejevoke'}:b.records.alertSettings;
  if(b.version===3){
   if(typeof b.createdAt!=='string'||!Number.isFinite(Date.parse(b.createdAt))||typeof b.appVersion!=='string'||!b.appVersion||!b.counts||typeof b.counts!=='object'||Array.isArray(b.counts)||typeof b.checksum!=='string')throw new Error('The version 3 backup information is missing or invalid.');
   const expectedCounts=backupRecordCounts(b.records);
@@ -5016,7 +5031,7 @@ function validateBackup(b){
  if(hasDuplicateIds(fo))throw new Error('The outage/fault register section contains duplicate record IDs.');
  if(!Array.isArray(eq)||eq.some(x=>!isRecord(x)||!validId(x.id)||!validText(x.category,200)||!validText(x.name,200)||!Number.isFinite(x.inspectedAt)||x.inspectedAt<0||!['normal','attention','defect'].includes(x.condition)||!['open','closed','monitor'].includes(x.status)||!validText(x.observations,5000)||!optionalText(x.readings,5000)||!optionalText(x.action,5000)||!optionalText(x.inspector,200)||!optionalText(x.reference,200)||!(x.nextDue===undefined||x.nextDue===''||isValidDateKey(x.nextDue))||!optionalText(x.createdAt,64)||!optionalText(x.updatedAt,64)))throw new Error('The equipment inspection section is invalid.');
  if(hasDuplicateIds(eq))throw new Error('The equipment inspection section contains duplicate record IDs.');
- if(!isRecord(as)||![30,60,120,180,300].includes(Number(as.lowAllowanceMinutes))||![10,15,20,25,30].includes(Number(as.phaseImbalancePercent))||(as.breakerSounds!==undefined&&typeof as.breakerSounds!=='boolean')||(as.animations!==undefined&&typeof as.animations!=='boolean'))throw new Error('The alert settings section is invalid.');
+ if(!isRecord(as)||![30,60,120,180,300].includes(Number(as.lowAllowanceMinutes))||![10,15,20,25,30].includes(Number(as.phaseImbalancePercent))||(as.breakerSounds!==undefined&&typeof as.breakerSounds!=='boolean')||(as.animations!==undefined&&typeof as.animations!=='boolean')||(as.greetingName!==undefined&&!validText(as.greetingName,40)))throw new Error('The alert settings section is invalid.');
 
  if(!isRecord(op)||!Number.isFinite(op.start)||!Array.isArray(op.events))throw new Error('The operations log section is missing or invalid.');
  if(op.operationalDate!==undefined&&!isValidDateKey(op.operationalDate))throw new Error('The operations log operational date is invalid.');
@@ -5086,7 +5101,7 @@ function restoreDatasetPlan(parsed){
   entry('archive','Historical report archive',ARCHIVE_KEY,r.archive,present('archive')?r.archive.length+' archived report(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; archive will be emptied'}),
   entry('outages','Outage and fault register',FAULT_KEY,r.outages,present('outages')?r.outages.length+' record(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; register will be emptied'}),
   entry('equipment','Equipment inspections',EQUIPMENT_KEY,r.equipment,present('equipment')?r.equipment.length+' record(s)':'missing',{raw:JSON.stringify([]),text:'missing from backup; inspections will be emptied'}),
-  entry('alertSettings','Alert settings',ALERT_SETTINGS_KEY,r.alertSettings,present('alertSettings')?'low allowance '+r.alertSettings.lowAllowanceMinutes+' min, imbalance '+r.alertSettings.phaseImbalancePercent+'%, breaker sounds '+(r.alertSettings.breakerSounds===false?'off':'on')+', animations '+(r.alertSettings.animations===false?'off':'on'):'missing',{raw:JSON.stringify({lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true,animations:true}),text:'missing from backup; default settings will be used'}),
+  entry('alertSettings','Alert settings',ALERT_SETTINGS_KEY,r.alertSettings,present('alertSettings')?'low allowance '+r.alertSettings.lowAllowanceMinutes+' min, imbalance '+r.alertSettings.phaseImbalancePercent+'%, breaker sounds '+(r.alertSettings.breakerSounds===false?'off':'on')+', animations '+(r.alertSettings.animations===false?'off':'on')+', greeting name '+(normalizeGreetingName(r.alertSettings.greetingName)||'none'):'missing',{raw:JSON.stringify({lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true,animations:true,greetingName:'Emuejevoke'}),text:'missing from backup; default settings will be used'}),
   entry('substationName','Substation name',SUBSTATION_SETTINGS_KEY,present('substationName')?{name:r.substationName}:undefined,present('substationName')?r.substationName:'missing',{text:'missing from backup; default name will be used'}),
   entry('feederNames','Feeder names',FEEDER_NAMES_KEY,r.feederNames,present('feederNames')?Object.keys(r.feederNames).length+' name(s)':'missing',{text:'missing from backup; default names will be used'}),
   entry('feederAllowances','Feeder allowances',FEEDER_ALLOWANCES_KEY,r.feederAllowances,present('feederAllowances')?(r.feederAllowances.version===2?Object.keys(r.feederAllowances.current).length+' allowance(s), '+r.feederAllowances.history.length+' history entry/entries':Object.keys(r.feederAllowances).length+' legacy allowance(s)'):'missing',{text:'missing from backup; default allowances will be used'}),
@@ -5739,11 +5754,11 @@ equipmentRecords=loadEquipmentRecords();
 
 
 const ALERT_SETTINGS_KEY='bedc_substation_alert_settings_v1';
-let alertSettings={lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true,animations:true};
+let alertSettings={lowAllowanceMinutes:60,phaseImbalancePercent:20,breakerSounds:true,animations:true,greetingName:'Emuejevoke'};
 function loadAlertSettings(){
  const stored=readStoredJson(ALERT_SETTINGS_KEY);
  if(stored.missing||!stored.ok)return alertSettings;
- if(isPlainObject(stored.value))return {...alertSettings,...stored.value,breakerSounds:stored.value.breakerSounds!==false,animations:stored.value.animations!==false};
+ if(isPlainObject(stored.value))return {...alertSettings,...stored.value,breakerSounds:stored.value.breakerSounds!==false,animations:stored.value.animations!==false,greetingName:normalizeGreetingName(stored.value.greetingName)};
  rejectStoredShape(ALERT_SETTINGS_KEY,stored.raw);return alertSettings;
 }
 function renderBreakerSoundSettings(message){
@@ -5768,8 +5783,21 @@ function saveAnimationSettings(){
  renderAnimationSettings(ok?undefined:'Could not save the animations setting. Export a backup and free up device storage.');
  if(ok)showToast('Animations '+(animationsEnabled()?'on':'off'));
 }
+function renderGreetingNameSettings(message){
+ const input=$('greetingNameInput'),status=$('greetingNameStatus'),name=greetingName();
+ if(input&&document.activeElement!==input)input.value=name;
+ if(status)status.textContent=message||(name?'Current greeting name: '+name:'No greeting name set. The greeting will show without a name.');
+}
+function saveGreetingNameSettings(){
+ const name=normalizeGreetingName($('greetingNameInput').value);
+ alertSettings={...alertSettings,greetingName:name};
+ const ok=writeStored(ALERT_SETTINGS_KEY,alertSettings);
+ if(ok){const input=$('greetingNameInput');if(input)input.value=name;renderHeaderClock();}
+ renderGreetingNameSettings(ok?'Greeting name saved.':'Could not save the greeting name. Export a backup and free up device storage.');
+ if(ok)showToast(name?'Greeting name saved':'Greeting name cleared');
+}
 function saveAlertSettings(){
- alertSettings={...alertSettings,lowAllowanceMinutes:Number($('lowAllowanceThreshold').value)||60,phaseImbalancePercent:Number($('phaseImbalanceThreshold').value)||20,breakerSounds:breakerSoundsEnabled(),animations:animationsEnabled()};
+ alertSettings={...alertSettings,lowAllowanceMinutes:Number($('lowAllowanceThreshold').value)||60,phaseImbalancePercent:Number($('phaseImbalanceThreshold').value)||20,breakerSounds:breakerSoundsEnabled(),animations:animationsEnabled(),greetingName:greetingName()};
  const ok=writeStored(ALERT_SETTINGS_KEY,alertSettings);
  $('alertSettingsStatus').textContent=ok?'Alert settings saved on this device.':(storageStale.has(ALERT_SETTINGS_KEY)?'Newer records were saved in another tab or view and were not overwritten. Reload the latest records using the warning at the top of the page.':storageBlocked.has(ALERT_SETTINGS_KEY)?'Damaged saved alert settings are protected and were not overwritten. See the warning at the top of the page.':'Could not save. Export a backup and free up device storage.');
  renderOperationalAlerts();
@@ -6115,10 +6143,14 @@ $('lowAllowanceThreshold').value=String(alertSettings.lowAllowanceMinutes);
 $('phaseImbalanceThreshold').value=String(alertSettings.phaseImbalancePercent);
 $('breakerSoundToggle').addEventListener('change',saveBreakerSoundSettings);
 $('animationsToggle').addEventListener('change',saveAnimationSettings);
+$('saveGreetingNameBtn').addEventListener('click',saveGreetingNameSettings);
+$('greetingNameInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();saveGreetingNameSettings();}});
 $('testBreakerOnSoundBtn').onclick=()=>playBreakerSound('ON',{force:true});
 $('testBreakerOffSoundBtn').onclick=()=>playBreakerSound('OFF',{force:true});
 renderBreakerSoundSettings();
 renderAnimationSettings();
+renderGreetingNameSettings();
+renderHeaderClock();
 loadOffDutyData();loadDiagramSettings();loadFeederSchedules();suspendIneligibleSchedules();refreshFeederModel();renderTopologySettings();renderScheduleSettings();syncFeederSelects();renderOffDutyControls();
 syncOperationalNotifications();
 setInterval(()=>{syncOperationalNotifications();},60000);

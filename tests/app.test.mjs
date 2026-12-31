@@ -282,7 +282,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'normalizeFeederSchedules', 'defaultScheduleDataset', 'loadFeederSchedules', 'saveFeederSchedules',
     'scheduleHistory', 'scheduleVersionAt', 'schedulePendingVersion', 'scheduleStateAt', 'nextScheduleHourBoundary',
     'scheduleHourLabel', 'scheduleSummaryText', 'renderScheduleSettings', 'saveScheduleSettings', 'suspendIneligibleSchedules', 'normalizeOffDutyData', 'loadOffDutyData', 'saveOffDutyData', 'currentOffDutyPeriod', 'isOffDutyPaused', 'isOffDutyAt', 'offDutyIntervals', 'offDutyOverlapMs', 'activeDurationMs', 'offDutyBannerText', 'renderOffDutyControls', 'resumeOverrideReasons', 'scheduleSegmentsForDate', 'scheduleSegments',
-    'isScheduleIntervention', 'scheduleCandidateForSegment', 'animationsEnabled', 'applyAnimationSettings', 'showToast', 'diagramStateChanged', 'diagramConductorClass', 'breakerSoundsEnabled', 'playBreakerSound', 'queueAutomaticBreakerSound', 'flushPendingAutomaticBreakerSounds', 'reconcileScheduleAutomation', 'normalizeTimeline',
+    'isScheduleIntervention', 'scheduleCandidateForSegment', 'animationsEnabled', 'applyAnimationSettings', 'showToast', 'normalizeGreetingName', 'greetingName', 'timeOfDayGreeting', 'diagramStateChanged', 'diagramConductorClass', 'breakerSoundsEnabled', 'playBreakerSound', 'queueAutomaticBreakerSound', 'flushPendingAutomaticBreakerSounds', 'reconcileScheduleAutomation', 'normalizeTimeline',
     'duplicateEventPairs', 'eventIsBeforeCandidate',
     'stateBeforeEvent', 'allowanceUsedBeforeEvent', 'overrideRequirementsForEvents',
     'validateTimelineChange', 'validateSwitchEvent', 'validateEventDeletion',
@@ -2147,7 +2147,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive', 'saveReportToArchive',
-    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'normalizeOffDutyData', 'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'normalizeOffDutyData', 'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'normalizeGreetingName', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -3078,7 +3078,7 @@ test('older backup restore clears missing sections only through the explicit pla
   assert.equal(store.get(RESTORE_KEYS.outages), '[]');
   assert.equal(store.get(RESTORE_KEYS.equipment), '[]');
   assert.deepEqual(JSON.parse(store.get(RESTORE_KEYS.alertSettings)),
-    { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true, animations: true });
+    { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true, animations: true, greetingName: 'Emuejevoke' });
   for (const id of ['substationName', 'feederNames', 'feederAllowances', 'topology']) {
     assert.equal(store.has(RESTORE_KEYS[id]), false, `${id} cleared to default`);
   }
@@ -6405,7 +6405,7 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   };
   vm.createContext(sandbox);
   vm.runInContext(
-    ['timeOfDayGreeting', 'headerClockState', 'renderHeaderClock'].map((name) => extractFunction(indexHtml, name)).join('\n'),
+    ['normalizeGreetingName', 'greetingName', 'timeOfDayGreeting', 'headerClockState', 'renderHeaderClock'].map((name) => extractFunction(indexHtml, name)).join('\n'),
     sandbox,
   );
 
@@ -6435,13 +6435,18 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.deepEqual([eighteen.handX, eighteen.handY], [22, 60], '18:00 hand points left');
   assert.equal(eighteen.trailPath, 'M 60 9 A 51 51 0 1 1 9 60');
 
-  assert.equal(at(0, 0).greeting, 'Good morning');
-  assert.equal(at(11, 59).greeting, 'Good morning');
-  assert.equal(at(12, 0).greeting, 'Good afternoon');
-  assert.equal(at(15, 59).greeting, 'Good afternoon');
-  assert.equal(at(16, 0).greeting, 'Good evening');
-  assert.equal(at(23, 59).greeting, 'Good evening');
-  assert.doesNotMatch(at(9).greeting, /Emuejevoke|Night/, 'greeting has no name or night-shift wording');
+  assert.equal(at(0, 0).greeting, 'Good morning, Emuejevoke');
+  assert.equal(at(11, 59).greeting, 'Good morning, Emuejevoke');
+  assert.equal(at(12, 0).greeting, 'Good afternoon, Emuejevoke');
+  assert.equal(at(15, 59).greeting, 'Good afternoon, Emuejevoke');
+  assert.equal(at(16, 0).greeting, 'Good evening, Emuejevoke');
+  assert.equal(at(23, 59).greeting, 'Good evening, Emuejevoke');
+  assert.doesNotMatch(at(9).greeting, /Night/, 'greeting has no night-shift wording');
+  assert.equal(sandbox.timeOfDayGreeting(new Date(2026, 11, 29, 9), '  Ada   Lovelace '), 'Good morning, Ada Lovelace', 'custom name is trimmed and whitespace collapsed');
+  assert.equal(sandbox.timeOfDayGreeting(new Date(2026, 11, 29, 13), '   '), 'Good afternoon', 'cleared name leaves greeting without comma');
+  assert.equal(sandbox.timeOfDayGreeting(new Date(2026, 11, 29, 18), '<img src=x onerror=alert(1)>'), 'Good evening, <img src=x onerror=alert(1)>', 'name stays plain text for textContent rendering');
+  assert.equal(sandbox.normalizeGreetingName(undefined), 'Emuejevoke', 'missing name defaults to Emuejevoke');
+  assert.equal(sandbox.normalizeGreetingName('x'.repeat(60)).length, 40, 'name length is capped');
 
   const late = at(23, 59);
   assert.equal(late.angleDegrees, 359.75);
@@ -6456,7 +6461,7 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.equal(element('headerDigitalClockWrap').attributes['aria-label'],
     'Current time 23:59:59 West Africa Time on Tuesday, 29 December 2026');
   assert.match(element('headerClock').attributes['aria-label'], /23:59:59 on Tuesday, 29 December 2026/);
-  assert.equal(element('dashboardGreeting').textContent, 'Good evening');
+  assert.equal(element('dashboardGreeting').textContent, 'Good evening, Emuejevoke');
   assert.notEqual(element('headerClockTrail').attributes.d, '');
 
   sandbox.renderHeaderClock(new Date(2026, 11, 30, 0, 0, 0));
@@ -6472,11 +6477,11 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.equal(element('headerDigitalClock').textContent, '00:00:00', 'digital clock resets at midnight');
   assert.equal(element('headerDigitalClock').attributes.datetime, '2026-12-30T00:00:00');
   assert.match(element('headerClockTitle').textContent, /00:00:00 on Wednesday, 30 December 2026/);
-  assert.equal(element('dashboardGreeting').textContent, 'Good morning', 'greeting becomes morning across midnight');
+  assert.equal(element('dashboardGreeting').textContent, 'Good morning, Emuejevoke', 'greeting becomes morning across midnight');
   sandbox.renderHeaderClock(new Date(2026, 11, 30, 12, 0, 0));
-  assert.equal(element('dashboardGreeting').textContent, 'Good afternoon', 'greeting updates while app stays open');
+  assert.equal(element('dashboardGreeting').textContent, 'Good afternoon, Emuejevoke', 'greeting updates while app stays open');
   sandbox.renderHeaderClock(new Date(2026, 11, 30, 16, 0, 0));
-  assert.equal(element('dashboardGreeting').textContent, 'Good evening');
+  assert.equal(element('dashboardGreeting').textContent, 'Good evening, Emuejevoke');
 });
 
 test('dashboard hero embeds switchgear background with gradient shade and fallback', () => {
@@ -6770,7 +6775,10 @@ test('full animation package: setting, flow, breaker, toast and transitions', ()
   assert.match(html, /\.dashboard-hero-sweep\{[^}]*animation:heroSweep 6s/);
   assert.match(html, /id="dashboardGreeting"/);
   assert.match(html, /\.dashboard-greeting\.greeting-change\{animation:greetingChange/);
-  assert.doesNotMatch(html, /Good (morning|afternoon|evening), Emuejevoke|Night shift, Emuejevoke/);
+  assert.match(html, /id="greetingNameInput"[^>]*value="Emuejevoke"[^>]*maxlength="40"/);
+  assert.match(html, /<label for="greetingNameInput">Greeting name/);
+  assert.match(html, /id="saveGreetingNameBtn"/);
+  assert.doesNotMatch(html, /Night shift/);
   assert.match(html, /\.page-panel\.page-enter\{animation:pageEnter/);
   assert.match(html, /\.menu-tab\.active\{transform:translateY\(-1px\)\}/);
   assert.match(html, /button:not\(:disabled\):active\{transform:scale\(\.96\)\}/);
@@ -6798,4 +6806,21 @@ test('full animation package: setting, flow, breaker, toast and transitions', ()
   const olderBackup = structuredClone(sampleBackup);
   delete olderBackup.records.alertSettings.animations;
   assert.equal(on.validateBackup(olderBackup), true, 'older backup without animations still restores');
+  const withName = structuredClone(sampleBackup);
+  withName.records.alertSettings.greetingName = 'Ada Lovelace';
+  assert.equal(on.validateBackup(withName), true, 'backup keeps greeting name');
+  const clearedName = structuredClone(sampleBackup);
+  clearedName.records.alertSettings.greetingName = '';
+  assert.equal(on.validateBackup(clearedName), true, 'backup keeps cleared greeting name');
+  const invalidName = structuredClone(sampleBackup);
+  invalidName.records.alertSettings.greetingName = 42;
+  assert.throws(() => on.validateBackup(invalidName), /alert settings section is invalid/);
+  const olderNoName = structuredClone(sampleBackup);
+  delete olderNoName.records.alertSettings.greetingName;
+  assert.equal(on.validateBackup(olderNoName), true, 'older backup without greeting name still restores');
+  assert.equal(on.greetingName(), 'Emuejevoke', 'default greeting name');
+  const custom = loadAppFunctions({}, { alertSettings: { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true, animations: true, greetingName: '  Ada   Lovelace ' } });
+  assert.equal(custom.greetingName(), 'Ada Lovelace', 'saved custom name is normalized');
+  const cleared = loadAppFunctions({}, { alertSettings: { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true, animations: true, greetingName: '' } });
+  assert.equal(cleared.greetingName(), '', 'cleared name stays cleared');
 });
