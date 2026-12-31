@@ -230,7 +230,7 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .sld-label{font-size:9.5px;font-weight:800;fill:#24465c}
 .sld-small{font-size:8.5px;fill:#6b7f8d}
 .sld-state{font-size:8px;font-weight:900;letter-spacing:.02em}
-.sld-availability{font-size:8px;font-weight:900;fill:#0b6e63;letter-spacing:.01em}
+.sld-availability{font-size:10.5px;font-weight:900;fill:#0b6e63;letter-spacing:.01em}
 .sld-zone{font-size:8.5px;font-weight:900;letter-spacing:.12em;fill:#7b8f9c;stroke:none}
 .sld-operable{cursor:pointer}
 .sld-operable:focus{outline:none}
@@ -1692,7 +1692,7 @@ function diagramAvailabilityTotals(){
 function diagramAvailabilityText(x,y,id,availability){
  if(!availability||!Object.prototype.hasOwnProperty.call(availability,id))return '';
  const value=fmtAvailability(availability[id]);
- return `<text class="sld-availability" x="${x}" y="${y}" text-anchor="middle">Availability</text><text class="sld-availability" data-diagram-availability="${id}" x="${x}" y="${y+12}" text-anchor="middle">${value}</text>`;
+ return `<text class="sld-availability" x="${x}" y="${y}" text-anchor="middle">Availability</text><text class="sld-availability" data-diagram-availability="${id}" x="${x}" y="${y+15}" text-anchor="middle">${value}</text>`;
 }
 function buildSingleLineDiagramSvg(options){
  options=options||{};
@@ -1713,10 +1713,10 @@ function buildSingleLineDiagramSvg(options){
  const positions=entities.length<=1?[180]:entities.length===2?(actual.length===1&&isolators.length===1?[145,292]:[110,250]):entities.length===3?(actual.length===2?[48,145,265]:[70,180,290]):[48,128,232,312];
  entities.forEach((entity,i)=>{entity.x=positions[i]||180;});
  const actualX=new Map(entities.filter(e=>e.type==='actual').map(e=>[e.item.index,e.x]));
- const height=actual.length?636:356;
+ const height=actual.length===2?682:actual.length?636:356;
  let svg=`<svg class="sld-svg" viewBox="0 0 360 ${height}" role="img" aria-label="Substation single line diagram">`;
  svg+=`<rect x="8" y="8" width="344" height="274" rx="15" fill="#eef6f8" stroke="#cfe0e8" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="27">SWITCHYARD · 33kV</text>`;
- if(actual.length)svg+=`<rect x="8" y="292" width="344" height="322" rx="15" fill="#f4f7fa" stroke="#d7e3eb" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="311">CONTROL ROOM · 11kV</text>`;
+ if(actual.length)svg+=`<rect x="8" y="292" width="344" height="${actual.length===2?368:322}" rx="15" fill="#f4f7fa" stroke="#d7e3eb" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="311">CONTROL ROOM · 11kV</text>`;
  svg+=`<line ${diagramConductorClass(supplyOn)} x1="26" y1="62" x2="334" y2="62" stroke="${lineColour(supplyOn)}" stroke-width="5" stroke-linecap="round"/>`;
  svg+=diagramText(26,44,diagramLabelLines(supplyName,24,1),'sld-label',13,'start');
  svg+=`<text class="sld-state" x="334" y="42" text-anchor="end" fill="${supplyOn?'#087a4b':'#c2413a'}">LOG: SUPPLY ${supplyOn?'ON':'OFF'}</text>`;
@@ -1733,10 +1733,10 @@ function buildSingleLineDiagramSvg(options){
    svg+=`<line ${diagramConductorClass(live)} x1="${x}" y1="140" x2="${x}" y2="202" stroke="${lineColour(live)}" stroke-width="4"/>`;
    svg+=`<path d="M${x-7} 190l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
    const lines=diagramLabelLines(feeder.name,11,3);
-   svg+=diagramText(x,214,lines,'sld-label',13);
-   const isolatorStateY=214+lines.length*13+1;
+   svg+=diagramText(x,208,lines,'sld-label',12);
+   const isolatorStateY=208+lines.length*12+1;
    svg+=`<text class="sld-state" x="${x}" y="${isolatorStateY}" text-anchor="middle" fill="${live?'#087a4b':closed?'#b77900':'#718391'}">${closed?(live?'LOG: ON':'LOG: CLOSED'):'LOG: OFF'}</text>`;
-   svg+=diagramAvailabilityText(x,isolatorStateY+13,feeder.id,availability);
+   svg+=diagramAvailabilityText(x,isolatorStateY+14,feeder.id,availability);
   }else{
    const item=entity.item,transformer=settings.transformers[item.index];
    svg+=`<line ${diagramConductorClass(supplyOn)} x1="${x}" y1="62" x2="${x}" y2="114" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
@@ -1774,11 +1774,11 @@ function buildSingleLineDiagramSvg(options){
     svg+=`<line ${diagramConductorClass(live)} x1="${fx}" y1="458" x2="${fx}" y2="506" stroke="${lineColour(live)}" stroke-width="4"/>`;
     svg+=`<path d="M${fx-7} 494l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
     const lines=diagramLabelLines(feeder.name,actual.length===2?9:11,actual.length===2?4:3);
-    svg+=diagramText(fx,522,lines,'sld-label',11);
-    const stateY=522+lines.length*11+3;
+    svg+=diagramText(fx,516,lines,'sld-label',11);
+    const stateY=516+lines.length*11+3;
     const stateLines=closedFeeder?(live?['LOG: ON','ENERGISED']:['LOG: CLOSED','NO SUPPLY']):['LOG: OFF','OPEN'];
     svg+=diagramText(fx,stateY,stateLines,'sld-state',12);
-    svg+=diagramAvailabilityText(fx,stateY+25,feeder.id,availability);
+    svg+=diagramAvailabilityText(fx,stateY+27+(actual.length===2?((item.index+i)%2)*44:0),feeder.id,availability);
    });
   }
   if(actual.length===2){
