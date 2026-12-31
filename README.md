@@ -1,10 +1,16 @@
 # BEDC Substation Logbook PWA
 
+## Full animation package
+
+The logbook now has motion throughout the interface. Energised single line diagram conductors show animated amber energy flow and turn still grey when de-energised, breaker and Isolator blades move when their state changes, Dashboard and feeder cards enter in sequence with the allowance donut filling, tab panels fade and slide in, the Dashboard hero has a slow light sweep and a time-of-day greeting (Good morning from midnight to 11:59 AM, Good afternoon from 12:00 PM to 3:59 PM and Good evening from 4:00 PM, updating while the app stays open, with a Settings Greeting name field, default Emuejevoke, that can be edited or cleared to show the greeting without a name), confirmation boxes scale in, buttons press down, only critical alerts pulse, a saved-record message slides up after successful switching and settings saves, and a new Log record briefly glows. Settings has an Animations switch, on by default; turning it off stops the nonessential motion, including Start New Day confetti, and the phone reduced-motion setting is respected. Motion pauses while the app is hidden. Records, calculations and final displayed values are unchanged, and the animations preference and greeting name are stored with the existing alert settings in backups; older backups without them restore with animations on and the greeting name Emuejevoke.
+
+This web update uses PWA cache v90 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the scrollable tab menu arrows, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+
 ## Scrollable tab menu arrows
 
 The logbook tab menu now shows left and right arrows in reserved spaces at both edges to indicate that more tabs can be reached by scrolling, especially on mobile. Tab text scrolls only inside the middle area and fades as it approaches either edge, so it never passes underneath an arrow. The arrow on a finished side becomes faint and disabled, and tapping an arrow scrolls the tabs. Records, calculations, storage and backup format are unchanged.
 
-This web update uses PWA cache v89 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+This web update used PWA cache v89 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
 
 ## Single line diagram availability totals
 

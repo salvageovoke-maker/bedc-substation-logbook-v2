@@ -224,7 +224,13 @@ function loadAppFunctions(loadData = {}, options = {}) {
     },
     substationShortName: () => 'Orogun ISS',
     BACKUP_REMINDER_DAYS: 7,
-    alertSettings: options.alertSettings || { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true },
+    alertSettings: options.alertSettings || { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true, animations: true },
+    lastDiagramBreakerStates: {},
+    dashboardEntrancePending: true,
+    logEntrancePending: true,
+    highlightLogEventId: '',
+    appToastTimer: null,
+    document: undefined,
     BREAKER_SOUND_SOURCES: { ON: 'data:audio/mpeg;base64,AA==', OFF: 'data:audio/mpeg;base64,AA==' },
     operationSoundsReady: false,
     automaticBreakerSoundsSuppressed: false,
@@ -276,7 +282,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'normalizeFeederSchedules', 'defaultScheduleDataset', 'loadFeederSchedules', 'saveFeederSchedules',
     'scheduleHistory', 'scheduleVersionAt', 'schedulePendingVersion', 'scheduleStateAt', 'nextScheduleHourBoundary',
     'scheduleHourLabel', 'scheduleSummaryText', 'renderScheduleSettings', 'saveScheduleSettings', 'suspendIneligibleSchedules', 'normalizeOffDutyData', 'loadOffDutyData', 'saveOffDutyData', 'currentOffDutyPeriod', 'isOffDutyPaused', 'isOffDutyAt', 'offDutyIntervals', 'offDutyOverlapMs', 'activeDurationMs', 'offDutyBannerText', 'renderOffDutyControls', 'resumeOverrideReasons', 'scheduleSegmentsForDate', 'scheduleSegments',
-    'isScheduleIntervention', 'scheduleCandidateForSegment', 'breakerSoundsEnabled', 'playBreakerSound', 'queueAutomaticBreakerSound', 'flushPendingAutomaticBreakerSounds', 'reconcileScheduleAutomation', 'normalizeTimeline',
+    'isScheduleIntervention', 'scheduleCandidateForSegment', 'animationsEnabled', 'applyAnimationSettings', 'showToast', 'normalizeGreetingName', 'greetingName', 'timeOfDayGreeting', 'diagramStateChanged', 'diagramConductorClass', 'breakerSoundsEnabled', 'playBreakerSound', 'queueAutomaticBreakerSound', 'flushPendingAutomaticBreakerSounds', 'reconcileScheduleAutomation', 'normalizeTimeline',
     'duplicateEventPairs', 'eventIsBeforeCandidate',
     'stateBeforeEvent', 'allowanceUsedBeforeEvent', 'overrideRequirementsForEvents',
     'validateTimelineChange', 'validateSwitchEvent', 'validateEventDeletion',
@@ -2088,7 +2094,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -2141,7 +2147,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive', 'saveReportToArchive',
-    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'normalizeOffDutyData', 'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'normalizeOffDutyData', 'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'normalizeGreetingName', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -3072,7 +3078,7 @@ test('older backup restore clears missing sections only through the explicit pla
   assert.equal(store.get(RESTORE_KEYS.outages), '[]');
   assert.equal(store.get(RESTORE_KEYS.equipment), '[]');
   assert.deepEqual(JSON.parse(store.get(RESTORE_KEYS.alertSettings)),
-    { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true });
+    { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true, animations: true, greetingName: 'Emuejevoke' });
   for (const id of ['substationName', 'feederNames', 'feederAllowances', 'topology']) {
     assert.equal(store.has(RESTORE_KEYS[id]), false, `${id} cleared to default`);
   }
@@ -3298,7 +3304,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
 });
 
 
@@ -3396,7 +3402,7 @@ test('service worker opens instantly from cache and refreshes the page in backgr
   let releaseFetch;
   const delayed = loadServiceWorker({
     fetchImpl: () => new Promise((resolve) => { releaseFetch = () => resolve(delayed.makeResponse('new page')); }),
-    initialCaches: { 'bedc-substation-logbook-pwa-v89': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v90': { [indexUrl]: 'cached page' } },
   });
   const { responsePromise, waits } = delayed.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
   const instant = await Promise.race([
@@ -3407,14 +3413,14 @@ test('service worker opens instantly from cache and refreshes the page in backgr
   releaseFetch();
   await Promise.all(waits);
   assert.equal(
-    delayed.cacheStore.get('bedc-substation-logbook-pwa-v89').get(indexUrl).body,
+    delayed.cacheStore.get('bedc-substation-logbook-pwa-v90').get(indexUrl).body,
     'new page',
     'background refresh updates the cached shell for the next open',
   );
 
   const failing = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v89': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v90': { [indexUrl]: 'cached page' } },
   });
   const fallback = await failing.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -3431,7 +3437,7 @@ test('service worker first install without cache waits for network and then cach
   const response = await fresh.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(response.body, 'first page');
   assert.equal(
-    fresh.cacheStore.get('bedc-substation-logbook-pwa-v89').get(indexUrl).body,
+    fresh.cacheStore.get('bedc-substation-logbook-pwa-v90').get(indexUrl).body,
     'first page',
     'awaited first-install response populates the shell cache',
   );
@@ -3455,7 +3461,7 @@ test('service worker background refresh cannot overwrite a newer shell or recrea
       const body = releases.length === 0 ? 'slow older page' : 'fast newer page';
       releases.push(() => resolve(sw.makeResponse(body)));
     }),
-    initialCaches: { 'bedc-substation-logbook-pwa-v89': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v90': { [indexUrl]: 'cached page' } },
   });
   const first = sw.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
   const second = sw.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
@@ -3463,11 +3469,11 @@ test('service worker background refresh cannot overwrite a newer shell or recrea
   assert.equal((await second.responsePromise).body, 'cached page');
   releases[1]();
   await Promise.all(second.waits);
-  assert.equal(sw.cacheStore.get('bedc-substation-logbook-pwa-v89').get(indexUrl).body, 'fast newer page');
+  assert.equal(sw.cacheStore.get('bedc-substation-logbook-pwa-v90').get(indexUrl).body, 'fast newer page');
   releases[0]();
   await Promise.all(first.waits);
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v89').get(indexUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v90').get(indexUrl).body,
     'fast newer page',
     'slow earlier refresh does not overwrite the newer shell',
   );
@@ -3475,16 +3481,16 @@ test('service worker background refresh cannot overwrite a newer shell or recrea
   let releaseDeleted;
   const deleted = loadServiceWorker({
     fetchImpl: () => new Promise((resolve) => { releaseDeleted = () => resolve(deleted.makeResponse('late page')); }),
-    initialCaches: { 'bedc-substation-logbook-pwa-v89': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v90': { [indexUrl]: 'cached page' } },
   });
   const pending = deleted.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal((await pending.responsePromise).body, 'cached page');
   // A newer worker activated and deleted this cache while the refresh ran.
-  deleted.cacheStore.delete('bedc-substation-logbook-pwa-v89');
+  deleted.cacheStore.delete('bedc-substation-logbook-pwa-v90');
   releaseDeleted();
   await Promise.all(pending.waits);
   assert.equal(
-    deleted.cacheStore.has('bedc-substation-logbook-pwa-v89'),
+    deleted.cacheStore.has('bedc-substation-logbook-pwa-v90'),
     false,
     'background refresh does not recreate a cache deleted by a newer worker',
   );
@@ -3494,12 +3500,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v89': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v90': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v89').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v90').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -3523,18 +3529,18 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v89').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v90').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v89',
+    'bedc-substation-logbook-pwa-v90',
   ]);
   assert.equal(sw.self.claimed, true);
 
   const versionReplies = [];
   await sw.dispatchLifecycle('message', { data: { type: 'GET_VERSION' }, ports: [{ postMessage: (data) => versionReplies.push(data) }] });
-  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v89' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v90' }]);
   await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
   assert.equal(sw.self.skipWaitingCalls, 1);
 });
@@ -3662,7 +3668,7 @@ function loadPwaFunctions({ capacitor = null } = {}) {
 test('PWA update notice activates waiting worker and reloads only once', async () => {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v89' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v90' }); } };
   let updateCalls = 0;
   const registrationListeners = {};
   const registration = {
@@ -3687,7 +3693,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 
   const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
   assert.ok(banner, 'waiting worker shows an update notice');
-  assert.match(banner.children[0].textContent, /newer version.*update v89/);
+  assert.match(banner.children[0].textContent, /newer version.*update v90/);
   assert.equal(updateCalls, 1, 'checks for updates on load');
   assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
   pwa.documentListeners.visibilitychange();
@@ -3716,7 +3722,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 async function setupPwaUpdate() {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v89' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v90' }); } };
   const registration = {
     waiting: waitingWorker,
     installing: null,
@@ -3784,7 +3790,7 @@ test('PWA update confirm coalesces a successor worker into one consent', async (
     addEventListener(type, handler) { this.listeners[type] = handler; },
     postMessage(message, ports) {
       successorMessages.push(message);
-      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v89' });
+      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v90' });
     },
   };
   registration.installing = successor;
@@ -4520,7 +4526,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -4575,7 +4581,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v89/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v90/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -4697,7 +4703,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -5284,7 +5290,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
 
   const elements = {};
   const makeElement = () => ({
@@ -5594,7 +5600,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
 });
 
 
@@ -5646,7 +5652,7 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
 });
 
 const scheduleTime = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
@@ -6335,7 +6341,7 @@ test('Off Duty resume override reasons and backup history are validated', () => 
   assert.match(indexHtml, /id="dashboardOffDutyBanner"/);
   assert.match(indexHtml, /id="logOffDutyBanner"/);
   assert.match(indexHtml, /id="offDutyResumeModal"/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
 });
 
 
@@ -6379,7 +6385,7 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.match(html, /@media\(max-width:560px\)\{header\{padding:15px 12px\}[\s\S]*?\.header-clock\{width:112px;height:112px\}/);
   assert.match(html, /@media\(max-width:380px\)\{header\{padding:14px 10px\}\.header-inner\{gap:8px\}\.header-clock\{width:112px;height:112px\}/);
   assert.match(html, /headerClockTimer=setInterval\(\(\)=>renderHeaderClock\(\),1000\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
 
   const elements = new Map();
   const element = (id) => {
@@ -6399,7 +6405,7 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   };
   vm.createContext(sandbox);
   vm.runInContext(
-    ['headerClockState', 'renderHeaderClock'].map((name) => extractFunction(indexHtml, name)).join('\n'),
+    ['normalizeGreetingName', 'greetingName', 'timeOfDayGreeting', 'headerClockState', 'renderHeaderClock'].map((name) => extractFunction(indexHtml, name)).join('\n'),
     sandbox,
   );
 
@@ -6429,6 +6435,19 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.deepEqual([eighteen.handX, eighteen.handY], [22, 60], '18:00 hand points left');
   assert.equal(eighteen.trailPath, 'M 60 9 A 51 51 0 1 1 9 60');
 
+  assert.equal(at(0, 0).greeting, 'Good morning, Emuejevoke');
+  assert.equal(at(11, 59).greeting, 'Good morning, Emuejevoke');
+  assert.equal(at(12, 0).greeting, 'Good afternoon, Emuejevoke');
+  assert.equal(at(15, 59).greeting, 'Good afternoon, Emuejevoke');
+  assert.equal(at(16, 0).greeting, 'Good evening, Emuejevoke');
+  assert.equal(at(23, 59).greeting, 'Good evening, Emuejevoke');
+  assert.doesNotMatch(at(9).greeting, /Night/, 'greeting has no night-shift wording');
+  assert.equal(sandbox.timeOfDayGreeting(new Date(2026, 11, 29, 9), '  Ada   Lovelace '), 'Good morning, Ada Lovelace', 'custom name is trimmed and whitespace collapsed');
+  assert.equal(sandbox.timeOfDayGreeting(new Date(2026, 11, 29, 13), '   '), 'Good afternoon', 'cleared name leaves greeting without comma');
+  assert.equal(sandbox.timeOfDayGreeting(new Date(2026, 11, 29, 18), '<img src=x onerror=alert(1)>'), 'Good evening, <img src=x onerror=alert(1)>', 'name stays plain text for textContent rendering');
+  assert.equal(sandbox.normalizeGreetingName(undefined), 'Emuejevoke', 'missing name defaults to Emuejevoke');
+  assert.equal(sandbox.normalizeGreetingName('x'.repeat(60)).length, 40, 'name length is capped');
+
   const late = at(23, 59);
   assert.equal(late.angleDegrees, 359.75);
   assert.deepEqual([late.handX, late.handY], [59.834, 22]);
@@ -6442,6 +6461,7 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.equal(element('headerDigitalClockWrap').attributes['aria-label'],
     'Current time 23:59:59 West Africa Time on Tuesday, 29 December 2026');
   assert.match(element('headerClock').attributes['aria-label'], /23:59:59 on Tuesday, 29 December 2026/);
+  assert.equal(element('dashboardGreeting').textContent, 'Good evening, Emuejevoke');
   assert.notEqual(element('headerClockTrail').attributes.d, '');
 
   sandbox.renderHeaderClock(new Date(2026, 11, 30, 0, 0, 0));
@@ -6457,6 +6477,11 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.equal(element('headerDigitalClock').textContent, '00:00:00', 'digital clock resets at midnight');
   assert.equal(element('headerDigitalClock').attributes.datetime, '2026-12-30T00:00:00');
   assert.match(element('headerClockTitle').textContent, /00:00:00 on Wednesday, 30 December 2026/);
+  assert.equal(element('dashboardGreeting').textContent, 'Good morning, Emuejevoke', 'greeting becomes morning across midnight');
+  sandbox.renderHeaderClock(new Date(2026, 11, 30, 12, 0, 0));
+  assert.equal(element('dashboardGreeting').textContent, 'Good afternoon, Emuejevoke', 'greeting updates while app stays open');
+  sandbox.renderHeaderClock(new Date(2026, 11, 30, 16, 0, 0));
+  assert.equal(element('dashboardGreeting').textContent, 'Good evening, Emuejevoke');
 });
 
 test('dashboard hero embeds switchgear background with gradient shade and fallback', () => {
@@ -6477,7 +6502,7 @@ test('dashboard hero embeds switchgear background with gradient shade and fallba
   assert.match(html, /id="dashboardOpenLoad">View Load Readings<\/button>/);
   assert.match(html, /id="dashboardDailyReport">Daily Report<\/button>/);
   assert.doesNotMatch(html, /controlsoft\.ca|arc-it\.com|engicont\.com/, 'preview website photos are not used');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
 });
 
 
@@ -6487,7 +6512,7 @@ test('dashboard single line diagram topology, states and settings', () => {
   assert.match(html, /id="dashboardSingleLineDiagram"/);
   assert.match(html, /Substation Single Line Diagram/);
   assert.doesNotMatch(html, /33kV VT|33kV CT|T-off Isolator|stroke-dasharray="4 4"/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
 
   const sandbox = { console };
   vm.createContext(sandbox);
@@ -6500,11 +6525,12 @@ test('dashboard single line diagram topology, states and settings', () => {
     function feederEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
     function feederName(id){return feederNames[id]||id;}
     let diagramSettings=null;
+    const lastDiagramBreakerStates={};
   `, sandbox);
   vm.runInContext([
     'defaultDiagramSettings','validTransformerMva','normalizeDiagramSettings',
     'isDiagramIsolatorFeederName','diagramTopology','diagramEnergisation',
-    'diagramLabelLines','diagramText','diagramBreaker','fmtAvailability','diagramAvailabilityText','buildSingleLineDiagramSvg'
+    'diagramLabelLines','diagramText','diagramStateChanged','diagramBreaker','diagramConductorClass','fmtAvailability','diagramAvailabilityText','buildSingleLineDiagramSvg'
   ].map((name) => extractFunction(indexHtml, name)).join('\n'), sandbox);
   sandbox.diagramSettings = sandbox.defaultDiagramSettings();
 
@@ -6667,7 +6693,7 @@ test('diagram availability totals match Calculate availability for the operation
   assert.match(html, /availability=diagramAvailabilityTotals\(\)/);
   assert.match(html, /querySelectorAll\('\[data-diagram-availability\]'\)/);
   assert.match(html, /Math\.floor\(Date\.now\(\)\/60000\)/, 'diagram availability refreshes each minute');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
 });
 
 test('scrollable tab menu arrows stay outside the fading tab viewport', () => {
@@ -6706,5 +6732,95 @@ test('scrollable tab menu arrows stay outside the fading tab viewport', () => {
   assert.match(html, /\.menu-scroll-arrow:disabled\{opacity:\.22/);
   assert.match(html, /viewport\.addEventListener\('scroll',updateMenuTabsScrollControls,\{passive:true\}\)/);
   assert.match(html, /ensureMenuTabVisible\(\$\(which\+'Tab'\)\)/, 'active tab is kept visible');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v89/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
+});
+
+
+test('full animation package: setting, flow, breaker, toast and transitions', () => {
+  const on = loadAppFunctions();
+  assert.equal(on.animationsEnabled(), true, 'animations default on');
+  const legacy = loadAppFunctions({}, {
+    alertSettings: { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true },
+  });
+  assert.equal(legacy.animationsEnabled(), true, 'older settings without animations default on');
+  const off = loadAppFunctions({}, {
+    alertSettings: { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true, animations: false },
+  });
+  assert.equal(off.animationsEnabled(), false);
+
+  assert.match(on.diagramConductorClass(true), /sld-conductor energised/);
+  assert.match(on.diagramConductorClass(false), /sld-conductor de-energised/);
+  assert.equal(on.diagramStateChanged('feeder-11a', true), false, 'first render does not animate');
+  assert.equal(on.diagramStateChanged('feeder-11a', true), false, 'unchanged rerender does not animate');
+  assert.equal(on.diagramStateChanged('feeder-11a', false), true, 'state change animates');
+  const breaker = on.diagramBreaker(100, 100, true, '', '', false, 'feeder-11a');
+  assert.match(breaker, /sld-breaker closed sld-breaker-changed/);
+  assert.match(breaker, /sld-breaker-blade/);
+  assert.match(breaker, /fill="#d92d20"/, 'closed breaker stays red');
+
+  const svg = on.buildSingleLineDiagramSvg({
+    supplyName: 'Abraka 33kV feeder', supplyOn: true,
+    states: { '11a': true, '11b': false },
+    settings: on.defaultDiagramSettings(), paused: false,
+    availability: { '33': 3600000, '11a': 3600000, '11b': 0 },
+  });
+  assert.match(svg, /sld-conductor energised/, 'energised conductors carry flow class');
+  assert.match(svg, /sld-conductor de-energised/, 'dead conductors stay still grey');
+
+  const html = read('index.html');
+  assert.match(html, /id="animationsToggle"/);
+  assert.match(html, /<h3>Animations<\/h3>/);
+  assert.match(html, /\.sld-conductor\.energised\{[^}]*animation:sldFlow/);
+  assert.match(html, /@keyframes sldFlow\{to\{stroke-dashoffset:-12\}\}/);
+  assert.match(html, /\.dashboard-hero-sweep\{[^}]*animation:heroSweep 6s/);
+  assert.match(html, /id="dashboardGreeting"/);
+  assert.match(html, /\.dashboard-greeting\.greeting-change\{animation:greetingChange/);
+  assert.match(html, /id="greetingNameInput"[^>]*value="Emuejevoke"[^>]*maxlength="40"/);
+  assert.match(html, /<label for="greetingNameInput">Greeting name/);
+  assert.match(html, /id="saveGreetingNameBtn"/);
+  assert.doesNotMatch(html, /Night shift/);
+  assert.match(html, /\.page-panel\.page-enter\{animation:pageEnter/);
+  assert.match(html, /\.menu-tab\.active\{transform:translateY\(-1px\)\}/);
+  assert.match(html, /button:not\(:disabled\):active\{transform:scale\(\.96\)\}/);
+  assert.match(html, /\.app-dialog\{animation:dialogIn/);
+  assert.match(html, /\.alert-item\.critical\{animation:criticalPulse/);
+  assert.doesNotMatch(html, /\.alert-item\{[^}]*animation:/, 'normal alerts do not pulse');
+  assert.match(html, /function showToast\(message\)/);
+  assert.match(html, /showToast\(feederName\(id\)\+' switched '\+action\)/);
+  assert.match(html, /log-item-new/);
+  assert.match(html, /dashboardEntrancePending/);
+  assert.match(html, /donut-enter/);
+  assert.match(html, /body\.animations-off \*/);
+  assert.match(html, /body\.animations-paused \*/);
+  assert.match(html, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.match(html, /if\(!animationsEnabled\(\)\)return;\s*\n\s*if\(window\.matchMedia&&window\.matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\)return;/, 'confetti respects switch and reduced motion');
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v90/);
+  assert.match(read('README.md'), /## Full animation package/);
+
+  const withAnimationsOff = structuredClone(sampleBackup);
+  withAnimationsOff.records.alertSettings.animations = false;
+  assert.equal(on.validateBackup(withAnimationsOff), true, 'backup keeps animations preference');
+  const invalidAnimations = structuredClone(sampleBackup);
+  invalidAnimations.records.alertSettings.animations = 'yes';
+  assert.throws(() => on.validateBackup(invalidAnimations), /alert settings section is invalid/);
+  const olderBackup = structuredClone(sampleBackup);
+  delete olderBackup.records.alertSettings.animations;
+  assert.equal(on.validateBackup(olderBackup), true, 'older backup without animations still restores');
+  const withName = structuredClone(sampleBackup);
+  withName.records.alertSettings.greetingName = 'Ada Lovelace';
+  assert.equal(on.validateBackup(withName), true, 'backup keeps greeting name');
+  const clearedName = structuredClone(sampleBackup);
+  clearedName.records.alertSettings.greetingName = '';
+  assert.equal(on.validateBackup(clearedName), true, 'backup keeps cleared greeting name');
+  const invalidName = structuredClone(sampleBackup);
+  invalidName.records.alertSettings.greetingName = 42;
+  assert.throws(() => on.validateBackup(invalidName), /alert settings section is invalid/);
+  const olderNoName = structuredClone(sampleBackup);
+  delete olderNoName.records.alertSettings.greetingName;
+  assert.equal(on.validateBackup(olderNoName), true, 'older backup without greeting name still restores');
+  assert.equal(on.greetingName(), 'Emuejevoke', 'default greeting name');
+  const custom = loadAppFunctions({}, { alertSettings: { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true, animations: true, greetingName: '  Ada   Lovelace ' } });
+  assert.equal(custom.greetingName(), 'Ada Lovelace', 'saved custom name is normalized');
+  const cleared = loadAppFunctions({}, { alertSettings: { lowAllowanceMinutes: 60, phaseImbalancePercent: 20, breakerSounds: true, animations: true, greetingName: '' } });
+  assert.equal(cleared.greetingName(), '', 'cleared name stays cleared');
 });
