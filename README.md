@@ -2,7 +2,7 @@
 
 ## Bigger diagram availability text
 
-The single line diagram availability labels and hours/minutes totals are larger, including the 33kV supply total, so they are easier to read on a phone. Label spacing was adjusted, and in the two-incomer layout neighbouring feeder availability labels are staggered so they do not overlap. Records, calculations, storage and backup format are unchanged.
+The single line diagram availability labels and hours/minutes totals are larger, including the 33kV supply total, so they are easier to read on a phone. Label spacing was adjusted, and in the two-incomer layout neighbouring feeder availability labels are staggered so they do not overlap. The tab strip also gained small vertical padding so the top of the highlighted active menu button is no longer clipped on mobile. Records, calculations, storage and backup format are unchanged.
 
 This web update uses PWA cache v91 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the full animation package and greeting, the scrollable tab menu arrows, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
 

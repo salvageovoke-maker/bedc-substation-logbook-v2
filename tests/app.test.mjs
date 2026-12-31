@@ -6753,6 +6753,8 @@ test('scrollable tab menu arrows stay outside the fading tab viewport', () => {
   assert.match(html, /\.menu-scroll-arrow:disabled\{opacity:\.22/);
   assert.match(html, /viewport\.addEventListener\('scroll',updateMenuTabsScrollControls,\{passive:true\}\)/);
   assert.match(html, /ensureMenuTabVisible\(\$\(which\+'Tab'\)\)/, 'active tab is kept visible');
+  assert.match(html, /\.menu-tabs\{[^}]*padding:3px 2px/, 'tab strip has vertical padding so the lifted active tab is not clipped');
+  assert.match(html, /\.menu-tab\.active\{transform:translateY\(-1px\)\}/, 'active tab lift is preserved');
   assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v91/);
 });
 
