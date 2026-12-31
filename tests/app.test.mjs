@@ -6435,14 +6435,12 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.deepEqual([eighteen.handX, eighteen.handY], [22, 60], '18:00 hand points left');
   assert.equal(eighteen.trailPath, 'M 60 9 A 51 51 0 1 1 9 60');
 
-  assert.equal(at(4, 59).greeting, 'Good evening');
-  assert.equal(at(5, 0).greeting, 'Good morning');
+  assert.equal(at(0, 0).greeting, 'Good morning');
   assert.equal(at(11, 59).greeting, 'Good morning');
   assert.equal(at(12, 0).greeting, 'Good afternoon');
-  assert.equal(at(16, 59).greeting, 'Good afternoon');
-  assert.equal(at(17, 0).greeting, 'Good evening');
+  assert.equal(at(15, 59).greeting, 'Good afternoon');
+  assert.equal(at(16, 0).greeting, 'Good evening');
   assert.equal(at(23, 59).greeting, 'Good evening');
-  assert.equal(at(0, 0).greeting, 'Good evening');
   assert.doesNotMatch(at(9).greeting, /Emuejevoke|Night/, 'greeting has no name or night-shift wording');
 
   const late = at(23, 59);
@@ -6474,12 +6472,10 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.equal(element('headerDigitalClock').textContent, '00:00:00', 'digital clock resets at midnight');
   assert.equal(element('headerDigitalClock').attributes.datetime, '2026-12-30T00:00:00');
   assert.match(element('headerClockTitle').textContent, /00:00:00 on Wednesday, 30 December 2026/);
-  assert.equal(element('dashboardGreeting').textContent, 'Good evening', 'greeting stays evening across midnight');
-  sandbox.renderHeaderClock(new Date(2026, 11, 30, 5, 0, 0));
-  assert.equal(element('dashboardGreeting').textContent, 'Good morning', 'greeting updates while app stays open');
+  assert.equal(element('dashboardGreeting').textContent, 'Good morning', 'greeting becomes morning across midnight');
   sandbox.renderHeaderClock(new Date(2026, 11, 30, 12, 0, 0));
-  assert.equal(element('dashboardGreeting').textContent, 'Good afternoon');
-  sandbox.renderHeaderClock(new Date(2026, 11, 30, 17, 0, 0));
+  assert.equal(element('dashboardGreeting').textContent, 'Good afternoon', 'greeting updates while app stays open');
+  sandbox.renderHeaderClock(new Date(2026, 11, 30, 16, 0, 0));
   assert.equal(element('dashboardGreeting').textContent, 'Good evening');
 });
 

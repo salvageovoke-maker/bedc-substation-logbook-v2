@@ -2293,8 +2293,8 @@ function timeOfDayGreeting(value=new Date()){
  const date=value instanceof Date?new Date(value.getTime()):new Date(value);
  const current=Number.isNaN(date.getTime())?new Date():date;
  const hour=current.getHours();
- if(hour>=5&&hour<12)return 'Good morning';
- if(hour>=12&&hour<17)return 'Good afternoon';
+ if(hour<12)return 'Good morning';
+ if(hour<16)return 'Good afternoon';
  return 'Good evening';
 }
 function headerClockState(value=new Date()){
