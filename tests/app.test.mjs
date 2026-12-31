@@ -6405,7 +6405,7 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   };
   vm.createContext(sandbox);
   vm.runInContext(
-    ['headerClockState', 'renderHeaderClock'].map((name) => extractFunction(indexHtml, name)).join('\n'),
+    ['timeOfDayGreeting', 'headerClockState', 'renderHeaderClock'].map((name) => extractFunction(indexHtml, name)).join('\n'),
     sandbox,
   );
 
@@ -6435,6 +6435,16 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.deepEqual([eighteen.handX, eighteen.handY], [22, 60], '18:00 hand points left');
   assert.equal(eighteen.trailPath, 'M 60 9 A 51 51 0 1 1 9 60');
 
+  assert.equal(at(4, 59).greeting, 'Good evening');
+  assert.equal(at(5, 0).greeting, 'Good morning');
+  assert.equal(at(11, 59).greeting, 'Good morning');
+  assert.equal(at(12, 0).greeting, 'Good afternoon');
+  assert.equal(at(16, 59).greeting, 'Good afternoon');
+  assert.equal(at(17, 0).greeting, 'Good evening');
+  assert.equal(at(23, 59).greeting, 'Good evening');
+  assert.equal(at(0, 0).greeting, 'Good evening');
+  assert.doesNotMatch(at(9).greeting, /Emuejevoke|Night/, 'greeting has no name or night-shift wording');
+
   const late = at(23, 59);
   assert.equal(late.angleDegrees, 359.75);
   assert.deepEqual([late.handX, late.handY], [59.834, 22]);
@@ -6448,6 +6458,7 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.equal(element('headerDigitalClockWrap').attributes['aria-label'],
     'Current time 23:59:59 West Africa Time on Tuesday, 29 December 2026');
   assert.match(element('headerClock').attributes['aria-label'], /23:59:59 on Tuesday, 29 December 2026/);
+  assert.equal(element('dashboardGreeting').textContent, 'Good evening');
   assert.notEqual(element('headerClockTrail').attributes.d, '');
 
   sandbox.renderHeaderClock(new Date(2026, 11, 30, 0, 0, 0));
@@ -6463,6 +6474,13 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.equal(element('headerDigitalClock').textContent, '00:00:00', 'digital clock resets at midnight');
   assert.equal(element('headerDigitalClock').attributes.datetime, '2026-12-30T00:00:00');
   assert.match(element('headerClockTitle').textContent, /00:00:00 on Wednesday, 30 December 2026/);
+  assert.equal(element('dashboardGreeting').textContent, 'Good evening', 'greeting stays evening across midnight');
+  sandbox.renderHeaderClock(new Date(2026, 11, 30, 5, 0, 0));
+  assert.equal(element('dashboardGreeting').textContent, 'Good morning', 'greeting updates while app stays open');
+  sandbox.renderHeaderClock(new Date(2026, 11, 30, 12, 0, 0));
+  assert.equal(element('dashboardGreeting').textContent, 'Good afternoon');
+  sandbox.renderHeaderClock(new Date(2026, 11, 30, 17, 0, 0));
+  assert.equal(element('dashboardGreeting').textContent, 'Good evening');
 });
 
 test('dashboard hero embeds switchgear background with gradient shade and fallback', () => {
@@ -6754,6 +6772,9 @@ test('full animation package: setting, flow, breaker, toast and transitions', ()
   assert.match(html, /\.sld-conductor\.energised\{[^}]*animation:sldFlow/);
   assert.match(html, /@keyframes sldFlow\{to\{stroke-dashoffset:-12\}\}/);
   assert.match(html, /\.dashboard-hero-sweep\{[^}]*animation:heroSweep 6s/);
+  assert.match(html, /id="dashboardGreeting"/);
+  assert.match(html, /\.dashboard-greeting\.greeting-change\{animation:greetingChange/);
+  assert.doesNotMatch(html, /Good (morning|afternoon|evening), Emuejevoke|Night shift, Emuejevoke/);
   assert.match(html, /\.page-panel\.page-enter\{animation:pageEnter/);
   assert.match(html, /\.menu-tab\.active\{transform:translateY\(-1px\)\}/);
   assert.match(html, /button:not\(:disabled\):active\{transform:scale\(\.96\)\}/);
