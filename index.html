@@ -36,7 +36,7 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .card:nth-child(1){--panel:#173b5e;background:#173b5e}
 .card:nth-child(2){--panel:#174d49;background:#174d49}
  .card:nth-child(3){--panel:#44345f;background:#44345f}
-/* Soft 3D Log feeder cards (cache v97): darker pastel cards scoped to the
+/* Soft 3D Log feeder cards (cache v98): darker pastel cards scoped to the
    Log tab only. Other tabs and buttons keep their existing styles. */
 #feederCards{gap:22px;padding:6px 4px 20px}
 #feederCards > .card{position:relative;--panel:#7fb2ec;background:linear-gradient(145deg,#7fb2ec,#3f7fc4);border:1px solid rgba(255,255,255,.65);border-radius:22px;color:#10243a;box-shadow:0 26px 46px rgba(16,36,58,.52),0 10px 18px rgba(16,36,58,.38),inset 0 2px 0 rgba(255,255,255,.85),inset 0 -4px 0 rgba(16,36,58,.22)}
@@ -61,11 +61,11 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 /* Subtle gloss: light sheen on the top half of each ON/OFF button. */
 #feederCards > .card .control button::before{content:"";position:absolute;left:4%;right:4%;top:3px;height:46%;border-radius:13px 13px 50% 50%;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.06));pointer-events:none}
 #feederCards > .card .control button:disabled::before{opacity:.3}
-#feederCards > .card .btn-on{background:linear-gradient(145deg,#ff8a7a,#e5483d);color:#ffffff;box-shadow:0 -4px 7px rgba(16,36,58,.46),0 6px 0 #8f1d14,0 7px 10px rgba(217,45,32,.26),inset 0 2px 3px rgba(0,0,0,.15)}
-#feederCards > .card .btn-off{background:linear-gradient(145deg,#2ec98a,#0f9d63);color:#ffffff;box-shadow:0 -4px 7px rgba(16,36,58,.46),0 6px 0 #0b5f2d,0 7px 10px rgba(18,138,67,.26),inset 0 2px 3px rgba(0,0,0,.15)}
+#feederCards > .card .btn-on{background:linear-gradient(145deg,#ff8a7a,#e5483d);color:#ffffff;box-shadow:0 -4px 7px rgba(16,36,58,.18),0 6px 0 #8f1d14,0 7px 10px rgba(217,45,32,.22),inset 0 2px 3px rgba(0,0,0,.06)}
+#feederCards > .card .btn-off{background:linear-gradient(145deg,#2ec98a,#0f9d63);color:#ffffff;box-shadow:0 -4px 7px rgba(16,36,58,.18),0 6px 0 #0b5f2d,0 7px 10px rgba(18,138,67,.22),inset 0 2px 3px rgba(0,0,0,.06)}
 #feederCards > .card .control button:not(:disabled):active{transform:translateY(5px)}
-#feederCards > .card .btn-on:not(:disabled):active{box-shadow:0 -3px 7px rgba(16,36,58,.32),0 1px 0 #8f1d14,0 5px 9px rgba(16,36,58,.28),inset 0 2px 4px rgba(0,0,0,.20)}
-#feederCards > .card .btn-off:not(:disabled):active{box-shadow:0 -3px 7px rgba(16,36,58,.32),0 1px 0 #0b5f2d,0 5px 9px rgba(16,36,58,.28),inset 0 2px 4px rgba(0,0,0,.20)}
+#feederCards > .card .btn-on:not(:disabled):active{box-shadow:0 -3px 7px rgba(16,36,58,.14),0 1px 0 #8f1d14,0 5px 9px rgba(16,36,58,.20),inset 0 2px 4px rgba(0,0,0,.10)}
+#feederCards > .card .btn-off:not(:disabled):active{box-shadow:0 -3px 7px rgba(16,36,58,.14),0 1px 0 #0b5f2d,0 5px 9px rgba(16,36,58,.20),inset 0 2px 4px rgba(0,0,0,.10)}
 #feederCards > .card .control button:disabled{opacity:.42;filter:saturate(.35);cursor:not-allowed;box-shadow:0 2px 0 rgba(16,36,58,.28),inset 0 1px 0 rgba(255,255,255,.5)}
 body.animations-off #feederCards > .card .control button{transition:none!important}
 .card h2{font-size:16px;margin:0 0 4px}.sub{font-size:12px;color:#b7c7d3}
