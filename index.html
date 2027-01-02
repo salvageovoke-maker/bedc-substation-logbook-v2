@@ -36,35 +36,36 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .card:nth-child(1){--panel:#173b5e;background:#173b5e}
 .card:nth-child(2){--panel:#174d49;background:#174d49}
  .card:nth-child(3){--panel:#44345f;background:#44345f}
-/* Soft 3D Log feeder cards (cache v94): strong pastel cards scoped to the
+/* Soft 3D Log feeder cards (cache v95): darker pastel cards scoped to the
    Log tab only. Other tabs and buttons keep their existing styles. */
 #feederCards{padding:4px 2px 10px}
-#feederCards > .card{position:relative;--panel:#bcd9ff;background:linear-gradient(145deg,#bcd9ff,#7fb2ec);border:1px solid rgba(255,255,255,.65);border-radius:22px;color:#10243a;box-shadow:0 12px 24px rgba(11,61,145,.24),0 3px 7px rgba(11,61,145,.16),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -4px 0 rgba(16,36,58,.22)}
-/* Subtle gloss: soft diagonal shine across the card, under all content. */
-#feederCards > .card::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 18%,rgba(255,255,255,.42) 38%,rgba(255,255,255,.10) 52%,transparent 68%);pointer-events:none}
+#feederCards > .card{position:relative;--panel:#7fb2ec;background:linear-gradient(145deg,#7fb2ec,#3f7fc4);border:1px solid rgba(255,255,255,.65);border-radius:22px;color:#10243a;box-shadow:0 12px 24px rgba(11,61,145,.24),0 3px 7px rgba(11,61,145,.16),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -4px 0 rgba(16,36,58,.22)}
+/* Subtle gloss: diagonal shine is a background layer only (z-index:0),
+   behind all card text, pills, donut and buttons (z-index:1). */
+#feederCards > .card::before{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;background:linear-gradient(115deg,transparent 18%,rgba(255,255,255,.42) 38%,rgba(255,255,255,.10) 52%,transparent 68%);pointer-events:none}
 #feederCards > .card > *{position:relative;z-index:1}
-#feederCards > .card:nth-child(2){--panel:#b8f0dc;background:linear-gradient(145deg,#b8f0dc,#72d6b5)}
-#feederCards > .card:nth-child(3){--panel:#ded2ff;background:linear-gradient(145deg,#ded2ff,#b49ae8)}
-#feederCards > .card:nth-child(4){--panel:#ffe0bd;background:linear-gradient(145deg,#ffe0bd,#ffb877)}
-#feederCards > .card:nth-child(5){--panel:#d7e2f0;background:linear-gradient(145deg,#d7e2f0,#a9bdd6)}
-#feederCards > .card .sub,#feederCards > .card .timer-info p{color:#334e68}
+#feederCards > .card:nth-child(2){--panel:#72d6b5;background:linear-gradient(145deg,#72d6b5,#2da87c)}
+#feederCards > .card:nth-child(3){--panel:#b49ae8;background:linear-gradient(145deg,#b49ae8,#7d5cc0)}
+#feederCards > .card:nth-child(4){--panel:#ffb877;background:linear-gradient(145deg,#ffb877,#e67e2e)}
+#feederCards > .card:nth-child(5){--panel:#a9bdd6;background:linear-gradient(145deg,#a9bdd6,#7189a8)}
+#feederCards > .card .sub,#feederCards > .card .timer-info p{color:#16283c}
 #feederCards > .card .timer-info strong{color:#10243a}
-#feederCards > .card .status{display:inline-flex;flex-wrap:wrap;background:rgba(255,255,255,.72);color:#10243a;border-radius:999px;padding:7px 12px;box-shadow:0 4px 9px rgba(11,61,145,.16),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(16,36,58,.16)}
+#feederCards > .card .status{display:inline-flex;flex-wrap:wrap;background:rgba(255,255,255,.82);color:#10243a;border-radius:999px;padding:7px 12px;box-shadow:0 4px 9px rgba(11,61,145,.16),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(16,36,58,.16)}
 #feederCards > .card .metrics{border-top-color:rgba(16,36,58,.20)}
-#feederCards > .card .metric small{color:#334e68}
-#feederCards > .card .donut{background:conic-gradient(var(--green) var(--progress,100%),rgba(255,255,255,.55) 0);box-shadow:0 6px 14px rgba(11,61,145,.18),inset 0 2px 4px rgba(11,61,145,.18)}
-#feederCards > .card .donut small{color:#334e68}
-#feederCards > .card .schedule-card-text{margin-top:15px;border-color:rgba(255,255,255,.65);background:rgba(255,255,255,.72);color:#17456e;box-shadow:0 3px 7px rgba(11,61,145,.14),inset 0 1px 0 rgba(255,255,255,.9)}
+#feederCards > .card .metric small{color:#16283c}
+#feederCards > .card .donut{background:conic-gradient(var(--green) var(--progress,100%),rgba(255,255,255,.65) 0);box-shadow:0 6px 14px rgba(11,61,145,.18),inset 0 2px 4px rgba(11,61,145,.18)}
+#feederCards > .card .donut small{color:#16283c}
+#feederCards > .card .schedule-card-text{margin-top:15px;border-color:rgba(255,255,255,.65);background:rgba(255,255,255,.82);color:#10243a;box-shadow:0 3px 7px rgba(11,61,145,.14),inset 0 1px 0 rgba(255,255,255,.9)}
 #feederCards > .card .control{gap:12px}
 #feederCards > .card .control button{position:relative;overflow:hidden;border-radius:18px;padding:15px 10px;font-size:16px;font-weight:900;letter-spacing:.02em}
 /* Subtle gloss: light sheen on the top half of each ON/OFF button. */
 #feederCards > .card .control button::before{content:"";position:absolute;left:4%;right:4%;top:3px;height:46%;border-radius:13px 13px 50% 50%;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.06));pointer-events:none}
 #feederCards > .card .control button:disabled::before{opacity:.3}
-#feederCards > .card .btn-on{background:linear-gradient(145deg,#2ec98a,#0f9d63);color:#ffffff;box-shadow:0 6px 0 #0a6e45,0 13px 20px rgba(15,157,99,.38),inset 0 2px 2px rgba(255,255,255,.55)}
-#feederCards > .card .btn-off{background:linear-gradient(145deg,#ff8a7a,#e5483d);color:#ffffff;box-shadow:0 6px 0 #a92c24,0 13px 20px rgba(229,72,61,.34),inset 0 2px 2px rgba(255,255,255,.55)}
+#feederCards > .card .btn-on{background:linear-gradient(145deg,#ff8a7a,#e5483d);color:#ffffff;box-shadow:0 6px 0 #a92c24,0 13px 20px rgba(229,72,61,.34),inset 0 2px 2px rgba(255,255,255,.55)}
+#feederCards > .card .btn-off{background:linear-gradient(145deg,#2ec98a,#0f9d63);color:#ffffff;box-shadow:0 6px 0 #0a6e45,0 13px 20px rgba(15,157,99,.38),inset 0 2px 2px rgba(255,255,255,.55)}
 #feederCards > .card .control button:not(:disabled):active{transform:translateY(5px)}
-#feederCards > .card .btn-on:not(:disabled):active{box-shadow:0 1px 0 #0a6e45,0 5px 10px rgba(15,157,99,.34),inset 0 2px 2px rgba(255,255,255,.45)}
-#feederCards > .card .btn-off:not(:disabled):active{box-shadow:0 1px 0 #a92c24,0 5px 10px rgba(229,72,61,.30),inset 0 2px 2px rgba(255,255,255,.45)}
+#feederCards > .card .btn-on:not(:disabled):active{box-shadow:0 1px 0 #a92c24,0 5px 10px rgba(229,72,61,.30),inset 0 2px 2px rgba(255,255,255,.45)}
+#feederCards > .card .btn-off:not(:disabled):active{box-shadow:0 1px 0 #0a6e45,0 5px 10px rgba(15,157,99,.34),inset 0 2px 2px rgba(255,255,255,.45)}
 #feederCards > .card .control button:disabled{opacity:.42;filter:saturate(.35);cursor:not-allowed;box-shadow:0 2px 0 rgba(16,36,58,.28),inset 0 1px 0 rgba(255,255,255,.5)}
 body.animations-off #feederCards > .card .control button{transition:none!important}
 .card h2{font-size:16px;margin:0 0 4px}.sub{font-size:12px;color:#b7c7d3}
