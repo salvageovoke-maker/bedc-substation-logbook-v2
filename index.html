@@ -44,10 +44,15 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
    behind all card text, pills, donut and buttons (z-index:1). */
 #feederCards > .card::before{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;background:linear-gradient(115deg,transparent 18%,rgba(255,255,255,.42) 38%,rgba(255,255,255,.10) 52%,transparent 68%);pointer-events:none}
 #feederCards > .card > *{position:relative;z-index:1}
-#feederCards > .card:nth-child(2){--panel:#72d6b5;background:linear-gradient(145deg,#72d6b5,#2da87c)}
-#feederCards > .card:nth-child(3){--panel:#b49ae8;background:linear-gradient(145deg,#b49ae8,#7d5cc0)}
-#feederCards > .card:nth-child(4){--panel:#ffb877;background:linear-gradient(145deg,#ffb877,#e67e2e)}
-#feederCards > .card:nth-child(5){--panel:#a9bdd6;background:linear-gradient(145deg,#a9bdd6,#7189a8)}
+#feederCards > .card.feeder-colour-supply{--panel:#7fb2ec;background:linear-gradient(145deg,#7fb2ec,#3f7fc4)}
+#feederCards > .card.feeder-colour-11a{--panel:#72d6b5;background:linear-gradient(145deg,#72d6b5,#2da87c)}
+#feederCards > .card.feeder-colour-11b{--panel:#b49ae8;background:linear-gradient(145deg,#b49ae8,#7d5cc0)}
+#feederCards > .card.feeder-colour-11c{--panel:#a9bdd6;background:linear-gradient(145deg,#a9bdd6,#7189a8)}
+#feederCards > .card.feeder-colour-11d{--panel:#c9d97a;background:linear-gradient(145deg,#c9d97a,#718c2a)}
+#feederCards > .card.feeder-colour-iso1{--panel:#ffb877;background:linear-gradient(145deg,#ffb877,#e67e2e)}
+#feederCards > .card.feeder-colour-iso2{--panel:#f9a8d4;background:linear-gradient(145deg,#f9a8d4,#c2417a)}
+#feederCards > .card.feeder-colour-iso3{--panel:#67e8f9;background:linear-gradient(145deg,#67e8f9,#0e7490)}
+#feederCards > .card.feeder-colour-iso4{--panel:#e7c39a;background:linear-gradient(145deg,#e7c39a,#9a3412)}
 #feederCards > .card .sub,#feederCards > .card .timer-info p{color:#16283c}
 #feederCards > .card .timer-info strong{color:#10243a}
 #feederCards > .card .status{display:inline-flex;flex-wrap:wrap;background:rgba(255,255,255,.82);color:#10243a;border-radius:999px;padding:7px 12px;box-shadow:0 4px 9px rgba(11,61,145,.16),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(16,36,58,.16)}
@@ -227,12 +232,15 @@ body.animations-off #feederCards > .card .control button{transition:none!importa
 .dashboard-grid{gap:11px}
 .dashboard-card{position:relative;overflow:hidden;min-height:124px;border:0;border-radius:15px;padding:16px 17px;color:#fff;box-shadow:0 9px 20px #18374a18}
 .dashboard-card:after{content:"";position:absolute;width:110px;height:110px;border:1px solid #ffffff25;border-radius:50%;right:-32px;top:-48px;box-shadow:0 0 0 14px #ffffff08,0 0 0 29px #ffffff06}
-.dashboard-card:nth-child(1){background:linear-gradient(135deg,#183d61,#23658b)}
-.dashboard-card:nth-child(2){background:linear-gradient(135deg,#14534f,#218c7b)}
-.dashboard-card:nth-child(3){background:linear-gradient(135deg,#40365f,#69538d)}
-.dashboard-card:nth-child(4){background:linear-gradient(135deg,#714326,#b66b35)}
-.dashboard-card:nth-child(4):after{width:132px;height:132px;right:-42px;top:-58px;box-shadow:0 0 0 16px #ffffff09,0 0 0 34px #ffffff06}
-.dashboard-card:nth-child(5){background:linear-gradient(135deg,#34465f,#526f91)}
+.dashboard-card.dashboard-colour-supply{background:linear-gradient(135deg,#183d61,#23658b)}
+ .dashboard-card.dashboard-colour-11a{background:linear-gradient(135deg,#14534f,#218c7b)}
+ .dashboard-card.dashboard-colour-11b{background:linear-gradient(135deg,#40365f,#69538d)}
+ .dashboard-card.dashboard-colour-11c{background:linear-gradient(135deg,#34465f,#526f91)}
+ .dashboard-card.dashboard-colour-11d{background:linear-gradient(135deg,#4a5a1a,#718c2a)}
+ .dashboard-card.dashboard-colour-iso1{background:linear-gradient(135deg,#714326,#b66b35)}
+ .dashboard-card.dashboard-colour-iso2{background:linear-gradient(135deg,#7a1f45,#c2417a)}
+ .dashboard-card.dashboard-colour-iso3{background:linear-gradient(135deg,#0b4a5e,#0e7490)}
+ .dashboard-card.dashboard-colour-iso4{background:linear-gradient(135deg,#5e2a12,#9a3412)}
 .dashboard-card:nth-child(5):after{width:92px;height:92px;right:18px;top:-35px;box-shadow:0 0 0 13px #ffffff09,0 0 0 27px #ffffff06}
 .dashboard-card h3{position:relative;z-index:1;color:#d8e8f0;font-size:11px;letter-spacing:.07em;text-transform:uppercase;margin:0 0 11px}
 .dashboard-status{position:relative;z-index:1;color:#fff;font-size:20px;letter-spacing:.01em}
@@ -248,10 +256,10 @@ body.animations-off #feederCards > .card .control button{transition:none!importa
 .sld-card{border:1px solid #dbe7ef;border-radius:16px;background:#f7fafc;overflow:hidden;box-shadow:0 5px 15px #17354b08}
 .sld-svg{display:block;width:100%;height:auto}
 .sld-svg text{font-family:inherit;paint-order:stroke;stroke:#f7fafc;stroke-width:3px;stroke-linejoin:round}
-.sld-label{font-size:9.5px;font-weight:800;fill:#24465c}
-.sld-small{font-size:8.5px;fill:#6b7f8d}
-.sld-state{font-size:8px;font-weight:900;letter-spacing:.02em}
-.sld-availability{font-size:10.5px;font-weight:900;fill:#0b6e63;letter-spacing:.01em}
+.sld-label{font-size:9.5px;font-weight:800;fill:#24465c;paint-order:stroke;stroke:#eef6f8;stroke-width:3px;stroke-linejoin:round}
+.sld-small{font-size:8.5px;fill:#6b7f8d;paint-order:stroke;stroke:#eef6f8;stroke-width:3px;stroke-linejoin:round}
+.sld-state{font-size:8px;font-weight:900;letter-spacing:.02em;paint-order:stroke;stroke:#eef6f8;stroke-width:3px;stroke-linejoin:round}
+.sld-availability{font-size:10.5px;font-weight:900;fill:#0b6e63;letter-spacing:.01em;paint-order:stroke;stroke:#eef6f8;stroke-width:3px;stroke-linejoin:round}
 .sld-zone{font-size:8.5px;font-weight:900;letter-spacing:.12em;fill:#7b8f9c;stroke:none}
 .sld-operable{cursor:pointer}
 .sld-operable:focus{outline:none}
@@ -963,6 +971,10 @@ body.animations-paused *,body.animations-paused *:before,body.animations-paused 
       <div id="topologySettingsHost"></div>
     </div>
     <div class="trend-card" style="margin-top:14px">
+      <div class="trend-card-head"><div><h3>33kV Isolator Feeder Configuration</h3><p>Configure up to four 33kV Isolator feeders on the same 33kV supply. Each Isolator feeder has only a name and an independent supply allowance. No incomer, transformer, band or regimented schedule applies to Isolator feeders.</p></div></div>
+      <div id="isolatorSettingsHost"></div>
+    </div>
+    <div class="trend-card" style="margin-top:14px">
       <div class="trend-card-head"><div><h3>Regimented Load Schedule</h3><p>Set the band and hourly ON/OFF schedule for each configured 11kV feeder. Isolators are excluded. Band and scheduled hours are for reference; the separate feeder allowance above still controls automatic ON.</p></div></div>
       <div id="scheduleSettingsHost"></div>
     </div>
@@ -1510,23 +1522,37 @@ const LEGACY_LOAD_MAP={
  '11c':{R:'out2aR',Y:'out2aY',B:'out2aB',energy:'out2aEnergy'},
  '11d':{R:'out2bR',Y:'out2bY',B:'out2bB',energy:'out2bEnergy'}
 };
-function loadFeederNames(){const result={...DEFAULT_FEEDER_NAMES,...Object.fromEntries(SLOT_DEFS.map(d=>[d.id,d.defaultName]))};const stored=readStoredJson(FEEDER_NAMES_KEY);if(stored.missing)return result;if(!stored.ok)return result;const v=stored.value;if(!isPlainObject(v)){rejectStoredShape(FEEDER_NAMES_KEY,stored.raw);return result;}for(const id of ['33','11a','11b','11c','11d'])if(typeof v[id]==='string'&&v[id].trim()&&v[id].length<=100)result[id]=v[id].trim();return result;}
+const ISOLATOR_DEFS=[
+ {id:'iso1',slot:1,defaultName:'Isolator Feeder 1',defaultAllowance:24},
+ {id:'iso2',slot:2,defaultName:'Isolator Feeder 2',defaultAllowance:24},
+ {id:'iso3',slot:3,defaultName:'Isolator Feeder 3',defaultAllowance:24},
+ {id:'iso4',slot:4,defaultName:'Isolator Feeder 4',defaultAllowance:24}
+];
+const ISOLATOR_LOAD_MAP={
+ 'iso1':{R:'iso1R',Y:'iso1Y',B:'iso1B',energy:'iso1Energy'},
+ 'iso2':{R:'iso2R',Y:'iso2Y',B:'iso2B',energy:'iso2Energy'},
+ 'iso3':{R:'iso3R',Y:'iso3Y',B:'iso3B',energy:'iso3Energy'},
+ 'iso4':{R:'iso4R',Y:'iso4Y',B:'iso4B',energy:'iso4Energy'}
+};
+const OPERATIONAL_FEEDER_IDS=['11a','11b','11c','11d','iso1','iso2','iso3','iso4'];
+const ALL_FEEDER_IDS=['33',...OPERATIONAL_FEEDER_IDS];
+function loadFeederNames(){const result={...DEFAULT_FEEDER_NAMES,...Object.fromEntries(SLOT_DEFS.map(d=>[d.id,d.defaultName])),...Object.fromEntries(ISOLATOR_DEFS.map(d=>[d.id,d.defaultName]))};const stored=readStoredJson(FEEDER_NAMES_KEY);if(stored.missing)return result;if(!stored.ok)return result;const v=stored.value;if(!isPlainObject(v)){rejectStoredShape(FEEDER_NAMES_KEY,stored.raw);return result;}for(const id of ALL_FEEDER_IDS)if(typeof v[id]==='string'&&v[id].trim()&&v[id].length<=100)result[id]=v[id].trim();return result;}
 let feederAllowanceHistory=[];
-function defaultFeederAllowances(){return {...LEGACY_ALLOWANCES,'11c':5,'11d':5};}
+function defaultFeederAllowances(){return {...LEGACY_ALLOWANCES,'11c':5,'11d':5,...Object.fromEntries(ISOLATOR_DEFS.map(d=>[d.id,d.defaultAllowance]))};}
 function normalizeFeederAllowances(value){
  const current=defaultFeederAllowances();let history=[];
  const validAllowance=v=>Number.isFinite(Number(v))&&Number(v)>=0.25&&Number(v)<=744;
  if(isPlainObject(value)&&value.version===2&&isPlainObject(value.current)&&Array.isArray(value.history)){
-  for(const id of ['11a','11b','11c','11d'])if(validAllowance(value.current[id]))current[id]=Number(value.current[id]);
-  history=value.history.filter(x=>isPlainObject(x)&&['11a','11b','11c','11d'].includes(x.feeder)&&validAllowance(x.allowance)&&Number.isFinite(x.effectiveAt)&&x.effectiveAt>=0).map((x,index)=>({id:typeof x.id==='string'&&x.id.trim()&&x.id.length<=128?x.id:'allowance-history-'+index,feeder:x.feeder,allowance:Number(x.allowance),effectiveAt:x.effectiveAt,order:Number.isFinite(x.order)?x.order:index}));
+  for(const id of OPERATIONAL_FEEDER_IDS)if(validAllowance(value.current[id]))current[id]=Number(value.current[id]);
+  history=value.history.filter(x=>isPlainObject(x)&&OPERATIONAL_FEEDER_IDS.includes(x.feeder)&&validAllowance(x.allowance)&&Number.isFinite(x.effectiveAt)&&x.effectiveAt>=0).map((x,index)=>({id:typeof x.id==='string'&&x.id.trim()&&x.id.length<=128?x.id:'allowance-history-'+index,feeder:x.feeder,allowance:Number(x.allowance),effectiveAt:x.effectiveAt,order:Number.isFinite(x.order)?x.order:index}));
  }else if(isPlainObject(value)){
   // Legacy flat allowances apply from the beginning of the stored timeline.
   // A later change is appended with its effective time, so earlier hours keep
   // the allowance that was in force then.
-  for(const id of ['11a','11b','11c','11d'])if(validAllowance(value[id]))current[id]=Number(value[id]);
+  for(const id of OPERATIONAL_FEEDER_IDS)if(validAllowance(value[id]))current[id]=Number(value[id]);
  }
  history.sort((a,b)=>a.effectiveAt-b.effectiveAt||a.order-b.order);
- for(const [index,id] of ['11a','11b','11c','11d'].entries()){
+ for(const [index,id] of OPERATIONAL_FEEDER_IDS.entries()){
   if(!history.some(x=>x.feeder===id))history.push({id:'allowance-baseline-'+id,feeder:id,allowance:current[id],effectiveAt:0,order:-100+index});
  }
  history.sort((a,b)=>a.effectiveAt-b.effectiveAt||a.order-b.order);
@@ -1537,8 +1563,8 @@ function loadFeederAllowances(){
  if(stored.missing||!stored.ok){const normalized=normalizeFeederAllowances(null);feederAllowanceHistory=normalized.history;return normalized.current;}
  const value=stored.value;
  const validAllowance=v=>Number.isFinite(Number(v))&&Number(v)>=0.25&&Number(v)<=744;
- const validCurrent=v=>isPlainObject(v)&&Object.entries(v).every(([id,allowance])=>['11a','11b','11c','11d'].includes(id)&&validAllowance(allowance));
- const validShape=isPlainObject(value)&&((value.version===2&&validCurrent(value.current)&&Array.isArray(value.history)&&value.history.every(x=>isPlainObject(x)&&['11a','11b','11c','11d'].includes(x.feeder)&&validAllowance(x.allowance)&&Number.isFinite(x.effectiveAt)&&x.effectiveAt>=0))||(value.version!==2&&value.current===undefined&&value.history===undefined&&validCurrent(value)));
+ const validCurrent=v=>isPlainObject(v)&&Object.entries(v).every(([id,allowance])=>OPERATIONAL_FEEDER_IDS.includes(id)&&validAllowance(allowance));
+ const validShape=isPlainObject(value)&&((value.version===2&&validCurrent(value.current)&&Array.isArray(value.history)&&value.history.every(x=>isPlainObject(x)&&OPERATIONAL_FEEDER_IDS.includes(x.feeder)&&validAllowance(x.allowance)&&Number.isFinite(x.effectiveAt)&&x.effectiveAt>=0))||(value.version!==2&&value.current===undefined&&value.history===undefined&&validCurrent(value)));
  if(!validShape){rejectStoredShape(FEEDER_ALLOWANCES_KEY,stored.raw);const normalized=normalizeFeederAllowances(null);feederAllowanceHistory=normalized.history;return normalized.current;}
  const normalized=normalizeFeederAllowances(value);
  feederAllowanceHistory=normalized.history;
@@ -1550,53 +1576,291 @@ function allowanceAt(id,time=Date.now(),history=feederAllowanceHistory,current=f
  if(effective)return Number(effective.allowance);
  if(entries.length)return Number(entries[0].allowance);
  const fallback=Number(current&&current[id]);
- return Number.isFinite(fallback)?fallback:Number((SLOT_DEFS.find(x=>x.id===id)||{}).defaultAllowance||5);
+ return Number.isFinite(fallback)?fallback:Number((SLOT_DEFS.find(x=>x.id===id)||ISOLATOR_DEFS.find(x=>x.id===id)||{}).defaultAllowance||5);
 }
 function currentAllowance(id){return allowanceAt(id,Date.now());}
 function feederAllowanceDataset(current=feederAllowances,history=feederAllowanceHistory){
  return normalizeFeederAllowances({version:2,current:{...current},history:JSON.parse(JSON.stringify(history||[]))});
 }
-function defaultTopology(){return {incomerCount:1,incomers:[{id:'inc1',name:'11kV Incomer 1',outgoingCount:2},{id:'inc2',name:'11kV Incomer 2',outgoingCount:2}]};}
+function defaultTopology(){return {incomerCount:1,incomers:[{id:'inc1',name:'11kV Incomer 1',outgoingCount:2},{id:'inc2',name:'11kV Incomer 2',outgoingCount:2}],isolators:{count:0}};}
+function normalizeTopology(value){
+ const base=defaultTopology();
+ if(!isPlainObject(value)||![1,2].includes(Number(value.incomerCount))||!Array.isArray(value.incomers))return null;
+ const count=Number(value.isolators?.count);
+ return {incomerCount:Number(value.incomerCount),incomers:base.incomers.map((d)=>{const x=value.incomers.find(z=>z&&z.id===d.id)||{};return {id:d.id,name:typeof x.name==='string'&&x.name.trim()?x.name.trim().slice(0,100):d.name,outgoingCount:Number(x.outgoingCount)===1?1:2};}),isolators:{count:Number.isInteger(count)?Math.max(0,Math.min(4,count)):0}};
+}
 function loadTopology(){
  const base=defaultTopology();
  const stored=readStoredJson(TOPOLOGY_KEY);
  if(stored.missing||!stored.ok)return base;
- const v=stored.value;
- if(!isPlainObject(v)||![1,2].includes(Number(v.incomerCount))||!Array.isArray(v.incomers)){rejectStoredShape(TOPOLOGY_KEY,stored.raw);return base;}
- return {incomerCount:Number(v.incomerCount),incomers:base.incomers.map((d)=>{const x=v.incomers.find(z=>z&&z.id===d.id)||{};return {id:d.id,name:typeof x.name==='string'&&x.name.trim()?x.name.trim():d.name,outgoingCount:Number(x.outgoingCount)===1?1:2};})};
+ const normalized=normalizeTopology(stored.value);
+ if(!normalized){rejectStoredShape(TOPOLOGY_KEY,stored.raw);return base;}
+ return normalized;
 }
 let topology=loadTopology();
 let feederNames=loadFeederNames();
 let feederAllowances=loadFeederAllowances();
-function activeOutgoing(){return SLOT_DEFS.filter(d=>d.incomer<=topology.incomerCount&&d.slot<=topology.incomers[d.incomer-1].outgoingCount).map(d=>({...d,name:feederNames[d.id]||d.defaultName,allowance:allowanceAt(d.id,Date.now())}));}
+function activeOutgoing(){return SLOT_DEFS.filter(d=>d.incomer<=topology.incomerCount&&d.slot<=topology.incomers[d.incomer-1].outgoingCount).map(d=>({...d,type:'11kv',name:feederNames[d.id]||d.defaultName,allowance:allowanceAt(d.id,Date.now())}));}
+function activeIsolators(topologyValue=topology,names=feederNames){
+ const count=Math.max(0,Math.min(4,Number(topologyValue?.isolators?.count)||0));
+ return ISOLATOR_DEFS.slice(0,count).map(d=>({...d,type:'isolator',name:names[d.id]||d.defaultName,allowance:allowanceAt(d.id,Date.now())}));
+}
+function isIsolatorFeeder(feeder){
+ const id=typeof feeder==='string'?feeder:feeder?.id;
+ return ISOLATOR_DEFS.some(d=>d.id===id);
+}
 function activeIncomers(){return topology.incomers.slice(0,topology.incomerCount);}
 function outgoingTableOrder(){return activeOutgoing().sort((a,b)=>a.incomer-b.incomer||(a.incomer===1?b.slot-a.slot:a.slot-b.slot));}
 function isIsolatorNamePair(incomerName,outgoingName){
  return String(incomerName||'').trim().toLowerCase()==='isolator'&&/(?:^|\s)isolator$/i.test(String(outgoingName||'').trim());
 }
-function isolatorOutgoingFeeders(){
- const incomers=activeIncomers();
- return activeOutgoing().filter(f=>isIsolatorNamePair(incomers[f.incomer-1]?.name,f.name));
-}
-function isIsolatorOutgoing(feeder){
- const id=typeof feeder==='string'?feeder:feeder?.id;
- return isolatorOutgoingFeeders().some(f=>f.id===id);
-}
-function isIsolatorIncomer(index){return isolatorOutgoingFeeders().some(f=>f.incomer===index+1);}
+function isolatorOutgoingFeeders(){return activeIsolators();}
+function isIsolatorOutgoing(feeder){return isIsolatorFeeder(feeder);}
+function isIsolatorIncomer(index){return false;}
 function isolatorLoadFields(){
- const fields=new Set();
- for(const f of isolatorOutgoingFeeders()){
-  fields.add(f.incomer===1?'incomer':'incomer2');
-  const map=LEGACY_LOAD_MAP[f.id];
-  if(map)['R','Y','B','energy'].forEach(key=>fields.add(map[key]));
- }
+ const fields=new Set(['legacyIsolatorIncomer1Energy','legacyIsolatorIncomer2Energy']);
+ for(const map of Object.values(ISOLATOR_LOAD_MAP))['R','Y','B','energy'].forEach(key=>fields.add(map[key]));
  return fields;
 }
 function isIsolatorLoadField(field){return isolatorLoadFields().has(field);}
-function feederName(id){if(id==='33')return feederNames['33']||DEFAULT_FEEDER_NAMES['33'];const f=activeOutgoing().find(x=>x.id===id)||SLOT_DEFS.find(x=>x.id===id);return f?(feederNames[id]||f.defaultName):'Unknown feeder';}
+function feederName(id){if(id==='33')return feederNames['33']||DEFAULT_FEEDER_NAMES['33'];const f=activeOutgoing().find(x=>x.id===id)||activeIsolators().find(x=>x.id===id)||SLOT_DEFS.find(x=>x.id===id)||ISOLATOR_DEFS.find(x=>x.id===id);return f?(feederNames[id]||f.defaultName):'Unknown feeder';}
 function feederEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function feederBaseName(id){return feederName(id).replace(/\s+feeder$/i,'').trim();}
 function feederBaseFromName(name){return String(name||'').replace(/\s+feeder$/i,'').trim();}
+
+function legacyIsolatorPairs(topologyValue,names){
+ const normalized=normalizeTopology(topologyValue);
+ if(!normalized)return [];
+ const pairs=[];
+ for(let incomer=1;incomer<=normalized.incomerCount;incomer++){
+  for(let slot=1;slot<=normalized.incomers[incomer-1].outgoingCount;slot++){
+   const def=SLOT_DEFS.find(d=>d.incomer===incomer&&d.slot===slot);
+   if(def&&isIsolatorNamePair(normalized.incomers[incomer-1].name,names?.[def.id]))pairs.push({...def,incomerName:normalized.incomers[incomer-1].name});
+  }
+ }
+ return pairs;
+}
+function migrateLegacyIsolatorRecords(input){
+ const validAllowance=v=>Number.isFinite(Number(v))&&Number(v)>=0.25&&Number(v)<=744;
+ const records=JSON.parse(JSON.stringify(input||{}));
+ const topologyValue=normalizeTopology(records.topology)||defaultTopology();
+ const names={...DEFAULT_FEEDER_NAMES,...Object.fromEntries(SLOT_DEFS.map(d=>[d.id,d.defaultName])),...Object.fromEntries(ISOLATOR_DEFS.map(d=>[d.id,d.defaultName])),...(isPlainObject(records.feederNames)?records.feederNames:{})};
+ const pairs=legacyIsolatorPairs(topologyValue,names);
+ const existingCount=Math.max(0,Math.min(4,Number(topologyValue.isolators?.count)||0));
+ if(!pairs.length){
+  return {changed:false,records:{...records,topology:topologyValue,feederNames:names},migrated:[],blockedCapacity:false};
+ }
+ if(existingCount+pairs.length>4){
+  return {changed:false,records:{...records,topology:topologyValue,feederNames:names},migrated:[],blockedCapacity:true};
+ }
+ const migrated=pairs.map((pair,index)=>({from:pair.id,to:ISOLATOR_DEFS[existingCount+index].id,incomer:pair.incomer,slot:pair.slot,name:names[pair.id]}));
+ const remap=new Map(migrated.map(item=>[item.from,item.to]));
+ const actualSlots=SLOT_DEFS.filter(def=>def.incomer<=topologyValue.incomerCount&&def.slot<=topologyValue.incomers[def.incomer-1].outgoingCount&&!remap.has(def.id));
+ const actualIncomerNames=[];
+ for(let incomer=1;incomer<=topologyValue.incomerCount;incomer++){
+  const remaining=actualSlots.filter(def=>def.incomer===incomer);
+  if(!remaining.length)continue;
+  let name=topologyValue.incomers[incomer-1].name;
+  if(String(name).trim().toLowerCase()==='isolator')name='11kV Incomer '+(actualIncomerNames.length+1);
+  actualIncomerNames.push(name);
+ }
+ const slotRemap=new Map(actualSlots.map((def,index)=>[def.id,SLOT_DEFS[index].id]));
+ for(const [from,to] of remap)slotRemap.set(from,to);
+ const incomerRemap=new Map();
+ let actualIndex=0;
+ for(let incomer=1;incomer<=topologyValue.incomerCount;incomer++){
+  if(actualSlots.some(def=>def.incomer===incomer)){actualIndex++;incomerRemap.set(incomer,actualIndex);}
+ }
+ const nextTopology={
+  incomerCount:Math.max(1,actualIncomerNames.length),
+  incomers:[0,1].map(index=>({
+   id:'inc'+(index+1),
+   name:actualIncomerNames[index]||('11kV Incomer '+(index+1)),
+   outgoingCount:index<actualIncomerNames.length?Math.max(1,Math.min(2,actualSlots.length-index*2)):2
+  })),
+  isolators:{count:existingCount+migrated.length}
+ };
+ if(!actualSlots.length){nextTopology.incomerCount=1;nextTopology.incomers[0].outgoingCount=1;}
+ const nextNames={...names};
+ for(const def of SLOT_DEFS)nextNames[def.id]=def.defaultName;
+ for(const def of actualSlots)nextNames[slotRemap.get(def.id)]=names[def.id];
+ for(const item of migrated)nextNames[item.to]=names[item.from];
+ const allowanceInput=isPlainObject(records.feederAllowances)?records.feederAllowances:{};
+ const allowanceCurrent=isPlainObject(allowanceInput.current)?allowanceInput.current:allowanceInput;
+ const nextCurrent={...defaultFeederAllowances()};
+ for(const def of SLOT_DEFS)nextCurrent[def.id]=def.defaultAllowance;
+ for(const id of OPERATIONAL_FEEDER_IDS){
+  const target=slotRemap.get(id);
+  if(target&&validAllowance(allowanceCurrent[id]))nextCurrent[target]=Number(allowanceCurrent[id]);
+  else if(!slotRemap.has(id)&&validAllowance(allowanceCurrent[id]))nextCurrent[id]=Number(allowanceCurrent[id]);
+ }
+ const nextHistory=(Array.isArray(allowanceInput.history)?allowanceInput.history:[])
+  .filter(entry=>isPlainObject(entry)&&OPERATIONAL_FEEDER_IDS.includes(entry.feeder))
+  .map(entry=>({...entry,feeder:slotRemap.get(entry.feeder)||entry.feeder}));
+ const nextAllowances=normalizeFeederAllowances({version:2,current:nextCurrent,history:nextHistory});
+ const operations=isPlainObject(records.operations)?records.operations:null;
+ if(operations&&Array.isArray(operations.events)){
+  operations.events=operations.events.map(event=>isPlainObject(event)?{...event,feeder:slotRemap.get(event.feeder)||event.feeder}:event);
+ }
+ const outages=Array.isArray(records.outages)?records.outages.map(item=>isPlainObject(item)?{...item,feeder:slotRemap.get(item.feeder)||item.feeder}:item):records.outages;
+ const archive=Array.isArray(records.archive)?records.archive.map(entry=>{
+  if(!isPlainObject(entry)||!isPlainObject(entry.snapshot)||!isPlainObject(entry.snapshot.feederNames))return entry;
+  const snapshotNames={...entry.snapshot.feederNames};
+  for(const item of migrated){
+   if(typeof snapshotNames[item.from]==='string')snapshotNames[item.to]=snapshotNames[item.from];
+   if(item.from!==item.to&&!actualSlots.some(def=>slotRemap.get(def.id)===item.from))delete snapshotNames[item.from];
+  }
+  for(const def of actualSlots){
+   const target=slotRemap.get(def.id);
+   if(target!==def.id&&typeof snapshotNames[def.id]==='string')snapshotNames[target]=snapshotNames[def.id];
+  }
+  return {...entry,snapshot:{...entry.snapshot,feederNames:snapshotNames}};
+ }):records.archive;
+ const fieldRemap=new Map();
+ for(const def of actualSlots){
+  const target=SLOT_DEFS.find(d=>d.id===slotRemap.get(def.id));
+  for(const key of ['R','Y','B','energy'])fieldRemap.set(LEGACY_LOAD_MAP[def.id][key],LEGACY_LOAD_MAP[target.id][key]);
+ }
+ for(const item of migrated){
+  for(const key of ['R','Y','B','energy'])fieldRemap.set(LEGACY_LOAD_MAP[item.from][key],ISOLATOR_LOAD_MAP[item.to][key]);
+ }
+ for(let incomer=1;incomer<=2;incomer++){
+  const field=incomer===1?'incomer':'incomer2';
+  if(incomerRemap.has(incomer))fieldRemap.set(field,incomerRemap.get(incomer)===1?'incomer':'incomer2');
+  else if(pairs.some(pair=>pair.incomer===incomer))fieldRemap.set(field,'legacyIsolatorIncomer'+incomer+'Energy');
+ }
+ const remapLoadRow=row=>{
+  if(!isPlainObject(row))return row;
+  const next={};
+  for(const [field,value] of Object.entries(row)){
+   if(field==='_estimated'&&isPlainObject(value)){
+    const markers={};
+    for(const [markerField,markerValue] of Object.entries(value))markers[fieldRemap.get(markerField)||markerField]=markerValue;
+    next._estimated=markers;
+   }else next[fieldRemap.get(field)||field]=value;
+  }
+  return next;
+ };
+ let load=records.load;
+ if(isPlainObject(load)){
+  load=JSON.parse(JSON.stringify(load));
+  if(isPlainObject(load.days))for(const day of Object.values(load.days))if(isPlainObject(day))for(const hour of Object.keys(day))day[hour]=remapLoadRow(day[hour]);
+  if(isPlainObject(load.undated))for(const hour of Object.keys(load.undated))load.undated[hour]=remapLoadRow(load.undated[hour]);
+  if(!isPlainObject(load.days)&&!isPlainObject(load.undated))for(const hour of Object.keys(load))load[hour]=remapLoadRow(load[hour]);
+ }
+ let consumption=records.consumption;
+ if(isPlainObject(consumption)){
+  consumption=JSON.parse(JSON.stringify(consumption));
+  const oldCols=['33','11b','11a','11c','11d'];
+  const colRemap=new Map(oldCols.map((id,index)=>[index,CONS_COL_IDS.indexOf(id==='33'?'33':(slotRemap.get(id)||id))]));
+  const expandConsRow=values=>{
+   if(!Array.isArray(values))return values;
+   const expanded=Array(CONS_COL_IDS.length).fill('');
+   values.forEach((value,index)=>{
+    const target=index<oldCols.length?colRemap.get(index):index;
+    if(target>=0&&target<expanded.length&&(expanded[target]===''||expanded[target]===undefined))expanded[target]=value;
+   });
+   return expanded;
+  };
+  const remapSheet=sheet=>{
+   if(!isPlainObject(sheet))return sheet;
+   const next={...sheet};
+   if(Array.isArray(sheet.durations))next.durations=sheet.durations.map(expandConsRow);
+   if(Array.isArray(sheet.previous))next.previous=expandConsRow(sheet.previous);
+   if(Array.isArray(sheet.present))next.present=expandConsRow(sheet.present);
+   return next;
+  };
+  const selectedSheet=remapSheet(consumption);
+  consumption.durations=selectedSheet.durations;
+  consumption.previous=selectedSheet.previous;
+  consumption.present=selectedSheet.present;
+  if(isPlainObject(consumption.months))for(const month of Object.keys(consumption.months))consumption.months[month]=remapSheet(consumption.months[month]);
+  if(isPlainObject(consumption.legacy))consumption.legacy=remapSheet(consumption.legacy);
+ }
+ let feederSchedules=records.feederSchedules;
+ if(isPlainObject(feederSchedules)&&isPlainObject(feederSchedules.feeders)){
+  feederSchedules=JSON.parse(JSON.stringify(feederSchedules));
+  const nextFeeders={};
+  for(const def of SLOT_DEFS)nextFeeders[def.id]={history:[],deletedPeriods:{}};
+  for(const def of actualSlots){
+   const record=feederSchedules.feeders[def.id];
+   if(isPlainObject(record)){
+    const target=slotRemap.get(def.id);
+    const deletedPeriods={};
+    for(const [key,value] of Object.entries(isPlainObject(record.deletedPeriods)?record.deletedPeriods:{})){
+     deletedPeriods[key.startsWith(def.id+':')?target+key.slice(def.id.length):key]=value;
+    }
+    nextFeeders[target]={history:Array.isArray(record.history)?record.history:[],deletedPeriods};
+   }
+  }
+  feederSchedules={...feederSchedules,feeders:nextFeeders};
+ }
+ let diagramSettings=records.diagramSettings;
+ if(isPlainObject(diagramSettings)){
+  diagramSettings=JSON.parse(JSON.stringify(diagramSettings));
+  if(Array.isArray(diagramSettings.transformers)){
+   const transformers=[{name:'Transformer 1',mva:7.5},{name:'Transformer 2',mva:7.5}];
+   for(const [oldIndex,newIndex] of incomerRemap){
+    if(isPlainObject(diagramSettings.transformers[oldIndex-1]))transformers[newIndex-1]=diagramSettings.transformers[oldIndex-1];
+   }
+   diagramSettings.transformers=transformers;
+  }
+  if(isPlainObject(diagramSettings.breakers)){
+   const breakers={incomer1:true,incomer2:true,sectionalizer:false};
+   for(const [oldIndex,newIndex] of incomerRemap){
+    if(typeof diagramSettings.breakers['incomer'+oldIndex]==='boolean')breakers['incomer'+newIndex]=diagramSettings.breakers['incomer'+oldIndex];
+   }
+   if(typeof diagramSettings.breakers.sectionalizer==='boolean'&&actualIncomerNames.length===2)breakers.sectionalizer=diagramSettings.breakers.sectionalizer;
+   diagramSettings.breakers=breakers;
+  }
+ }
+ return {
+  changed:true,
+  migrated,
+  blockedCapacity:false,
+  records:{...records,topology:nextTopology,feederNames:nextNames,feederAllowances:nextAllowances,operations,outages,archive,load,consumption,feederSchedules,diagramSettings}
+ };
+}
+function migrateStoredLegacyIsolators(){
+ const keys=[TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY,KEY,LOAD_KEY,CONSUMPTION_KEY,FAULT_KEY,ARCHIVE_KEY,SCHEDULE_KEY,DIAGRAM_SETTINGS_KEY];
+ if(keys.some(key=>storageBlocked.has(key)||storageStale.has(key)))return false;
+ const archive=readReportArchive();
+ const result=migrateLegacyIsolatorRecords({
+  topology,feederNames,feederAllowances:feederAllowanceDataset(),
+  operations:data,load:loadData,consumption:consumptionData,outages:faultRecords,
+  archive,feederSchedules,diagramSettings
+ });
+ if(!result.changed)return false;
+ const next=result.records;
+ const writes=[
+  [TOPOLOGY_KEY,next.topology],[FEEDER_NAMES_KEY,next.feederNames],[FEEDER_ALLOWANCES_KEY,next.feederAllowances],
+  [KEY,next.operations],[LOAD_KEY,next.load],[CONSUMPTION_KEY,next.consumption],[FAULT_KEY,next.outages],
+  [ARCHIVE_KEY,next.archive]
+ ];
+ if(next.feederSchedules)writes.push([SCHEDULE_KEY,next.feederSchedules]);
+ if(next.diagramSettings)writes.push([DIAGRAM_SETTINGS_KEY,next.diagramSettings]);
+ const previousRaw=new Map(writes.map(([key])=>[key,localStorage.getItem(key)]));
+ const written=[];
+ for(const [key,value] of writes){
+  if(value===undefined)continue;
+  if(!writeStored(key,value)){
+   for(const [doneKey,doneValue] of written)rollbackRawIfUnchanged(doneKey,[JSON.stringify(doneValue)],previousRaw.get(doneKey));
+   return false;
+  }
+  written.push([key,value]);
+ }
+ topology=next.topology;
+ feederNames=next.feederNames;
+ feederAllowances=next.feederAllowances.current;
+ feederAllowanceHistory=next.feederAllowances.history;
+ data=next.operations;
+ loadData=next.load;
+ consumptionData=next.consumption;
+ faultRecords=next.outages;
+ if(next.feederSchedules)feederSchedules=next.feederSchedules;
+ if(next.diagramSettings)diagramSettings=next.diagramSettings;
+ return true;
+}
 
 function defaultDiagramSettings(){
  return {version:1,transformers:[{name:'Transformer 1',mva:7.5},{name:'Transformer 2',mva:7.5}],breakers:{incomer1:true,incomer2:true,sectionalizer:false}};
@@ -1638,18 +1902,26 @@ function isDiagramIsolatorFeederName(name){
  return /(?:^|\s)isolator$/i.test(String(name||'').trim());
 }
 function diagramTopology(topologyValue=topology,names=feederNames){
- const incomerCount=[1,2].includes(Number(topologyValue?.incomerCount))?Number(topologyValue.incomerCount):1;
- const outgoing=SLOT_DEFS.filter(d=>d.incomer<=incomerCount&&d.slot<=(topologyValue.incomers?.[d.incomer-1]?.outgoingCount||0))
-  .map(d=>({...d,name:names[d.id]||d.defaultName,isolator:isDiagramIsolatorFeederName(names[d.id]||d.defaultName)}));
- const actual=[];
- for(let index=0;index<incomerCount;index++){
-  const incomer=topologyValue.incomers?.[index]||{id:'inc'+(index+1),name:'11kV Incomer '+(index+1),outgoingCount:0};
-  const feeders=outgoing.filter(f=>f.incomer===index+1&&!f.isolator);
-  if(String(incomer.name||'').trim().toLowerCase()!=='isolator'&&feeders.length){
-   actual.push({index,incomer,feeders});
+ const normalized=normalizeTopology(topologyValue)||defaultTopology();
+ const incomerCount=normalized.incomerCount;
+ const outgoing=SLOT_DEFS.filter(d=>d.incomer<=incomerCount&&d.slot<=normalized.incomers[d.incomer-1].outgoingCount)
+  .map(d=>({...d,name:names[d.id]||d.defaultName,isolator:false}));
+ let isolators=ISOLATOR_DEFS.slice(0,normalized.isolators.count).map(d=>({...d,name:names[d.id]||d.defaultName,isolator:true}));
+ let actualOutgoing=outgoing;
+ if(!isolators.length&&!(topologyValue&&topologyValue.isolators)){
+  const pairs=legacyIsolatorPairs(normalized,names);
+  if(pairs.length){
+   isolators=pairs.map(pair=>({...pair,name:names[pair.id]||pair.defaultName,isolator:true}));
+   actualOutgoing=outgoing.filter(f=>!pairs.some(pair=>pair.id===f.id));
   }
  }
- return {actual,isolators:outgoing.filter(f=>f.isolator),outgoing};
+ const actual=[];
+ for(let index=0;index<incomerCount;index++){
+  const incomer=normalized.incomers[index];
+  const feeders=actualOutgoing.filter(f=>f.incomer===index+1);
+  if(feeders.length)actual.push({index,incomer,feeders});
+ }
+ return {actual,isolators,outgoing:actualOutgoing};
 }
 function diagramEnergisation(supplyOn,actualIndexes,breakers){
  const busByIndex={};
@@ -1730,16 +2002,28 @@ function buildSingleLineDiagramSvg(options){
  const energised='#f2a900',dead='#aebbc4',lineColour=on=>on?energised:dead;
  const entities=[];
  if(actual.length===2&&isolators.length===1)entities.push({type:'isolator',feeder:isolators[0]},...actual.map(item=>({type:'actual',item})));
- else if(actual.length===2&&isolators.length>=2)entities.push({type:'isolator',feeder:isolators[0]},...actual.map(item=>({type:'actual',item})),...isolators.slice(1).map(feeder=>({type:'isolator',feeder})));
+ else if(actual.length===2&&isolators.length===2)entities.push({type:'isolator',feeder:isolators[0]},...actual.map(item=>({type:'actual',item})),{type:'isolator',feeder:isolators[1]});
  else entities.push(...actual.map(item=>({type:'actual',item})),...isolators.map(feeder=>({type:'isolator',feeder})));
- const positions=entities.length<=1?[180]:entities.length===2?(actual.length===1&&isolators.length===1?[145,292]:[110,250]):entities.length===3?(actual.length===2?[48,145,265]:[70,180,290]):[48,128,232,312];
- entities.forEach((entity,i)=>{entity.x=positions[i]||180;});
+ const dense=actual.length>=1&&isolators.length>=3;
+ if(dense){
+  const actualPositions=actual.length===2?[90,270]:[180];
+  const isolatorPositions=actual.length===2?(isolators.length===3?[30,180,330]:[30,150,210,330]):[36,108,252,324].slice(0,isolators.length);
+  let actualIndex=0,isolatorIndex=0;
+  for(const entity of entities){
+   if(entity.type==='actual')entity.x=actualPositions[actualIndex++];
+   else{entity.x=isolatorPositions[isolatorIndex];entity.row=isolatorIndex%2;isolatorIndex++;}
+  }
+ }else{
+  const positions=entities.length<=1?[180]:entities.length===2?(actual.length===1&&isolators.length===1?[145,292]:[110,250]):entities.length===3?(actual.length===2?[48,145,265]:[70,180,290]):[48,128,232,312];
+  entities.forEach((entity,i)=>{entity.x=positions[i]||180;entity.row=0;});
+ }
  const actualX=new Map(entities.filter(e=>e.type==='actual').map(e=>[e.item.index,e.x]));
- const height=actual.length===2?682:actual.length?636:356;
+ const dy=dense?62:0;
+ const height=(actual.length===2?682:actual.length?636:356)+dy;
  let conductors='',symbols='',labels='';
  let svg=`<svg class="sld-svg" viewBox="0 0 360 ${height}" role="img" aria-label="Substation single line diagram">`;
- svg+=`<rect x="8" y="8" width="344" height="274" rx="15" fill="#eef6f8" stroke="#cfe0e8" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="27">SWITCHYARD · 33kV</text>`;
- if(actual.length)svg+=`<rect x="8" y="292" width="344" height="${actual.length===2?368:322}" rx="15" fill="#f4f7fa" stroke="#d7e3eb" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="311">CONTROL ROOM · 11kV</text>`;
+ svg+=`<rect x="8" y="8" width="344" height="${274+dy}" rx="15" fill="#eef6f8" stroke="#cfe0e8" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="27">SWITCHYARD · 33kV</text>`;
+ if(actual.length)svg+=`<rect x="8" y="${292+dy}" width="344" height="${actual.length===2?368:322}" rx="15" fill="#f4f7fa" stroke="#d7e3eb" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="${311+dy}">CONTROL ROOM · 11kV</text>`;
  conductors+=`<line ${diagramConductorClass(supplyOn)} x1="26" y1="62" x2="334" y2="62" stroke="${lineColour(supplyOn)}" stroke-width="5" stroke-linecap="round"/>`;
  labels+=diagramText(26,44,diagramLabelLines(supplyName,24,1),'sld-label',13,'start');
  labels+=`<text class="sld-state" x="330" y="24" text-anchor="end" fill="${supplyOn?'#087a4b':'#c2413a'}">LOG: SUPPLY ${supplyOn?'ON':'OFF'}</text>`;
@@ -1753,62 +2037,74 @@ function buildSingleLineDiagramSvg(options){
    symbols+=`<circle cx="${x}" cy="108" r="4" fill="#173b53"/><circle cx="${x}" cy="142" r="4" fill="#173b53"/>`;
    const isolatorChanged=diagramStateChanged('isolator-'+feeder.id,closed);
    symbols+=`<g class="sld-isolator ${closed?'closed':'open'}${isolatorChanged?' sld-isolator-changed':''}"><line class="sld-isolator-blade" x1="${x}" y1="142" x2="${x}" y2="108" stroke="${closed?'#d92d20':'#8296a4'}" stroke-width="4" stroke-linecap="round" style="transform-origin:${x}px 142px;transform:rotate(${closed?0:33}deg)"/></g>`;
-   conductors+=`<line ${diagramConductorClass(live)} x1="${x}" y1="140" x2="${x}" y2="186" stroke="${lineColour(live)}" stroke-width="4"/>`;
-   symbols+=`<path d="M${x-7} 173l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
-   const lines=diagramLabelLines(feeder.name,11,3);
-   labels+=diagramText(x,208,lines,'sld-label',12);
-   const isolatorStateY=208+lines.length*12+1;
-   labels+=`<text class="sld-state" x="${x}" y="${isolatorStateY}" text-anchor="middle" fill="${live?'#087a4b':closed?'#b77900':'#718391'}">${closed?(live?'LOG: ON':'LOG: CLOSED'):'LOG: OFF'}</text>`;
-   labels+=diagramAvailabilityText(x,isolatorStateY+14,feeder.id,availability);
+   const labelY=dense?(entity.row?252:202):208;
+   const arrowY=labelY-35;
+   conductors+=`<line ${diagramConductorClass(live)} x1="${x}" y1="140" x2="${x}" y2="${arrowY+13}" stroke="${lineColour(live)}" stroke-width="4"/>`;
+   symbols+=`<path d="M${x-7} ${arrowY}l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
+   const lines=diagramLabelLines(feeder.name,dense?8:11,dense?4:3);
+   const labelX=dense?Math.max(36,Math.min(324,x)):x;
+   labels+=diagramText(labelX,labelY,lines,'sld-label',12);
+   const isolatorStateY=labelY+lines.length*12+1;
+   labels+=`<text class="sld-state" x="${labelX}" y="${isolatorStateY}" text-anchor="middle" fill="${live?'#087a4b':closed?'#b77900':'#718391'}">${closed?(live?'LOG: ON':'LOG: CLOSED'):'LOG: OFF'}</text>`;
+   labels+=diagramAvailabilityText(labelX,isolatorStateY+14,feeder.id,availability);
   }else{
    const item=entity.item,transformer=settings.transformers[item.index];
    conductors+=`<line ${diagramConductorClass(supplyOn)} x1="${x}" y1="62" x2="${x}" y2="114" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
    symbols+=`<circle cx="${x}" cy="137" r="25" fill="#fff" stroke="#315f7d" stroke-width="3"/><circle cx="${x}" cy="173" r="25" fill="#fff" stroke="#147b75" stroke-width="3"/>`;
    labels+=`<text class="sld-label" x="${x}" y="141" text-anchor="middle">33kV</text><text class="sld-label" x="${x}" y="177" text-anchor="middle">11kV</text>`;
-   conductors+=`<line ${diagramConductorClass(supplyOn)} x1="${x}" y1="196" x2="${x}" y2="344" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
-   const nameLines=diagramLabelLines(transformer.name,13,2);
-   const labelSide=actual.length===2?1:(x<110?1:-1);
-   const labelX=x+labelSide*9,labelAnchor=labelSide<0?'end':'start';
-   labels+=diagramText(labelX,218,nameLines,'sld-label',13,labelAnchor);
-   labels+=diagramText(labelX,218+nameLines.length*13,[`${transformer.mva}MVA`,'33/11kV'],'sld-small',12,labelAnchor);
+   conductors+=`<line ${diagramConductorClass(supplyOn)} x1="${x}" y1="196" x2="${x}" y2="${344+dy}" stroke="${lineColour(supplyOn)}" stroke-width="4"/>`;
+   const nameLines=diagramLabelLines(transformer.name,dense?9:13,2);
+   if(dense){
+    const denseLabelX=actual.length===2?x+(item.index===0?6:-6):x;
+    labels+=diagramText(denseLabelX,222,nameLines,'sld-label',13);
+    labels+=diagramText(denseLabelX,222+nameLines.length*13,[`${transformer.mva}MVA`],'sld-small',12);
+   }else{
+    const labelSide=actual.length===2?1:(x<110?1:-1);
+    const labelX=x+labelSide*9,labelAnchor=labelSide<0?'end':'start';
+    labels+=diagramText(labelX,218,nameLines,'sld-label',13,labelAnchor);
+    labels+=diagramText(labelX,218+nameLines.length*13,[`${transformer.mva}MVA`,'33/11kV'],'sld-small',12,labelAnchor);
+   }
   }
  }
  if(actual.length){
-  const busY=402;
+  const busY=402+dy;
   for(const item of actual){
    const x=actualX.get(item.index),busOn=busByIndex[item.index],closed=!!settings.breakers['incomer'+(item.index+1)];
    const labelLines=diagramLabelLines(item.incomer.name,11,2);
-   const labelX=actual.length===2?(item.index===0?x-18:x+18):x-18;
-   const anchor=actual.length===2&&item.index===1?'start':'end';
-   labels+=diagramText(labelX,328,labelLines,'sld-label',13,anchor);
-   symbols+=diagramBreaker(x,354,closed,'incomer'+(item.index+1),item.incomer.name+' breaker',paused);
-   conductors+=`<line ${diagramConductorClass(busOn)} x1="${x}" y1="364" x2="${x}" y2="404" stroke="${lineColour(busOn)}" stroke-width="4"/>`;
+   if(dense)labels+=diagramText(x,328+dy,labelLines,'sld-label',13);
+   else{
+    const labelX=actual.length===2?(item.index===0?x-18:x+18):x-18;
+    const anchor=actual.length===2&&item.index===1?'start':'end';
+    labels+=diagramText(labelX,328,labelLines,'sld-label',13,anchor);
+   }
+   symbols+=diagramBreaker(x,354+dy,closed,'incomer'+(item.index+1),item.incomer.name+' breaker',paused);
+   conductors+=`<line ${diagramConductorClass(busOn)} x1="${x}" y1="${364+dy}" x2="${x}" y2="${404+dy}" stroke="${lineColour(busOn)}" stroke-width="4"/>`;
    const busLabel=actual.length===2?['Bus','Section '+(item.index+1)]:['11kV','Busbar'];
    const busLabelSide=actual.length===2&&item.index===0?-1:1;
-   labels+=diagramText(x+busLabelSide*18,380,busLabel,'sld-label',13,busLabelSide<0?'end':'start');
+   labels+=diagramText(x+busLabelSide*18,380+dy,busLabel,'sld-label',13,busLabelSide<0?'end':'start');
    const half=actual.length===2?52:103;
    const left=Math.max(42,x-half),right=Math.min(318,x+half);
    conductors+=`<line ${diagramConductorClass(busOn)} x1="${left}" y1="${busY}" x2="${right}" y2="${busY}" stroke="${lineColour(busOn)}" stroke-width="6" stroke-linecap="round"/>`;symbols+=`<circle cx="${x}" cy="${busY}" r="4" fill="#173b53"/>`;
    const feederXs=item.feeders.length===1?[x]:item.feeders.map((_,i)=>x+(i===0?-1:1)*(actual.length===2?27:57));
    item.feeders.forEach((feeder,i)=>{
     const fx=feederXs[i],closedFeeder=!!states[feeder.id],live=busOn&&closedFeeder;
-    conductors+=`<line ${diagramConductorClass(busOn)} x1="${fx}" y1="400" x2="${fx}" y2="438" stroke="${lineColour(busOn)}" stroke-width="4"/>`;symbols+=`<circle cx="${fx}" cy="${busY}" r="4" fill="#173b53"/>`;
-    symbols+=diagramBreaker(fx,448,closedFeeder,'','',paused,'feeder-'+feeder.id);
-    conductors+=`<line ${diagramConductorClass(live)} x1="${fx}" y1="458" x2="${fx}" y2="494" stroke="${lineColour(live)}" stroke-width="4"/>`;
-    symbols+=`<path d="M${fx-7} 481l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
+    conductors+=`<line ${diagramConductorClass(busOn)} x1="${fx}" y1="${400+dy}" x2="${fx}" y2="${438+dy}" stroke="${lineColour(busOn)}" stroke-width="4"/>`;symbols+=`<circle cx="${fx}" cy="${busY}" r="4" fill="#173b53"/>`;
+    symbols+=diagramBreaker(fx,448+dy,closedFeeder,'','',paused,'feeder-'+feeder.id);
+    conductors+=`<line ${diagramConductorClass(live)} x1="${fx}" y1="${458+dy}" x2="${fx}" y2="${494+dy}" stroke="${lineColour(live)}" stroke-width="4"/>`;
+    symbols+=`<path d="M${fx-7} ${481+dy}l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
     const lines=diagramLabelLines(feeder.name,actual.length===2?9:11,actual.length===2?4:3);
-    labels+=diagramText(fx,516,lines,'sld-label',11);
-    const stateY=516+lines.length*11+3;
+    labels+=diagramText(fx,516+dy,lines,'sld-label',11);
+    const stateY=516+dy+lines.length*11+3;
     const stateLines=closedFeeder?(live?['LOG: ON','ENERGISED']:['LOG: CLOSED','NO SUPPLY']):['LOG: OFF','OPEN'];
     labels+=diagramText(fx,stateY,stateLines,'sld-state',12);
-    labels+=diagramAvailabilityText(fx,stateY+27+(actual.length===2?((item.index+i)%2)*44:0),feeder.id,availability);
+    labels+=diagramAvailabilityText(fx,stateY+27+(actual.length===2?((item.index*2+i)%2)*44:0),feeder.id,availability);
    });
   }
   if(actual.length===2){
    const x1=actualX.get(actual[0].index),x2=actualX.get(actual[1].index),mid=(x1+x2)/2;
-   labels+=diagramText(mid,332,['Bus','Sectionalizing','Breaker'],'sld-label',13);
+   labels+=diagramText(mid,332+dy,['Bus','Sectionalizing','Breaker'],'sld-label',13);
    symbols+=diagramBreaker(mid,busY,!!settings.breakers.sectionalizer,'sectionalizer','Bus sectionalizing breaker',paused);
-   labels+=`<text class="sld-state" x="${mid}" y="436" text-anchor="middle" fill="${settings.breakers.sectionalizer?'#087a4b':'#718391'}">${settings.breakers.sectionalizer?'CLOSED':'OPEN'}</text>`;
+   labels+=`<text class="sld-state" x="${mid}" y="${436+dy}" text-anchor="middle" fill="${settings.breakers.sectionalizer?'#087a4b':'#718391'}">${settings.breakers.sectionalizer?'CLOSED':'OPEN'}</text>`;
   }
  }
  svg+=conductors+symbols+labels+'</svg>';
@@ -2166,25 +2462,25 @@ async function pauseOffDuty(){
  if(typeof renderOperationalAlerts==='function')renderOperationalAlerts();
  return true;
 }
-function allOperationalFeeders(){return [{id:'33',name:feederName('33'),budget:null},...activeOutgoing().map(f=>({id:f.id,name:f.name,budget:f.allowance*3600000,incomer:f.incomer,slot:f.slot}))];}
+function allOperationalFeeders(){return [{id:'33',name:feederName('33'),budget:null,type:'supply'},...activeOutgoing().map(f=>({id:f.id,name:f.name,budget:f.allowance*3600000,incomer:f.incomer,slot:f.slot,type:'11kv'})),...activeIsolators().map(f=>({id:f.id,name:f.name,budget:f.allowance*3600000,slot:f.slot,type:'isolator'}))];}
 let FEEDERS=allOperationalFeeders();
 function refreshFeederModel(){FEEDERS=allOperationalFeeders();}
 function applyFeederNames(){
  const fields={'33':'settingFeeder33Name'};
- for(const d of SLOT_DEFS)fields[d.id]='settingName_'+d.id;
+ for(const d of SLOT_DEFS)fields[d.id]='settingName_'+d.id;for(const d of ISOLATOR_DEFS)fields[d.id]='settingIsolatorName_'+d.id;
  for(const [id,inputId] of Object.entries(fields)){const input=document.getElementById(inputId);if(input&&input.value!==feederName(id))input.value=feederName(id);}
  const status=$('feederNamesStatus');if(status)status.textContent='Current active feeders: '+FEEDERS.map(f=>f.name).join(' | ');
 }
 function fieldForOutgoing(id,phase){return LEGACY_LOAD_MAP[id]?.[phase]||'';}
 function loadFieldsForActiveTopology(){return ['incomer',...(topology.incomerCount===2?['incomer2']:[]),...activeOutgoing().flatMap(f=>Object.values(LEGACY_LOAD_MAP[f.id]))];}
 function syncFeederSelects(){
- const options=[{id:'33',name:feederName('33')},...activeOutgoing().map(f=>({id:f.id,name:f.name}))];
+ const options=[{id:'33',name:feederName('33')},...activeOutgoing().map(f=>({id:f.id,name:f.name})),...activeIsolators().map(f=>({id:f.id,name:f.name}))];
  for(const id of ['mFeeder','faultFeeder','faultFeederFilter']){const el=$(id);if(!el)continue;const old=el.value;el.innerHTML=(id==='faultFeederFilter'?'<option value="all">All feeders</option>':'')+options.map(x=>`<option value="${feederEscape(x.id)}">${feederEscape(x.name)}</option>`).join('');if(options.some(x=>x.id===old))el.value=old;else el.value=id==='faultFeederFilter'?'all':'33';}
 }
 function renderTopologySettings(){
  const host=$('topologySettingsHost');if(!host)return;
  const incs=defaultTopology().incomers.map((baseInc,i)=>{const inc=topology.incomers.find(x=>x.id===baseInc.id)||baseInc;return `<div id="incomerConfig_${i+1}" class="trend-card" style="margin-top:12px" ${i+1>topology.incomerCount?'hidden':''}><div class="trend-card-head"><div><h3>11kV Incomer ${i+1}</h3><p>This name appears as an energy column in the Load table.</p></div></div><div class="report-meta-grid"><label for="settingIncName_${i+1}">Incomer name<input id="settingIncName_${i+1}" maxlength="100" value="${feederEscape(inc.name)}"></label><label for="settingOutCount_${i+1}">Outgoing feeders under this incomer<select id="settingOutCount_${i+1}"><option value="1" ${inc.outgoingCount===1?'selected':''}>1 outgoing feeder</option><option value="2" ${inc.outgoingCount===2?'selected':''}>2 outgoing feeders</option></select></label></div><div id="transformerConfig_${i+1}" class="report-meta-grid" style="margin-top:10px"><label for="settingTransformerName_${i+1}">Transformer name<input id="settingTransformerName_${i+1}" maxlength="60" value="${feederEscape(diagramSettings.transformers[i].name)}"></label><label for="settingTransformerMva_${i+1}">Transformer rating (MVA)<input id="settingTransformerMva_${i+1}" type="number" min="0.1" max="1000" step="0.1" value="${diagramSettings.transformers[i].mva}"></label></div><div class="muted" id="transformerConfigNote_${i+1}" style="margin-top:7px"></div>${SLOT_DEFS.filter(d=>d.incomer===i+1).map(d=>`<div class="report-meta-grid" style="margin-top:10px" id="settingSlot_${d.id}" ${d.slot>inc.outgoingCount?'hidden':''}><label for="settingName_${d.id}">Outgoing feeder ${d.slot} name<input id="settingName_${d.id}" maxlength="100" value="${feederEscape(feederNames[d.id]||d.defaultName)}"></label><label for="settingAllowance_${d.id}">Supply allowance (hours)<input id="settingAllowance_${d.id}" type="number" min="0.25" max="744" step="0.25" value="${currentAllowance(d.id)}"></label></div>`).join('')}</div>`;}).join('');
- host.innerHTML=`<div class="report-meta-grid"><label for="settingFeeder33Name">33kV supply feeder name<input id="settingFeeder33Name" maxlength="100" value="${feederEscape(feederNames['33']||DEFAULT_FEEDER_NAMES['33'])}"></label><label for="settingIncomerCount">Number of 11kV incomers<select id="settingIncomerCount"><option value="1" ${topology.incomerCount===1?'selected':''}>1 incomer</option><option value="2" ${topology.incomerCount===2?'selected':''}>2 incomers</option></select></label><div class="muted" style="align-self:end">One 33kV supply is retained. Each 11kV incomer can have up to two outgoing feeders. Actual incomers appear in the Load table and single line diagram. An incomer named Isolator has no transformer or bus section in the diagram; outgoing Isolator feeders branch from the 33kV supply.</div></div>${incs}<p class="muted" style="margin-top:12px">Each outgoing feeder has an independent ON-time allowance. When its allowance is exhausted, it switches OFF automatically and the event is logged. Allowance changes take effect when saved and do not rewrite earlier hours. Increasing an allowance after exhaustion does not switch the feeder ON automatically unless an enabled regimented schedule period is ON and allowance is again available. An ON event during 33kV OFF, allowance exhaustion or scheduled OFF is an override and requires a reason. The 33kV supply has no time limit. Opening the 33kV supply automatically switches OFF every outgoing feeder that is ON. Reclosing the 33kV supply does not automatically reclose those feeders unless an enabled schedule period is ON and allowance remains.</p><div class="archive-actions" style="margin-top:14px"><button class="btn-primary" id="saveTopologyBtn" type="button">Save Feeder Configuration</button></div><div class="muted" id="topologyStatus" role="status" aria-live="polite" style="margin-top:9px">Current configuration: ${topology.incomerCount} 11kV incomer(s), ${activeOutgoing().length} outgoing feeder(s).</div>`;
+ host.innerHTML=`<div class="report-meta-grid"><label for="settingFeeder33Name">33kV supply feeder name<input id="settingFeeder33Name" maxlength="100" value="${feederEscape(feederNames['33']||DEFAULT_FEEDER_NAMES['33'])}"></label><label for="settingIncomerCount">Number of 11kV incomers<select id="settingIncomerCount"><option value="1" ${topology.incomerCount===1?'selected':''}>1 incomer</option><option value="2" ${topology.incomerCount===2?'selected':''}>2 incomers</option></select></label><div class="muted" style="align-self:end">One 33kV supply is retained. Each 11kV incomer can have up to two outgoing feeders. Actual incomers appear in the Load table and single line diagram. Configure 33kV Isolator feeders separately below; they branch directly from the 33kV supply.</div></div>${incs}<p class="muted" style="margin-top:12px">Each outgoing feeder has an independent ON-time allowance. When its allowance is exhausted, it switches OFF automatically and the event is logged. Allowance changes take effect when saved and do not rewrite earlier hours. Increasing an allowance after exhaustion does not switch the feeder ON automatically unless an enabled regimented schedule period is ON and allowance is again available. An ON event during 33kV OFF, allowance exhaustion or scheduled OFF is an override and requires a reason. The 33kV supply has no time limit. Opening the 33kV supply automatically switches OFF every outgoing feeder and Isolator feeder that is ON. Reclosing the 33kV supply does not automatically reclose those feeders unless an enabled schedule period is ON and allowance remains.</p><div class="archive-actions" style="margin-top:14px"><button class="btn-primary" id="saveTopologyBtn" type="button">Save Feeder Configuration</button></div><div class="muted" id="topologyStatus" role="status" aria-live="polite" style="margin-top:9px">Current configuration: ${topology.incomerCount} 11kV incomer(s), ${activeOutgoing().length} outgoing feeder(s).</div>`;
  $('settingIncomerCount').onchange=()=>{const count=Number($('settingIncomerCount').value);const second=$('incomerConfig_2');if(second)second.hidden=count===1;};
  for(let i=1;i<=2;i++){const sel=$('settingOutCount_'+i);if(sel)sel.onchange=()=>{for(const d of SLOT_DEFS.filter(x=>x.incomer===i)){const row=$('settingSlot_'+d.id);if(row)row.hidden=d.slot>Number(sel.value);}};}
  const updateTransformerVisibility=()=>{
@@ -2192,8 +2488,7 @@ function renderTopologySettings(){
   for(let i=1;i<=2;i++){
    const incName=$('settingIncName_'+i)?.value||'';
    const outCount=Number($('settingOutCount_'+i)?.value||0);
-   const hasActualFeeder=SLOT_DEFS.filter(d=>d.incomer===i&&d.slot<=outCount).some(d=>!isDiagramIsolatorFeederName($('settingName_'+d.id)?.value||''));
-   const actual=i<=count&&incName.trim().toLowerCase()!=='isolator'&&hasActualFeeder;
+   const actual=i<=count&&incName.trim().toLowerCase()!=='isolator';
    const box=$('transformerConfig_'+i),note=$('transformerConfigNote_'+i);
    if(box)box.hidden=!actual;
    if(note)note.textContent=actual?'This transformer is shown directly on the 33kV supply in the single line diagram.':'No transformer or bus section is shown for this configuration in the single line diagram.';
@@ -2204,11 +2499,12 @@ function renderTopologySettings(){
  $('saveTopologyBtn').onclick=saveTopologySettings;
 }
 async function saveTopologySettings(){
- const count=Number($('settingIncomerCount').value),next={incomerCount:count,incomers:defaultTopology().incomers.map((x)=>({...x,...(topology.incomers.find(y=>y.id===x.id)||{})}))},nextNames={...feederNames},nextAllowances=Object.fromEntries(SLOT_DEFS.map(d=>[d.id,currentAllowance(d.id)]));
+ const count=Number($('settingIncomerCount').value),next={incomerCount:count,incomers:defaultTopology().incomers.map((x)=>({...x,...(topology.incomers.find(y=>y.id===x.id)||{})})),isolators:{count:topology.isolators?.count||0}},nextNames={...feederNames},nextAllowances=Object.fromEntries(OPERATIONAL_FEEDER_IDS.map(id=>[id,currentAllowance(id)]));
  const supplyName=$('settingFeeder33Name').value.trim();if(!supplyName||supplyName.length>100){$('topologyStatus').textContent='Enter a valid 33kV supply feeder name.';return;}nextNames['33']=supplyName;
  for(let i=1;i<=count;i++){
   const name=$('settingIncName_'+i)?.value.trim(),outCount=Number($('settingOutCount_'+i)?.value);
   if(!name||name.length>100){$('topologyStatus').textContent=`Enter a valid name for 11kV Incomer ${i}.`;return;}
+  if(name.toLowerCase()==='isolator'){$('topologyStatus').textContent='Configure Isolator feeders in the 33kV Isolator Feeder Configuration section below. Enter a different 11kV incomer name.';return;}
   if(![1,2].includes(outCount)){$('topologyStatus').textContent=`Select one or two outgoing feeders for Incomer ${i}.`;return;}
   next.incomers[i-1]={id:'inc'+i,name,outgoingCount:outCount};
   for(const d of SLOT_DEFS.filter(x=>x.incomer===i&&x.slot<=outCount)){
@@ -2237,12 +2533,54 @@ async function saveTopologySettings(){
   if(!writeStored(TOPOLOGY_KEY,next)||!writeStored(FEEDER_NAMES_KEY,nextNames)||!writeStored(FEEDER_ALLOWANCES_KEY,nextAllowanceDataset)||!saveDiagramSettings(nextDiagramSettings))throw new Error('Feeder configuration could not be saved. Export a backup and free up device storage.');
   topology=next;feederNames=nextNames;feederAllowances=nextAllowances;feederAllowanceHistory=nextAllowanceDataset.history;refreshFeederModel();suspendIneligibleSchedules();
   applyFeederNames();syncFeederSelects();
-  normalizeTimeline();save();render();renderLoadRows();renderLoadTrends();renderConsumption();renderTopologySettings();renderScheduleSettings();
+  normalizeTimeline();save();render();renderLoadRows();renderLoadTrends();renderConsumption();renderTopologySettings();renderIsolatorSettings();renderScheduleSettings();
   if($('dailyReportContent').textContent.trim())renderDailyReport();if($('monthlyReportContent').textContent.trim())renderMonthlyReport();
   if(typeof renderFaultRegister==='function')renderFaultRegister();if(typeof renderOperationalAlerts==='function')renderOperationalAlerts();
   $('topologyStatus').textContent=`Saved: ${count} 11kV incomer(s) and ${newActive.length} outgoing feeder(s). Existing operation and load records have been retained. Allowance changes apply from the save time and do not rewrite earlier hours.`;
  }catch(e){$('topologyStatus').textContent='Could not save feeder configuration: '+(e.message||'Check available browser storage.');}
 }
+
+function renderIsolatorSettings(){
+ const host=$('isolatorSettingsHost');if(!host)return;
+ const count=topology.isolators?.count||0;
+ host.innerHTML=`<div class="report-meta-grid"><label for="settingIsolatorCount">Number of 33kV Isolator feeders<select id="settingIsolatorCount">${[0,1,2,3,4].map(n=>`<option value="${n}" ${count===n?'selected':''}>${n} Isolator feeder${n===1?'':'s'}</option>`).join('')}</select></label><div class="muted" style="align-self:end">Isolator feeders use the existing ${feederEscape(feederName('33'))} 33kV supply. They have no incomer, transformer, band or regimented schedule. Reducing the number hides the extra Isolator feeders and retains their names, allowances and records if the number is increased again.</div></div>${ISOLATOR_DEFS.map(d=>`<div class="report-meta-grid" style="margin-top:10px" id="settingIsolatorSlot_${d.id}" ${d.slot>count?'hidden':''}><label for="settingIsolatorName_${d.id}">Isolator feeder ${d.slot} name<input id="settingIsolatorName_${d.id}" maxlength="100" value="${feederEscape(feederNames[d.id]||d.defaultName)}"></label><label for="settingIsolatorAllowance_${d.id}">Supply allowance (hours)<input id="settingIsolatorAllowance_${d.id}" type="number" min="0.25" max="744" step="0.25" value="${currentAllowance(d.id)}"></label></div>`).join('')}<p class="muted" style="margin-top:12px">Each Isolator feeder has an independent ON-time allowance. When its allowance is exhausted, it switches OFF automatically and the event is logged. Opening the 33kV supply automatically switches OFF every Isolator feeder that is ON. Switching an Isolator feeder ON with no 33kV supply or with its allowance exhausted is an override and requires a reason. Isolator feeders do not appear in the Load table and reports show availability only.</p><div class="archive-actions" style="margin-top:14px"><button class="btn-primary" id="saveIsolatorBtn" type="button">Save Isolator Configuration</button></div><div class="muted" id="isolatorStatus" role="status" aria-live="polite" style="margin-top:9px">Current configuration: ${count} 33kV Isolator feeder(s)${count?': '+activeIsolators().map(f=>feederEscape(f.name)).join(', '):''}.</div>`;
+ $('settingIsolatorCount').onchange=()=>{
+  const selected=Number($('settingIsolatorCount').value);
+  for(const d of ISOLATOR_DEFS){const row=$('settingIsolatorSlot_'+d.id);if(row)row.hidden=d.slot>selected;}
+ };
+ $('saveIsolatorBtn').onclick=saveIsolatorSettings;
+}
+async function saveIsolatorSettings(){
+ const count=Number($('settingIsolatorCount').value);
+ if(!Number.isInteger(count)||count<0||count>4){$('isolatorStatus').textContent='Select between zero and four Isolator feeders.';return;}
+ const nextNames={...feederNames};
+ const nextAllowances=Object.fromEntries(OPERATIONAL_FEEDER_IDS.map(id=>[id,currentAllowance(id)]));
+ for(const d of ISOLATOR_DEFS.filter(x=>x.slot<=count)){
+  const name=$('settingIsolatorName_'+d.id)?.value.trim(),allowance=Number($('settingIsolatorAllowance_'+d.id)?.value);
+  if(!name||name.length>100){$('isolatorStatus').textContent=`Enter a valid name for Isolator feeder ${d.slot}.`;return;}
+  if(!Number.isFinite(allowance)||allowance<0.25||allowance>744){$('isolatorStatus').textContent=`Set ${name} allowance between 0.25 and 744 hours.`;return;}
+  nextNames[d.id]=name;nextAllowances[d.id]=allowance;
+ }
+ const oldActive=activeIsolators().map(x=>x.id),newActive=ISOLATOR_DEFS.slice(0,count).map(d=>d.id);
+ const removed=oldActive.filter(id=>!newActive.includes(id));
+ if(removed.some(id=>currentState().states[id])){await showAppAlert('Switch OFF all Isolator feeders that will be hidden before saving. Their names, allowances and historical records will be retained.',{title:'Isolator feeder still ON'});return;}
+ const next={...JSON.parse(JSON.stringify(topology)),isolators:{count}};
+ try{
+  if([TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].some(k=>storageBlocked.has(k)))throw new Error('Damaged saved feeder configuration data is protected from being overwritten. Restore a known-good backup or discard the damaged data using the warning at the top of the page.');
+  if(![TOPOLOGY_KEY,FEEDER_NAMES_KEY,FEEDER_ALLOWANCES_KEY].every(k=>checkStoredCurrent(k)))throw new Error('Feeder configuration changed in another tab or view. Reload the latest records using the warning at the top of the page before saving here.');
+  const allowanceEffectiveAt=Date.now(),nextAllowanceHistory=JSON.parse(JSON.stringify(feederAllowanceHistory));let allowanceOrder=Math.max(0,...nextAllowanceHistory.map(x=>Number(x.order)||0));
+  for(const d of ISOLATOR_DEFS){if(newActive.includes(d.id)&&Number(nextAllowances[d.id])!==currentAllowance(d.id))nextAllowanceHistory.push({id:uid(),feeder:d.id,allowance:Number(nextAllowances[d.id]),effectiveAt:allowanceEffectiveAt,order:++allowanceOrder});}
+  const nextAllowanceDataset=feederAllowanceDataset(nextAllowances,nextAllowanceHistory);
+  if(!writeStored(TOPOLOGY_KEY,next)||!writeStored(FEEDER_NAMES_KEY,nextNames)||!writeStored(FEEDER_ALLOWANCES_KEY,nextAllowanceDataset))throw new Error('Isolator configuration could not be saved. Export a backup and free up device storage.');
+  topology=next;feederNames=nextNames;feederAllowances=nextAllowances;feederAllowanceHistory=nextAllowanceDataset.history;refreshFeederModel();
+  applyFeederNames();syncFeederSelects();
+  normalizeTimeline();save();render();renderLoadRows();renderConsumption();renderTopologySettings();renderIsolatorSettings();renderScheduleSettings();
+  if($('dailyReportContent').textContent.trim())renderDailyReport();if($('monthlyReportContent').textContent.trim())renderMonthlyReport();
+  if(typeof renderFaultRegister==='function')renderFaultRegister();if(typeof renderOperationalAlerts==='function')renderOperationalAlerts();
+  $('isolatorStatus').textContent=`Saved: ${count} 33kV Isolator feeder(s). Existing operation records have been retained. Allowance changes apply from the save time and do not rewrite earlier hours.`;
+ }catch(e){$('isolatorStatus').textContent='Could not save Isolator configuration: '+(e.message||'Check available browser storage.');}
+}
+
 
 let data, reportVisible=false, editingId=null;
 let faultRecords=[],editingFaultId=null;
@@ -2575,7 +2913,7 @@ function exportOperationsLogCsv(){
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function replayRange(rangeStart,rangeEnd,includeEnd=false){
- const ids=['11a','11b','11c','11d'];
+ const ids=OPERATIONAL_FEEDER_IDS;
  const states={'33':false};
  ids.forEach(id=>{states[id]=false;});
  const totals={};['33',...ids].forEach(id=>totals[id]={on:0,off:0});
@@ -2584,7 +2922,7 @@ function replayRange(rangeStart,rangeEnd,includeEnd=false){
  for(const e of events){
   if(e.time<start)states[e.feeder]=e.action==='ON';
  }
- const last={'33':start,'11a':start,'11b':start,'11c':start,'11d':start};
+ const last={'33':start};ids.forEach(id=>{last[id]=start;});
  function accrue(id,t){const duration=activeDurationMs(last[id],t);totals[id][states[id]?'on':'off']+=duration;last[id]=Math.max(last[id],t);}
  for(const e of events){
   if(e.time<start)continue;
@@ -2631,7 +2969,7 @@ function addEvent(feeder,action,time,source='manual',details){
  return event;
 }
 function simulateTimeline(inputEvents,start,until,history=feederAllowanceHistory,current=feederAllowances){
- const ids=['11a','11b','11c','11d'];
+ const ids=OPERATIONAL_FEEDER_IDS;
  let events=(inputEvents||[]).filter(e=>e&&!isGeneratedEvent(e)).map(e=>({...e}));
  ensureEventOrders(events);
  events=sortedEvents(events);
@@ -3049,7 +3387,7 @@ function validateSwitchEvent(candidate,existingEvents=data.events,options){
  const history=options.history||feederAllowanceHistory;
  const current=options.current||feederAllowances;
  const editingId=options.editingId||null;
- const feederIds=['33','11a','11b','11c','11d'];
+ const feederIds=ALL_FEEDER_IDS;
  if(!candidate||!feederIds.includes(candidate.feeder)||!['ON','OFF'].includes(candidate.action)||!Number.isFinite(candidate.time)){
   return {ok:false,error:'Enter a valid feeder, action, date and time.'};
  }
@@ -3149,9 +3487,9 @@ async function switchFeeder(id,action){
   if(!validation.ok){await showAppAlert(validation.error,{title:'Switching not allowed'});return;}
   if(!manuallyConfirmed){
    const message=id==='33'&&action==='OFF'
-    ?'This will record the 33kV supply OFF. Outgoing feeders that are ON will also be recorded OFF.'
+    ?'This will record the 33kV supply OFF. Outgoing feeders and Isolator feeders that are ON will also be recorded OFF.'
     :id==='33'&&action==='ON'
-     ?'This will record the 33kV supply ON. Outgoing feeders will not switch ON unless an enabled schedule and remaining allowance allow it.'
+     ?'This will record the 33kV supply ON. Outgoing feeders will not switch ON unless an enabled schedule and remaining allowance allow it. Isolator feeders will not switch ON automatically.'
      :'This will record '+feederName(id)+' '+action+' at the confirmation time.';
    if(!await showAppConfirm(message,{title:'Switch '+feederName(id)+' '+action+'?',confirmLabel:'Switch '+action,destructive:action==='OFF'}))return;
    manuallyConfirmed=true;
@@ -3174,9 +3512,9 @@ function feederCard(f,r,animateEntrance=false){
  const lock=f.budget!==null&&rem<=0;
  const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);
  const paused=isOffDutyPaused();
- const scheduleText=paused?'Off Duty paused':schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):'';
- return `<article class="card${animateEntrance?' card-enter':''}" data-feeder-card="${f.id}">
- <h2>${feederEscape(f.name)}</h2><div class="sub">${f.id==='33'?'33kV incomer':'11kV outgoing feeder'}</div>
+ const scheduleText=paused?'Off Duty paused':schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):isIsolatorFeeder(f.id)?'33kV Isolator feeder · No regimented schedule':'';
+ return `<article class="card feeder-colour-${f.id==='33'?'supply':f.id}${animateEntrance?' card-enter':''}" data-feeder-card="${f.id}">
+ <h2>${feederEscape(f.name)}</h2><div class="sub">${f.id==='33'?'33kV incomer':isIsolatorFeeder(f.id)?'33kV Isolator feeder':'11kV outgoing feeder'}</div>
  <div class="status"><span class="lamp ${on?'on':''}" data-live-lamp aria-hidden="true"></span><b data-live-status>${on?'ON · Supply available':'OFF · No supply'}</b><span class="tag off" data-live-lock ${lock?'':'hidden'}>Allowance exhausted</span></div>
  <div class="control"><button class="btn-on" data-switch="${f.id}:ON" ${on||paused?'disabled':''}>${!on&&f.id!=='33'&&(lock||!r.states['33']||schedule?.desired==='OFF')?'ON (override)':'ON'}</button><button class="btn-off" data-switch="${f.id}:OFF" ${!on||paused?'disabled':''}>OFF</button></div>
  ${f.budget===null?`<div class="metrics"><div class="metric"><small>Today ON time</small><strong data-live-on>${fmtDuration(r.totals[f.id].on)}</strong></div><div class="metric"><small>Today OFF time</small><strong data-live-off>${fmtDuration(r.totals[f.id].off)}</strong></div></div>`:
@@ -3269,7 +3607,7 @@ function renderLive(){
   const lockEl=card.querySelector('[data-live-lock]');if(lockEl&&lockEl.hidden===lock)lockEl.hidden=!lock;
   const onBtn=card.querySelector('[data-switch="'+f.id+':ON"]'),offBtn=card.querySelector('[data-switch="'+f.id+':OFF"]');
   const paused=isOffDutyPaused();
-  const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);const scheduleEl=card.querySelector('[data-live-schedule]');const scheduleText=paused?'Off Duty paused':schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):'';if(scheduleEl){scheduleEl.hidden=!scheduleText;setLiveText(scheduleEl,scheduleText);}
+  const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);const scheduleEl=card.querySelector('[data-live-schedule]');const scheduleText=paused?'Off Duty paused':schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):isIsolatorFeeder(f.id)?'33kV Isolator feeder · No regimented schedule':'';if(scheduleEl){scheduleEl.hidden=!scheduleText;setLiveText(scheduleEl,scheduleText);}
   if(onBtn){const disabled=!!on||paused;if(onBtn.disabled!==disabled)onBtn.disabled=disabled;setLiveText(onBtn,!on&&f.id!=='33'&&(lock||!r.states['33']||schedule?.desired==='OFF')?'ON (override)':'ON');}
   if(offBtn){const disabled=!on||paused;if(offBtn.disabled!==disabled)offBtn.disabled=disabled;}
   setLiveText(card.querySelector('[data-live-on]'),fmtDuration(r.totals[f.id].on));
@@ -3404,7 +3742,7 @@ async function confirmOffDutyResume(){
  const reason=$('offDutyResumeReason').value.trim();
  const before=currentState();
  const reasonsByFeeder={};
- for(const feeder of activeOutgoing())reasonsByFeeder[feeder.id]=resumeOverrideReasons(feeder.id,selectedStates,endedAt,before.used);
+ for(const feeder of [...activeOutgoing(),...activeIsolators()])reasonsByFeeder[feeder.id]=resumeOverrideReasons(feeder.id,selectedStates,endedAt,before.used);
  const overrideFeeders=Object.entries(reasonsByFeeder).filter(([,reasons])=>reasons.length);
  if(overrideFeeders.length&&!reason){
   const labels=overrideFeeders.map(([id,reasons])=>feederName(id)+' ('+overrideReasonLabels(reasons)+')').join(', ');
@@ -3579,7 +3917,7 @@ window.addEventListener('error',e=>{
 });
 // Load page: independent persistent hourly readings (01:00 through 00:00).
 const LOAD_KEY='bedc_injection_load_records_v1';
-const LOAD_FIELD_POOL=['incomer','incomer2','fedR','fedY','fedB','fedEnergy','orhoR','orhoY','orhoB','orhoEnergy','out2aR','out2aY','out2aB','out2aEnergy','out2bR','out2bY','out2bB','out2bEnergy'];
+const LOAD_FIELD_POOL=['incomer','incomer2','fedR','fedY','fedB','fedEnergy','orhoR','orhoY','orhoB','orhoEnergy','out2aR','out2aY','out2aB','out2aEnergy','out2bR','out2bY','out2bB','out2bEnergy','iso1R','iso1Y','iso1B','iso1Energy','iso2R','iso2Y','iso2B','iso2Energy','iso3R','iso3Y','iso3B','iso3Energy','iso4R','iso4Y','iso4B','iso4Energy','legacyIsolatorIncomer1Energy','legacyIsolatorIncomer2Energy'];
 function blankLoadData(){return {version:2,days:{},undated:{}};}
 let loadData=blankLoadData();
 let selectedLoadDate=localDateKey();
@@ -4053,7 +4391,7 @@ function renderDashboard(){
  const existingBanner=$('dashboardAlertBanner');const bannerKey=alertCount+':'+paused;if(existingBanner&&existingBanner.dataset.alertCount!==bannerKey){existingBanner.dataset.alertCount=bannerKey;existingBanner.innerHTML=paused?'<strong>Off Duty pause is on</strong><span>Alert notifications and rollover warnings are paused.</span>':alertCount?`<strong>${alertCount} active operational alert${alertCount===1?'':'s'}</strong><button type="button" class="btn-light" id="dashboardViewAlerts">Review alerts</button>`:'<strong>No active operational alerts</strong>';existingBanner.style.display='flex';const b=$('dashboardViewAlerts');if(b)b.onclick=()=>showPage('alerts');} lastLiveAlertCount=alertCount;lastLiveAlertCheck=Date.now();renderOffDutyControls();
  const status=id=>r.states[id]?'ON':'OFF';
  const animateCards=dashboardEntrancePending;dashboardEntrancePending=false;
- $('dashboardOverview').innerHTML=`<article class="dashboard-card${animateCards?' card-enter':''}"${animateCards?' style="animation-delay:0ms"':''}><h3>${feederEscape(feederBaseName('33'))} Supply</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states['33']?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status('33')}</span></div><div class="dashboard-meta" data-dashboard-meta>${r.states['33']?'Incoming supply available':'Incoming supply unavailable'} · No time limit</div></article>`+activeOutgoing().map((f,i)=>`<article class="dashboard-card${animateCards?' card-enter':''}"${animateCards?` style="animation-delay:${(i+1)*80}ms"`:''}><h3>${feederEscape(f.name)}</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states[f.id]?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status(f.id)}</span></div><div class="dashboard-meta" data-dashboard-meta>${fmtDuration(remaining(f.id))} supply allowance remaining</div></article>`).join('');
+ $('dashboardOverview').innerHTML=`<article class="dashboard-card dashboard-colour-supply${animateCards?' card-enter':''}"${animateCards?' style="animation-delay:0ms"':''}><h3>${feederEscape(feederBaseName('33'))} Supply</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states['33']?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status('33')}</span></div><div class="dashboard-meta" data-dashboard-meta>${r.states['33']?'Incoming supply available':'Incoming supply unavailable'} · No time limit</div></article>`+[...activeOutgoing(),...activeIsolators()].map((f,i)=>`<article class="dashboard-card dashboard-colour-${f.id}${animateCards?' card-enter':''}"${animateCards?` style="animation-delay:${(i+1)*80}ms"`:''}><h3>${feederEscape(f.name)}</h3><div class="dashboard-status"><span class="dashboard-dot ${r.states[f.id]?'on':''}" data-dashboard-dot aria-hidden="true"></span><span data-dashboard-status>${status(f.id)}</span></div><div class="dashboard-meta" data-dashboard-meta>${fmtDuration(remaining(f.id))} supply allowance remaining</div></article>`).join('');
  lastDiagramAvailabilityKey='';
  const diagramHost=$('dashboardSingleLineDiagram');
  if(diagramHost){
@@ -4125,11 +4463,10 @@ function buildDailyReport(dateKey=selectedLoadDate){
   throw new Error('Enter at least one energy reading for '+missingEnergy.join(', ')+' for '+formatDateKey(dateKey,'slash')+' before preparing the daily report. Energy cannot be Nil.');
  }
  const r=replayOperationalDay(dateKey);
- const sections=outgoingTableOrder().map(f=>{
-  if(isIsolatorOutgoing(f.id))return `*${String(f.name).trim()}*\nAvailability = ${r.totals[f.id].on===0?'Nil':fmtDuration(r.totals[f.id].on)}`;
+ const sections=[...outgoingTableOrder().map(f=>{
   const m=LEGACY_LOAD_MAP[f.id];
   return feederLoadSummary(feederBaseName(f.id),[m.R,m.Y,m.B],m.energy,r.totals[f.id].on,dateKey);
- });
+ }),...activeIsolators().map(f=>`*${String(f.name).trim()}*\nAvailability = ${r.totals[f.id].on===0?'Nil':fmtDuration(r.totals[f.id].on)}`)];
  const abrakaOn=r.totals['33'].on;
  const reportableIncomers=activeIncomers().map((inc,i)=>({inc,i})).filter(({i})=>!isIsolatorIncomer(i));
  const incomerEnergyLines=reportableIncomers.map(({inc,i})=>{
@@ -4467,7 +4804,7 @@ function planConsumptionAvailabilityFill(currentConsumption,completedDates,total
  for(const dateKey of eligibleDates){
   const monthKey=dateKey.slice(0,7),row=Number(dateKey.slice(8,10))-1;
   const sheet=sheetForMonth(monthKey,true);
-  if(!Array.isArray(sheet.durations[row]))sheet.durations[row]=['','','','',''];
+  if(!Array.isArray(sheet.durations[row]))sheet.durations[row]=Array(CONS_COL_IDS.length).fill('');
   for(const feederId of feederIds||[]){
    const col=CONS_COL_IDS.indexOf(feederId);
    if(col>=0)sheet.durations[row][col]=consumptionAvailabilityText(totalsByDate?.[dateKey]?.[feederId]?.on);
@@ -4478,6 +4815,7 @@ function planConsumptionAvailabilityFill(currentConsumption,completedDates,total
   const readings=monthEndEnergy?.[transition.dateKey]||{};
   const filledFeederIds=[];
   for(const feederId of feederIds||[]){
+   if(isIsolatorFeeder(feederId))continue;
    const col=CONS_COL_IDS.indexOf(feederId);
    if(col<0||!Object.prototype.hasOwnProperty.call(readings,feederId))continue;
    const value=readings[feederId];
@@ -4492,6 +4830,7 @@ function planConsumptionAvailabilityFill(currentConsumption,completedDates,total
   const source=sheetForMonth(transition.fromMonth,false);
   const copies=[];
   for(const feederId of feederIds||[]){
+   if(isIsolatorFeeder(feederId))continue;
    const col=CONS_COL_IDS.indexOf(feederId);
    if(col<0)continue;
    const present=source.present[col];
@@ -4511,7 +4850,7 @@ function planOperationalDayRollover(currentData,currentLoad,statesAtMidnight,tod
  const operationalDate=operationalDateForData(currentData);
  const completedDates=completedOperationalDates(operationalDate,todayKey);
  const midnight=timestampForDateKey(todayKey);
- const carryEvents=['33','11a','11b','11c','11d']
+ const carryEvents=ALL_FEEDER_IDS
   .filter(id=>statesAtMidnight&&statesAtMidnight[id])
   .map((id,index)=>{
    const event={id:idFactory(),feeder:id,action:'ON',time:midnight,source:'operational-day-carryover',order:-1000+index};
@@ -4578,7 +4917,7 @@ async function startNewOperationalDay(){
  const oldConsumptionRaw=localStorage.getItem(CONSUMPTION_KEY);
  let consumptionPlan;
  try{
-  const feederIds=['33',...outgoingTableOrder().map(f=>f.id)];
+  const feederIds=['33',...outgoingTableOrder().map(f=>f.id),...activeIsolators().map(f=>f.id)];
   consumptionPlan=planConsumptionAvailabilityFill(
    oldConsumption,
    completedDates,
@@ -4689,7 +5028,7 @@ if(loadDataMigrated)saveReadings();
 // Consumption sheet: persistent editable daily durations and monthly energy values.
 const CONSUMPTION_KEY='bedc_injection_consumption_records_v1';
 let consumptionData;
-const CONS_COL_IDS=['33','11b','11a','11c','11d'];
+const CONS_COL_IDS=['33','11b','11a','11c','11d','iso1','iso2','iso3','iso4'];
 function isValidMonthKey(value){
  const match=/^(\d{4})-(\d{2})$/.exec(String(value||''));
  return !!match&&Number(match[1])>=2000&&Number(match[1])<=2100&&Number(match[2])>=1&&Number(match[2])<=12;
@@ -4708,13 +5047,13 @@ function monthKeyLabel(monthKey){
  const [year,month]=monthKey.split('-').map(Number);
  return new Date(year,month-1,1).toLocaleString('en-GB',{month:'long',year:'numeric'});
 }
-function blankConsumptionSheet(){return {durations:Array.from({length:31},()=>['','','','','']),previous:['','','','',''],present:['','','','','']};}
+function blankConsumptionSheet(){return {durations:Array.from({length:31},()=>Array(CONS_COL_IDS.length).fill('')),previous:Array(CONS_COL_IDS.length).fill(''),present:Array(CONS_COL_IDS.length).fill('')};}
 function normalizeConsumptionSheet(value){
  if(!isPlainObject(value)||!Array.isArray(value.durations)||value.durations.length!==31||!value.durations.every(r=>Array.isArray(r))||(value.previous!==undefined&&!Array.isArray(value.previous))||(value.present!==undefined&&!Array.isArray(value.present)))return null;
  return {
-  durations:value.durations.map(r=>[...r,'','',''].slice(0,5)),
-  previous:[...(value.previous||[]),'',''].slice(0,5),
-  present:[...(value.present||[]),'',''].slice(0,5),
+  durations:value.durations.map(r=>[...r,...Array(CONS_COL_IDS.length).fill('')].slice(0,CONS_COL_IDS.length)),
+  previous:[...(value.previous||[]),...Array(CONS_COL_IDS.length).fill('')].slice(0,CONS_COL_IDS.length),
+  present:[...(value.present||[]),...Array(CONS_COL_IDS.length).fill('')].slice(0,CONS_COL_IDS.length),
  };
 }
 function blankConsumption(monthKey=previousMonthKey()){
@@ -4756,7 +5095,7 @@ function saveConsumption(){const ok=writeStored(CONSUMPTION_KEY,consumptionData)
 function durationSeconds(value){if(value===null||value===undefined||String(value).trim()==='')return null;const text=String(value).trim();let match=text.match(/^(\d+):(\d{1,2})$/);if(match){const h=Number(match[1]),m=Number(match[2]);if(m>59||h>24||(h===24&&m>0))return null;return h*3600+m*60;}match=text.match(/^(\d+):(\d{1,2}):(\d{1,2})$/);if(!match)return null;const h=Number(match[1]),m=Number(match[2]),sec=Number(match[3]);if(m>59||sec>59||h>24||(h===24&&(m>0||sec>0)))return null;return h*3600+m*60+sec;}
 function normalizeDurationEntry(value){if(value===null||value===undefined||String(value).trim()==='')return '';const seconds=durationSeconds(value);if(seconds===null)return String(value).trim();const totalMinutes=Math.floor(seconds/60),h=Math.floor(totalMinutes/60),m=totalMinutes%60;return `${h}:${String(m).padStart(2,'0')}`;}
 function durationText(total){const rounded=Math.round(total),h=Math.floor(rounded/3600),m=Math.floor(rounded%3600/60),sec=rounded%60;return `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;}
-function activeConsumptionCols(){return [{id:'33',label:feederName('33')+' Availability',col:0},...outgoingTableOrder().map(f=>({id:f.id,label:f.name+' Availability',col:CONS_COL_IDS.indexOf(f.id)}))];}
+function activeConsumptionCols(){return [{id:'33',label:feederName('33')+' Availability',col:0},...outgoingTableOrder().map(f=>({id:f.id,label:f.name+' Availability',col:CONS_COL_IDS.indexOf(f.id)})),...activeIsolators().map(f=>({id:f.id,label:f.name+' Availability',col:CONS_COL_IDS.indexOf(f.id)}))];}
 function consumptionInvalidEntries(col){
  const days=daysInMonth(consumptionData?.monthKey),invalid=[];
  for(let row=0;row<days;row++){
@@ -4774,7 +5113,7 @@ function renderConsumption(){
  $('consumptionHead').innerHTML=`<tr class="letters"><th></th><th></th>${letters.map(x=>`<th>${x}</th>`).join('')}</tr><tr class="sheet-head"><th class="rownum">1</th><th class="col-a">S/N</th>${cols.map(c=>{const label=String(c.label);const feeder=label.replace(/\s+Availability$/i,'');return `<th class="data-cell"><span class="consumption-feeder-name">${feederEscape(feeder)}</span><span class="consumption-availability-label">Availability</span></th>`;}).join('')}</tr>`;
  const days=daysInMonth(consumptionData.monthKey);
  const labels=Array.from({length:days},(_,i)=>String(i+1));labels.push('Total Availability (Hrs)','Average Availability (Hrs)','Previous (MWh)','Present (MWh)','Consumption (MWh)');
- const body=labels.map((label,row)=>{const sheetRow=row+2;if(row<days)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="data-cell"><input type="text" inputmode="text" autocomplete="off" spellcheck="false" aria-label="${feederEscape(c.label)} day ${label}" data-cons-row="${row}" data-cons-col="${c.col}" value="${feederEscape(normalizeDurationEntry(consumptionData.durations[row]?.[c.col]??''))}"></td>`).join('')}</tr>`;const calc=row-days;if(calc===0||calc===1)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="calc-cell data-cell" id="consCalc${calc}_${c.col}"></td>`).join('')}</tr>`;const er=calc-2,values=er===0?consumptionData.previous:er===1?consumptionData.present:null;if(values)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="energy-cell data-cell"><input type="number" inputmode="decimal" step="any" min="0" max="1000000000000" aria-label="${feederEscape(c.label)} ${label}" data-energy-row="${er}" data-energy-col="${c.col}" value="${feederEscape(values[c.col]??'')}"></td>`).join('')}</tr>`;return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="calc-cell data-cell" id="consCalc2_${c.col}"></td>`).join('')}</tr>`;}).join('');
+ const body=labels.map((label,row)=>{const sheetRow=row+2;if(row<days)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="data-cell"><input type="text" inputmode="text" autocomplete="off" spellcheck="false" aria-label="${feederEscape(c.label)} day ${label}" data-cons-row="${row}" data-cons-col="${c.col}" value="${feederEscape(normalizeDurationEntry(consumptionData.durations[row]?.[c.col]??''))}"></td>`).join('')}</tr>`;const calc=row-days;if(calc===0||calc===1)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>`<td class="calc-cell data-cell" id="consCalc${calc}_${c.col}"></td>`).join('')}</tr>`;const er=calc-2,values=er===0?consumptionData.previous:er===1?consumptionData.present:null;if(values)return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>isIsolatorFeeder(c.id)?`<td class="calc-cell data-cell" aria-label="${feederEscape(c.label)} ${label} not applicable"></td>`:`<td class="energy-cell data-cell"><input type="number" inputmode="decimal" step="any" min="0" max="1000000000000" aria-label="${feederEscape(c.label)} ${label}" data-energy-row="${er}" data-energy-col="${c.col}" value="${feederEscape(values[c.col]??'')}"></td>`).join('')}</tr>`;return `<tr><th class="rownum">${sheetRow}</th><th class="col-a">${label}</th>${cols.map(c=>isIsolatorFeeder(c.id)?`<td class="calc-cell data-cell" aria-label="${feederEscape(c.label)} ${label} not applicable"></td>`:`<td class="calc-cell data-cell" id="consCalc2_${c.col}"></td>`).join('')}</tr>`;}).join('');
  $('consumptionRows').innerHTML=body;
  document.querySelectorAll('[data-cons-row]').forEach(input=>input.addEventListener('change',()=>{const r=Number(input.dataset.consRow),c=Number(input.dataset.consCol),v=input.value.trim();if(v!==''&&durationSeconds(v)===null){input.setCustomValidity('Enter duration as H:MM, for example 7:30. Minutes must be between 00 and 59, and the duration must not exceed 24:00.');input.reportValidity();input.value=normalizeDurationEntry(consumptionData.durations[r]?.[c]??'');return;}input.setCustomValidity('');const normalized=normalizeDurationEntry(v);input.value=normalized;consumptionData.durations[r][c]=normalized;saveConsumption();updateConsumptionCalcs();autoFitConsumptionColumns();}));
  document.querySelectorAll('[data-energy-row]').forEach(input=>{
@@ -4816,6 +5155,7 @@ function updateConsumptionCalcs(){
   const total=vals.reduce((a,b)=>a+b,0);
   $('consCalc0_'+col).textContent=durationText(total);
   $('consCalc1_'+col).textContent=durationText(total/days);
+  if(isIsolatorFeeder(c.id)){if(invalid.length)warnings.push(c.label+': invalid duration '+invalid.map(x=>'day '+x.day+' ('+x.value+')').join(', ')+' excluded from totals.');continue;}
   const previous=consumptionData.previous[col],present=consumptionData.present[col];
   const hasPrevious=previous!==''&&previous!==null&&previous!==undefined&&!readingValueError(previous);
   const hasPresent=present!==''&&present!==null&&present!==undefined&&!readingValueError(present);
@@ -5049,28 +5389,28 @@ function validateBackup(b){
   return Number.isFinite(n)&&n>=0&&n<=1000000000000;
  };
  if(b.records.substationName!==undefined&&!validText(b.records.substationName,100,true))throw new Error('The substation name setting is invalid.');
- if(b.records.feederNames!==undefined&&(!isRecord(b.records.feederNames)||Object.entries(b.records.feederNames).some(([id,name])=>!['33','11a','11b','11c','11d'].includes(id)||!validText(name,100,true))))throw new Error('The feeder names setting is invalid.');
+ if(b.records.feederNames!==undefined&&(!isRecord(b.records.feederNames)||Object.entries(b.records.feederNames).some(([id,name])=>!ALL_FEEDER_IDS.includes(id)||!validText(name,100,true))))throw new Error('The feeder names setting is invalid.');
  if(b.records.feederAllowances!==undefined){
   const allowances=b.records.feederAllowances;
   const validAllowance=v=>Number.isFinite(Number(v))&&Number(v)>=0.25&&Number(v)<=744;
-  const validCurrent=v=>isRecord(v)&&Object.entries(v).every(([id,value])=>['11a','11b','11c','11d'].includes(id)&&validAllowance(value));
+  const validCurrent=v=>isRecord(v)&&Object.entries(v).every(([id,value])=>OPERATIONAL_FEEDER_IDS.includes(id)&&validAllowance(value));
   if(!isRecord(allowances))throw new Error('The feeder supply allowances setting is invalid.');
   if(allowances.version===2||allowances.current!==undefined||allowances.history!==undefined){
-   if(allowances.version!==2||!validCurrent(allowances.current)||!Array.isArray(allowances.history)||allowances.history.some(x=>!isRecord(x)||!validId(x.id)||!['11a','11b','11c','11d'].includes(x.feeder)||!validAllowance(x.allowance)||!Number.isFinite(x.effectiveAt)||x.effectiveAt<0||(x.order!==undefined&&!Number.isFinite(x.order))))throw new Error('The feeder supply allowances setting is invalid.');
+   if(allowances.version!==2||!validCurrent(allowances.current)||!Array.isArray(allowances.history)||allowances.history.some(x=>!isRecord(x)||!validId(x.id)||!OPERATIONAL_FEEDER_IDS.includes(x.feeder)||!validAllowance(x.allowance)||!Number.isFinite(x.effectiveAt)||x.effectiveAt<0||(x.order!==undefined&&!Number.isFinite(x.order))))throw new Error('The feeder supply allowances setting is invalid.');
    if(hasDuplicateIds(allowances.history))throw new Error('The feeder allowance history contains duplicate record IDs.');
   }else if(!validCurrent(allowances))throw new Error('The feeder supply allowances setting is invalid.');
  }
  if(b.records.topology!==undefined){
   const topology=b.records.topology;
-  if(!isRecord(topology)||![1,2].includes(Number(topology.incomerCount))||!Array.isArray(topology.incomers)||topology.incomers.length<1||topology.incomers.length>2||topology.incomers.some(x=>!isRecord(x)||!optionalText(x.id,32)||(x.name!==undefined&&!validText(x.name,100,true))||(x.outgoingCount!==undefined&&![1,2].includes(Number(x.outgoingCount)))))throw new Error('The feeder configuration setting is invalid.');
+  if(!isRecord(topology)||![1,2].includes(Number(topology.incomerCount))||!Array.isArray(topology.incomers)||topology.incomers.length<1||topology.incomers.length>2||topology.incomers.some(x=>!isRecord(x)||!optionalText(x.id,32)||(x.name!==undefined&&!validText(x.name,100,true))||(x.outgoingCount!==undefined&&![1,2].includes(Number(x.outgoingCount))))||(topology.isolators!==undefined&&(!isRecord(topology.isolators)||!Number.isInteger(Number(topology.isolators.count))||Number(topology.isolators.count)<0||Number(topology.isolators.count)>4)))throw new Error('The feeder configuration setting is invalid.');
  }
  if(b.records.feederSchedules!==undefined&&!normalizeFeederSchedules(b.records.feederSchedules))throw new Error('The feeder schedule setting is invalid.');
  if(b.records.offDuty!==undefined&&!normalizeOffDutyData(b.records.offDuty))throw new Error('The off duty pause history is invalid.');
  if(b.records.diagramSettings!==undefined&&!normalizeDiagramSettings(b.records.diagramSettings))throw new Error('The single line diagram settings section is invalid.');
- const validArchiveSnapshot=x=>x.snapshot===undefined||(isRecord(x.snapshot)&&optionalText(x.snapshot.substationName,100)&&(x.snapshot.feederNames===undefined||(isRecord(x.snapshot.feederNames)&&Object.entries(x.snapshot.feederNames).every(([id,name])=>['33','11a','11b','11c','11d'].includes(id)&&validText(name,100,true))))&&optionalText(x.snapshot.appVersion,32));
+ const validArchiveSnapshot=x=>x.snapshot===undefined||(isRecord(x.snapshot)&&optionalText(x.snapshot.substationName,100)&&(x.snapshot.feederNames===undefined||(isRecord(x.snapshot.feederNames)&&Object.entries(x.snapshot.feederNames).every(([id,name])=>ALL_FEEDER_IDS.includes(id)&&validText(name,100,true))))&&optionalText(x.snapshot.appVersion,32));
  if(!Array.isArray(ar)||ar.some(x=>!isRecord(x)||!validId(x.id)||!['daily','monthly'].includes(x.type)||!validText(x.title,500)||!validText(x.body,1000000)||!validText(x.createdAt,64,true)||!validArchiveSnapshot(x)))throw new Error('The report archive section is invalid.');
  if(hasDuplicateIds(ar))throw new Error('The report archive section contains duplicate record IDs.');
- if(!Array.isArray(fo)||fo.some(x=>!isRecord(x)||!validId(x.id)||!['33','11a','11b','11c','11d'].includes(x.feeder)||!validText(x.cause,500)||!Number.isFinite(x.startAt)||x.startAt<0||!(x.restoredAt===null||(Number.isFinite(x.restoredAt)&&x.restoredAt>=x.startAt))||!validText(x.description,5000)||!validText(x.action,5000)||!optionalText(x.reference,200)||!optionalText(x.operator,100)||!optionalText(x.createdAt,64)||!optionalText(x.updatedAt,64)))throw new Error('The outage/fault register section is invalid.');
+ if(!Array.isArray(fo)||fo.some(x=>!isRecord(x)||!validId(x.id)||!ALL_FEEDER_IDS.includes(x.feeder)||!validText(x.cause,500)||!Number.isFinite(x.startAt)||x.startAt<0||!(x.restoredAt===null||(Number.isFinite(x.restoredAt)&&x.restoredAt>=x.startAt))||!validText(x.description,5000)||!validText(x.action,5000)||!optionalText(x.reference,200)||!optionalText(x.operator,100)||!optionalText(x.createdAt,64)||!optionalText(x.updatedAt,64)))throw new Error('The outage/fault register section is invalid.');
  if(hasDuplicateIds(fo))throw new Error('The outage/fault register section contains duplicate record IDs.');
  if(!Array.isArray(eq)||eq.some(x=>!isRecord(x)||!validId(x.id)||!validText(x.category,200)||!validText(x.name,200)||!Number.isFinite(x.inspectedAt)||x.inspectedAt<0||!['normal','attention','defect'].includes(x.condition)||!['open','closed','monitor'].includes(x.status)||!validText(x.observations,5000)||!optionalText(x.readings,5000)||!optionalText(x.action,5000)||!optionalText(x.inspector,200)||!optionalText(x.reference,200)||!(x.nextDue===undefined||x.nextDue===''||isValidDateKey(x.nextDue))||!optionalText(x.createdAt,64)||!optionalText(x.updatedAt,64)))throw new Error('The equipment inspection section is invalid.');
  if(hasDuplicateIds(eq))throw new Error('The equipment inspection section contains duplicate record IDs.');
@@ -5079,7 +5419,7 @@ function validateBackup(b){
  if(!isRecord(op)||!Number.isFinite(op.start)||!Array.isArray(op.events))throw new Error('The operations log section is missing or invalid.');
  if(op.operationalDate!==undefined&&!isValidDateKey(op.operationalDate))throw new Error('The operations log operational date is invalid.');
  if(op.lastRolloverDate!==undefined&&!isValidDateKey(op.lastRolloverDate))throw new Error('The operations log rollover date is invalid.');
- const feederIds=['33','11a','11b','11c','11d'];
+ const feederIds=ALL_FEEDER_IDS;
  for(const e of op.events){if(!isRecord(e)||!feederIds.includes(e.feeder)||!['ON','OFF'].includes(e.action)||!Number.isFinite(e.time)||!validId(e.id)||!optionalText(e.source,100)||(e.order!==undefined&&!Number.isFinite(e.order))||(e.override!==undefined&&typeof e.override!=='boolean')||!optionalText(e.overrideReason,500)||(e.overrideReasons!==undefined&&(!Array.isArray(e.overrideReasons)||e.overrideReasons.some(reason=>!['33kv-off','allowance-exhausted','scheduled-off'].includes(reason))))||!optionalText(e.schedulePeriodKey,160)||(e.source==='automatic-schedule'&&(e.feeder==='33'||!validText(e.schedulePeriodKey,160,true)))||(e.schedulePeriodKey!==undefined&&e.source!=='automatic-schedule')||(e.scheduleEdited!==undefined&&(typeof e.scheduleEdited!=='boolean'||e.source!=='automatic-schedule'))||(e.override&&(!validText(e.overrideReason,500,true)||!Array.isArray(e.overrideReasons)||!e.overrideReasons.length)))throw new Error('The operations log contains an invalid event.');}
  const eventIdCounts=new Map();
  for(const e of op.events)eventIdCounts.set(e.id,(eventIdCounts.get(e.id)||0)+1);
@@ -5110,8 +5450,8 @@ function validateBackup(b){
   if(ld.undated!==undefined)validateLoadRows(ld.undated);
  }else validateLoadRows(ld);
  const validateConsumptionSheet=sheet=>{
-  if(!isRecord(sheet)||!Array.isArray(sheet.durations)||sheet.durations.length!==31||!Array.isArray(sheet.previous)||![3,5].includes(sheet.previous.length)||!Array.isArray(sheet.present)||![3,5].includes(sheet.present.length))throw new Error('The Consumption sheet section is missing or invalid.');
-  for(const row of sheet.durations){if(!Array.isArray(row)||![3,5].includes(row.length)||row.some(v=>typeof v!=='string'||v.length>20||(v.trim()!==''&&durationSeconds(v)===null)))throw new Error('The Consumption sheet contains an invalid duration row. Durations must not exceed 24:00.');}
+  if(!isRecord(sheet)||!Array.isArray(sheet.durations)||sheet.durations.length!==31||!Array.isArray(sheet.previous)||![3,5,9].includes(sheet.previous.length)||!Array.isArray(sheet.present)||![3,5,9].includes(sheet.present.length))throw new Error('The Consumption sheet section is missing or invalid.');
+  for(const row of sheet.durations){if(!Array.isArray(row)||![3,5,9].includes(row.length)||row.some(v=>typeof v!=='string'||v.length>20||(v.trim()!==''&&durationSeconds(v)===null)))throw new Error('The Consumption sheet contains an invalid duration row. Durations must not exceed 24:00.');}
   for(const arr of [sheet.previous,sheet.present])if(arr.some(v=>!validReading(v)))throw new Error('The Consumption sheet contains an invalid energy reading.');
  };
  validateConsumptionSheet(cd);
@@ -5127,9 +5467,11 @@ function validateBackup(b){
 }
 
 function restoreDatasetPlan(parsed){
- const r=parsed.records;
+ const original=parsed.records;
+ const migration=migrateLegacyIsolatorRecords(original);
+ const r={...original,...migration.records};
  const operations=r.operations&&Array.isArray(r.operations.events)?{...r.operations,events:repairEventIds(r.operations.events)}:r.operations;
- const present=id=>Object.prototype.hasOwnProperty.call(r,id)&&r[id]!==undefined;
+ const present=id=>Object.prototype.hasOwnProperty.call(original,id)&&original[id]!==undefined;
  const filledConsumption=present('consumption')?[r.consumption,...Object.values(r.consumption.months||{})].reduce((sum,sheet)=>sum+sheet.durations.flat().filter(v=>String(v).trim()!=='').length+sheet.previous.filter(v=>String(v).trim()!=='').length+sheet.present.filter(v=>String(v).trim()!=='').length,0):0;
  const loadCounts=present('load')?countLoadReadings(r.load,present('operations')?operationalDateForData(r.operations):null):{days:0,readings:0,undated:0};
  const entry=(id,label,key,value,countText,missingText)=>({
@@ -5148,7 +5490,7 @@ function restoreDatasetPlan(parsed){
   entry('substationName','Substation name',SUBSTATION_SETTINGS_KEY,present('substationName')?{name:r.substationName}:undefined,present('substationName')?r.substationName:'missing',{text:'missing from backup; default name will be used'}),
   entry('feederNames','Feeder names',FEEDER_NAMES_KEY,r.feederNames,present('feederNames')?Object.keys(r.feederNames).length+' name(s)':'missing',{text:'missing from backup; default names will be used'}),
   entry('feederAllowances','Feeder allowances',FEEDER_ALLOWANCES_KEY,r.feederAllowances,present('feederAllowances')?(r.feederAllowances.version===2?Object.keys(r.feederAllowances.current).length+' allowance(s), '+r.feederAllowances.history.length+' history entry/entries':Object.keys(r.feederAllowances).length+' legacy allowance(s)'):'missing',{text:'missing from backup; default allowances will be used'}),
-  entry('topology','Feeder configuration',TOPOLOGY_KEY,r.topology,present('topology')?r.topology.incomerCount+' incomer(s)':'missing',{text:'missing from backup; default configuration will be used'}),
+  entry('topology','Feeder configuration',TOPOLOGY_KEY,r.topology,present('topology')?r.topology.incomerCount+' 11kV incomer(s), '+(r.topology.isolators?.count||0)+' 33kV Isolator feeder(s)'+(migration.changed?' (migrated from the previous Isolator arrangement)':''):'missing',{text:'missing from backup; default configuration will be used'}),
   entry('feederSchedules','Feeder schedules',SCHEDULE_KEY,r.feederSchedules,present('feederSchedules')?Object.values(r.feederSchedules.feeders).reduce((sum,record)=>sum+record.history.length,0)+' schedule history entry/entries, '+Object.values(r.feederSchedules.feeders).reduce((sum,record)=>sum+Object.keys(record.deletedPeriods||{}).length,0)+' deleted automatic period(s)':'missing',{raw:JSON.stringify(defaultScheduleDataset(Date.now(),r.feederNames||{},r.topology||{incomerCount:1,incomers:[{id:'inc1',name:'11kV Incomer 1',outgoingCount:2},{id:'inc2',name:'11kV Incomer 2',outgoingCount:2}]})),text:'missing from backup; default schedules will be used from restore time'}),
   entry('offDuty','Off duty pause history',OFF_DUTY_KEY,r.offDuty,present('offDuty')?r.offDuty.periods.length+' pause period(s)'+(r.offDuty.periods.some(period=>period.endedAt===null)?', currently paused':''):'missing',{raw:JSON.stringify({version:1,periods:[]}),text:'missing from backup; off duty pause history will be cleared'}),
   entry('diagramSettings','Single line diagram settings',DIAGRAM_SETTINGS_KEY,r.diagramSettings,present('diagramSettings')?r.diagramSettings.transformers.map(t=>t.name+' '+t.mva+'MVA').join(', '):'missing',{raw:JSON.stringify(defaultDiagramSettings()),text:'missing from backup; default transformer settings and breaker positions will be used'})
@@ -5874,7 +6216,7 @@ function collectOperationalAlerts(){
  if(completedDays.length)alerts.push({level:'warning',title:'Operational day rollover overdue',detail:completedDays.length+' completed day'+(completedDays.length===1?'':'s')+' ('+completedDays.map(d=>formatDateKey(d)).join(', ')+') still need'+(completedDays.length===1?'s':'')+' archiving. Feeder state and allowance are split at midnight; use Start New Day when ready.',target:'log',notificationKey:'rollover-overdue:'+completedDays[0]});
  const undatedCount=typeof loadData!=='undefined'?countLoadReadings(loadData).undated:0;
  if(undatedCount)alerts.push({level:'warning',title:'Undated legacy load readings preserved',detail:undatedCount+' reading'+(undatedCount===1?' has':'s have')+' no reliable date and '+(undatedCount===1?'is':'are')+' not counted in daily reports. Select the correct date in Load and assign them.',target:'load',notificationKey:'undated-load-readings:'+undatedCount});
- for(const f of activeOutgoing()){
+ for(const f of [...activeOutgoing(),...activeIsolators()]){
   const left=Math.max(0,allowanceAt(f.id,now())*3600000-r.used[f.id]);
   if(r.states[f.id]&&left===0)alerts.push({level:'critical',title:`${f.name}: allowance exhausted`,detail:'The feeder allowance has been exhausted. A further ON event is an override and requires a reason.',target:'log',notificationKey:'allowance-exhausted:'+f.id+':'+localDateKey()});
   else if(r.states[f.id]&&left<=threshold*60000)alerts.push({level:left<=15*60000?'critical':'warning',title:`${f.name}: low supply allowance`,detail:`${fmtDuration(left)} remaining. Monitor the allowance and follow the approved operating procedure.`,target:'log',notificationKey:'low-allowance:'+f.id+':'+localDateKey()});
@@ -5938,7 +6280,7 @@ function plannedNotifications(nowMs){
  const state=currentState();
  const nextMidnight=nextLocalMidnightTimestamp(at);
  const thresholdMs=Math.max(0,Number(alertSettings.lowAllowanceMinutes)||0)*60000;
- for(const feeder of activeOutgoing()){
+ for(const feeder of [...activeOutgoing(),...activeIsolators()]){
   if(!state.states[feeder.id])continue;
   const left=Math.max(0,allowanceAt(feeder.id,at)*3600000-(state.used[feeder.id]||0));
   if(left===0){
@@ -6194,7 +6536,7 @@ renderBreakerSoundSettings();
 renderAnimationSettings();
 renderGreetingNameSettings();
 renderHeaderClock();
-loadOffDutyData();loadDiagramSettings();loadFeederSchedules();suspendIneligibleSchedules();refreshFeederModel();renderTopologySettings();renderScheduleSettings();syncFeederSelects();renderOffDutyControls();
+loadOffDutyData();loadDiagramSettings();loadFeederSchedules();migrateStoredLegacyIsolators();suspendIneligibleSchedules();refreshFeederModel();renderTopologySettings();renderIsolatorSettings();renderScheduleSettings();syncFeederSelects();renderOffDutyControls();
 syncOperationalNotifications();
 setInterval(()=>{syncOperationalNotifications();},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncOperationalNotifications();});
@@ -6207,7 +6549,9 @@ window.addEventListener('focus',()=>{syncOperationalNotifications();});
 try{
   refreshFeederModel();
   renderTopologySettings();
+  renderIsolatorSettings();
   renderScheduleSettings();
+  renderConsumption();
   syncFeederSelects();
   applySubstationName();
   applyFeederNames();
