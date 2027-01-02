@@ -141,6 +141,10 @@ function loadAppFunctions(loadData = {}, options = {}) {
   const slotDefsMatch = indexHtml.match(/const SLOT_DEFS=(\[[\s\S]*?\n\]);/);
   assert.ok(slotDefsMatch, 'SLOT_DEFS declaration not found');
   const consumptionColumnsMatch = indexHtml.match(/const CONS_COL_IDS=(\[[^\]]+\]);/);
+  const isolatorDefsMatch = indexHtml.match(/const ISOLATOR_DEFS=(\[[\s\S]*?\n\]);/);
+  assert.ok(isolatorDefsMatch, 'ISOLATOR_DEFS declaration not found');
+  const isolatorLoadMapMatch = indexHtml.match(/const ISOLATOR_LOAD_MAP=(\{[\s\S]*?\n\});/);
+  assert.ok(isolatorLoadMapMatch, 'ISOLATOR_LOAD_MAP declaration not found');
   assert.ok(consumptionColumnsMatch, 'CONS_COL_IDS declaration not found');
   const scheduleBandRangesMatch = indexHtml.match(/const SCHEDULE_BAND_RANGES=(\{[^\n]+\});/);
   assert.ok(scheduleBandRangesMatch, 'SCHEDULE_BAND_RANGES declaration not found');
@@ -164,7 +168,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     uid: () => 'test-carry-id',
     SLOT_DEFS: vm.runInNewContext(slotDefsMatch[1]),
     feederNames: options.feederNames || {},
-    feederAllowances: options.feederAllowances || { '11a': 5, '11b': 16, '11c': 5, '11d': 5 },
+    feederAllowances: options.feederAllowances || { '11a': 5, '11b': 16, '11c': 5, '11d': 5, iso1: 24, iso2: 24, iso3: 24, iso4: 24 },
     feederAllowanceHistory: options.feederAllowanceHistory || [],
     SCHEDULE_BAND_RANGES: vm.runInNewContext(`(${scheduleBandRangesMatch[1]})`),
     SCHEDULE_DEFAULTS: vm.runInNewContext(`(${scheduleDefaultsMatch[1]})`),
@@ -172,6 +176,9 @@ function loadAppFunctions(loadData = {}, options = {}) {
     scheduleAutomationReady: options.scheduleAutomationReady || false,
     scheduleReconcileCache: { signature: '', nextDue: 0 },
     KEY: 'bedc_injection_logbook_v1',
+    TOPOLOGY_KEY: 'bedc_substation_feeder_topology_v1',
+    FEEDER_NAMES_KEY: 'bedc_substation_feeder_names_v1',
+    FEEDER_ALLOWANCES_KEY: 'bedc_substation_feeder_allowances_v1',
     SCHEDULE_KEY: 'bedc_substation_feeder_schedules_v1',
     OFF_DUTY_KEY: 'bedc_substation_off_duty_v1',
     DIAGRAM_SETTINGS_KEY: 'bedc_substation_single_line_diagram_v1',
@@ -184,7 +191,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     readStoredJson: options.readStoredJson || (() => ({ missing: true, ok: true, raw: null, value: null })),
     writeStored: options.writeStored || (() => true),
     rejectStoredShape: options.rejectStoredShape || (() => false),
-    currentAllowance: (id) => (options.feederAllowances || { '11a': 5, '11b': 16, '11c': 5, '11d': 5 })[id],
+    currentAllowance: (id) => (options.feederAllowances || { '11a': 5, '11b': 16, '11c': 5, '11d': 5, iso1: 24, iso2: 24, iso3: 24, iso4: 24 })[id] ?? 24,
     LEGACY_ALLOWANCES: { '11a': 5, '11b': 16 },
     LEGACY_LOAD_MAP: {
       '11a': { R: 'orhoR', Y: 'orhoY', B: 'orhoB', energy: 'orhoEnergy' },
@@ -198,13 +205,19 @@ function loadAppFunctions(loadData = {}, options = {}) {
         { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
         { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
       ],
+      isolators: { count: 0 },
     },
+    ISOLATOR_DEFS: vm.runInNewContext(isolatorDefsMatch[1]),
+    ISOLATOR_LOAD_MAP: vm.runInNewContext(`(${isolatorLoadMapMatch[1]})`),
+    OPERATIONAL_FEEDER_IDS: ['11a', '11b', '11c', '11d', 'iso1', 'iso2', 'iso3', 'iso4'],
+    ALL_FEEDER_IDS: ['33', '11a', '11b', '11c', '11d', 'iso1', 'iso2', 'iso3', 'iso4'],
+    DEFAULT_FEEDER_NAMES: { '33': 'Abraka 33kV feeder', '11a': 'Orhoerha/Emonu feeder', '11b': 'Fed. Polytechnic feeder' },
     AUTO_CONSUMPTION_AVAILABILITY_START_DATE: '2026-12-15',
     CONS_COL_IDS: vm.runInNewContext(consumptionColumnsMatch[1]),
     consumptionData: options.consumptionData || {
       monthKey: '2026-12', months: {},
-      durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
-      previous: ['', '', '', '', ''], present: ['', '', '', '', ''],
+      durations: Array.from({ length: 31 }, () => Array(9).fill('')),
+      previous: Array(9).fill(''), present: Array(9).fill(''),
     },
     outgoingTableOrder: () => [{ id: '11b' }, { id: '11a' }],
     activeIncomers: () => [{ name: '11kV Incomer 1' }],
@@ -212,6 +225,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
       const names = {
         '33': 'Abraka 33kV feeder', '11a': 'Orhoerha/Emonu feeder',
         '11b': 'Fed. Polytechnic feeder', '11c': '11kV Feeder 3', '11d': '11kV Feeder 4',
+        iso1: 'Isolator Feeder 1', iso2: 'Isolator Feeder 2', iso3: 'Isolator Feeder 3', iso4: 'Isolator Feeder 4',
       };
       return String((options.feederNames || {})[id] || names[id] || id).replace(/\s+feeder$/i, '').trim();
     },
@@ -219,6 +233,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
       const names = {
         '33': 'Abraka 33kV feeder', '11a': 'Orhoerha/Emonu feeder',
         '11b': 'Fed. Polytechnic feeder', '11c': '11kV Feeder 3', '11d': '11kV Feeder 4',
+        iso1: 'Isolator Feeder 1', iso2: 'Isolator Feeder 2', iso3: 'Isolator Feeder 3', iso4: 'Isolator Feeder 4',
       };
       return (options.feederNames || {})[id] || names[id] || id;
     },
@@ -292,11 +307,11 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'loadDayRows', 'loadRow',
     'countLoadReadings', 'assignUndatedReadings',
     'loadSlotTimestamp', 'loadSlotFeederStatus', 'loadFieldFeederId', 'loadSlotInServiceAtReadingTime', 'effectiveLoadValues', 'readingValueError', 'formatReadingNumber', 'planMissingReadings', 'trendRows', 'trendHas', 'trendNum', 'phaseImbalance', 'imbalanceStats', 'feederLoadSummary', 'latestLoadValue', 'latestValidEnergyReading', 'missingDailyReportEnergy', 'dashboardEnergy', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'faultDuration', 'faultDateInputValue', 'equipmentDueDateLabel',
-    'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'isDiagramIsolatorFeederName', 'diagramTopology', 'diagramEnergisation', 'diagramLabelLines', 'diagramText', 'diagramBreaker', 'fmtAvailability', 'diagramAvailabilityTotals', 'diagramAvailabilityText', 'buildSingleLineDiagramSvg', 'activeOutgoing', 'activeIncomers', 'outgoingTableOrder', 'isIsolatorNamePair', 'isolatorOutgoingFeeders', 'isIsolatorOutgoing', 'isIsolatorIncomer', 'isolatorLoadFields', 'isIsolatorLoadField',
-    'printAvailabilityReport', 'buildDailyReport', 'renderDailyReport', 'copyDailyReport', 'durationText', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'renderMonthlyReport', 'blankConsumptionSheet', 'normalizeConsumptionSheet',
+    'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'isDiagramIsolatorFeederName', 'defaultTopology', 'normalizeTopology', 'activeIsolators', 'isIsolatorFeeder', 'legacyIsolatorPairs', 'migrateLegacyIsolatorRecords', 'diagramTopology', 'diagramEnergisation', 'diagramLabelLines', 'diagramText', 'diagramBreaker', 'fmtAvailability', 'diagramAvailabilityTotals', 'diagramAvailabilityText', 'buildSingleLineDiagramSvg', 'activeOutgoing', 'activeIncomers', 'outgoingTableOrder', 'allOperationalFeeders', 'isIsolatorNamePair', 'isolatorOutgoingFeeders', 'isIsolatorOutgoing', 'isIsolatorIncomer', 'isolatorLoadFields', 'isIsolatorLoadField',
+    'renderIsolatorSettings', 'saveIsolatorSettings', 'printAvailabilityReport', 'buildDailyReport', 'renderDailyReport', 'copyDailyReport', 'durationText', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'renderMonthlyReport', 'blankConsumptionSheet', 'normalizeConsumptionSheet',
     'activeLoadColumns', 'activeConsumptionCols', 'consumptionInvalidEntries',
     'reportQualityTime', 'reportBackupQualityWarning', 'reportQualityWarnings', 'renderReportQuality', 'shareReport',
-    'latestHourlyReading', 'faultFeederName', 'collectOperationalAlerts', 'loadNotificationState', 'saveNotificationState', 'notificationIdForKey',
+    'latestHourlyReading', 'faultFeederName', 'activeIsolators', 'isIsolatorFeeder', 'collectOperationalAlerts', 'loadNotificationState', 'saveNotificationState', 'notificationIdForKey',
     'plannedNotifications', 'notificationSignature', 'localNotificationsPlugin',
     'showWebNotification', 'syncOperationalNotifications', 'enableOperationalNotifications', 'sendTestNotification',
     'consumptionAvailabilityText', 'consumptionAvailabilityTotals', 'monthEndEnergyReadings', 'planConsumptionAvailabilityFill',
@@ -627,12 +642,12 @@ test('consumption availability fill starts on 15 Dec and uses correct columns', 
   );
 
   assert.deepEqual([...plan.filledDates], ['2026-12-15']);
-  assert.deepEqual([...plan.data.durations[13]], ['4:00', '5:00', '6:00', '', ''],
+  assert.deepEqual([...plan.data.durations[13]], ['4:00', '5:00', '6:00', '', '', '', '', '', ''],
     '14 Dec is not backfilled');
-  assert.deepEqual([...plan.data.durations[14]], ['24:00', '7:30', '0:00', '', ''],
+  assert.deepEqual([...plan.data.durations[14]], ['24:00', '7:30', '0:00', '', '', '', '', '', ''],
     '33kV, Fed. Polytechnic and Orhoerha/Emonu use their mapped columns; seconds floor and zero is explicit');
-  assert.deepEqual([...plan.data.previous], [100, 90, 80, '', '']);
-  assert.deepEqual([...plan.data.present], [130, 111, 95, '', '']);
+  assert.deepEqual([...plan.data.previous], [100, 90, 80, '', '', '', '', '', '']);
+  assert.deepEqual([...plan.data.present], [130, 111, 95, '', '', '', '', '', '']);
   assert.deepEqual(current.durations[14], ['1:00', '2:00', '3:00', '', ''],
     'planning does not mutate the current sheet before rollover confirmation');
 
@@ -703,11 +718,11 @@ test('consumption availability fill supports four outgoing feeders', () => {
   assert.deepEqual([...plan.filledDates], ['2026-12-15']);
   assert.deepEqual(
     [...plan.data.durations[14]],
-    ['24:00', '16:00', '5:00', '3:15', '0:00'],
+    ['24:00', '16:00', '5:00', '3:15', '0:00', '', '', '', ''],
     'row 15 receives each feeder availability in its mapped column',
   );
-  assert.deepEqual([...plan.data.previous], [100, 90, 80, 70, 60]);
-  assert.deepEqual([...plan.data.present], [130, 111, 95, 88, 75]);
+  assert.deepEqual([...plan.data.previous], [100, 90, 80, 70, 60, '', '', '', '']);
+  assert.deepEqual([...plan.data.present], [130, 111, 95, 88, 75, '', '', '', '']);
 });
 
 test('consumption availability totals use the completed operational day', () => {
@@ -772,12 +787,12 @@ test('consumption availability fill crosses months without changing selected mon
 
   assert.deepEqual([...plan.filledDates], ['2026-12-31', '2027-01-01']);
   assert.equal(plan.data.monthKey, '2027-01', 'selected month stays selected');
-  assert.deepEqual([...plan.data.months['2026-12'].durations[30]], ['20:00', '16:00', '5:00', '', '']);
-  assert.deepEqual([...plan.data.durations[0]], ['18:15', '12:05', '4:59', '', '']);
-  assert.deepEqual([...plan.data.months['2026-12'].previous], [200, 190, 180, '', '']);
-  assert.deepEqual([...plan.data.months['2026-12'].present], [240, 220, 205, '', '']);
-  assert.deepEqual([...plan.data.previous], [240, 220, 205, '', '']);
-  assert.deepEqual([...plan.data.present], ['', '', '', '', '']);
+  assert.deepEqual([...plan.data.months['2026-12'].durations[30]], ['20:00', '16:00', '5:00', '', '', '', '', '', '']);
+  assert.deepEqual([...plan.data.durations[0]], ['18:15', '12:05', '4:59', '', '', '', '', '', '']);
+  assert.deepEqual([...plan.data.months['2026-12'].previous], [200, 190, 180, '', '', '', '', '', '']);
+  assert.deepEqual([...plan.data.months['2026-12'].present], [240, 220, 205, '', '', '', '', '', '']);
+  assert.deepEqual([...plan.data.previous], [240, 220, 205, '', '', '', '', '', '']);
+  assert.deepEqual([...plan.data.present], ['', '', '', '', '', '', '', '', '']);
 
   const otherSelected = {
     monthKey: '2026-11',
@@ -793,9 +808,9 @@ test('consumption availability fill crosses months without changing selected mon
     ['33', '11b', '11a'],
   );
   assert.equal(decemberPlan.data.monthKey, '2026-11');
-  assert.deepEqual([...decemberPlan.data.months['2026-12'].durations[14]], ['20:00', '16:00', '5:00', '', '']);
-  assert.deepEqual([...decemberPlan.data.previous], [10, 20, 30, '', '']);
-  assert.deepEqual([...decemberPlan.data.present], [40, 50, 60, '', '']);
+  assert.deepEqual([...decemberPlan.data.months['2026-12'].durations[14]], ['20:00', '16:00', '5:00', '', '', '', '', '', '']);
+  assert.deepEqual([...decemberPlan.data.previous], [10, 20, 30, '', '', '', '', '', '']);
+  assert.deepEqual([...decemberPlan.data.present], [40, 50, 60, '', '', '', '', '', '']);
 });
 
 test('month rollover copies Present energy to next month Previous and overwrites manual values', () => {
@@ -832,10 +847,10 @@ test('month rollover copies Present energy to next month Previous and overwrites
   );
   assert.deepEqual(
     [...plan.data.months['2027-01'].previous],
-    [240, 2, 3, 88, 75],
+    [240, 2, 3, 88, 75, '', '', '', ''],
     'valid Present readings overwrite manual Previous in mapped columns, including 11c and 11d; blank or invalid Present preserves manual Previous',
   );
-  assert.deepEqual([...plan.data.present], [240, '', 'invalid', 88, 75]);
+  assert.deepEqual([...plan.data.present], [240, '', 'invalid', 88, 75, '', '', '', '']);
   assert.deepEqual([...current.months['2027-01'].previous], [1, 2, 3, 4, 5],
     'planning does not mutate current records before confirmation');
 });
@@ -869,7 +884,7 @@ test('month rollover does not carry blank, invalid or zero Present energy readin
 
   assert.deepEqual(
     [...plan.data.months['2027-01'].previous],
-    [11, 22, 33, 44, 75],
+    [11, 22, 33, 44, 75, '', '', '', ''],
     'numeric and string zero forms preserve manual Previous, while a positive Present reading overwrites it',
   );
 
@@ -914,10 +929,10 @@ test('late multi-month rollover carries Present energy sequentially through arch
     [...plan.carriedMonths].map(({ fromMonth, toMonth }) => [fromMonth, toMonth]),
     [['2026-12', '2027-01'], ['2027-01', '2027-02']],
   );
-  assert.deepEqual([...plan.data.months['2027-01'].previous], [240, 220, 205, '', '']);
+  assert.deepEqual([...plan.data.months['2027-01'].previous], [240, 220, 205, '', '', '', '', '', '']);
   assert.deepEqual(
     [...plan.data.previous],
-    [300, 8, 260, '', ''],
+    [300, 8, 260, '', '', '', '', '', ''],
     'selected February Previous comes from January Present; blank January Present preserves manual February Previous',
   );
   assert.equal(plan.data.monthKey, '2027-02', 'selected month does not change');
@@ -975,12 +990,12 @@ test('month-end rollover transfers final daily Energy readings to Present then P
     [...plan.presentMonths].map(({ monthKey, dateKey }) => [monthKey, dateKey]),
     [['2026-12', '2026-12-31']],
   );
-  assert.deepEqual([...plan.data.months['2026-12'].present], [1234.5, 222, 345, '', ''],
+  assert.deepEqual([...plan.data.months['2026-12'].present], [1234.5, 222, 345, '', '', '', '', '', ''],
     'December Present is overwritten in the Abraka 33kV, Fed. Polytechnic and Orhoerha/Emonu columns');
-  assert.deepEqual([...plan.data.months['2027-01'].previous], [1234.5, 222, 345, '', ''],
+  assert.deepEqual([...plan.data.months['2027-01'].previous], [1234.5, 222, 345, '', '', '', '', '', ''],
     'the same rollover then copies the filled December Present values to January Previous');
   assert.equal(plan.data.monthKey, '2026-11', 'selected Consumption month is preserved');
-  assert.deepEqual([...plan.data.present], [40, 50, 60, '', ''], 'selected sheet is unchanged');
+  assert.deepEqual([...plan.data.present], [40, 50, 60, '', '', '', '', '', ''], 'selected sheet is unchanged');
   assert.deepEqual([...current.months['2026-12'].present], [1, 2, 3, '', ''],
     'planning does not mutate current records before confirmation');
 });
@@ -990,7 +1005,7 @@ test('month-end Energy transfer excludes Isolators and preserves Present for zer
     version: 2,
     days: {
       '2026-12-31': {
-        '23': { incomer: 999, fedEnergy: 0, orhoEnergy: 777 },
+        '23': { incomer: 999, fedEnergy: 0, orhoEnergy: 888, iso1Energy: 777 },
       },
     },
     undated: {},
@@ -1001,17 +1016,20 @@ test('month-end Energy transfer excludes Isolators and preserves Present for zer
     topology: {
       incomerCount: 1,
       incomers: [
-        { id: 'inc1', name: 'Isolator', outgoingCount: 2 },
+        { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
         { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
       ],
+      isolators: { count: 1 },
     },
     feederNames: {
       '11b': 'Fed. Polytechnic feeder',
-      '11a': 'Orogun Main Town Isolator',
+      '11a': 'Orhoerha/Emonu feeder',
+      iso1: 'Orogun Main Town Isolator',
     },
   });
-  assert.deepEqual(JSON.parse(JSON.stringify(app.monthEndEnergyReadings(['2026-12-31']))), {},
-    'Isolator incomer and outgoing readings are excluded and a zero final reading is not transferred');
+  assert.deepEqual(JSON.parse(JSON.stringify(app.monthEndEnergyReadings(['2026-12-31']))),
+    { '2026-12-31': { '33': 999, '11a': 888 } },
+    'hidden Isolator readings are excluded and a zero final reading is not transferred');
 
   const blankSheet = () => ({
     durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
@@ -1028,12 +1046,12 @@ test('month-end Energy transfer excludes Isolators and preserves Present for zer
     structuredClone(current),
     ['2026-12-31'],
     { '2026-12-31': {} },
-    ['33', '11b', '11a', '11c', '11d'],
-    { '2026-12-31': { '33': 0, '11b': 'invalid', '11a': '', '11c': 888 } },
+    ['33', '11b', '11a', '11c', '11d', 'iso1'],
+    { '2026-12-31': { '33': 0, '11b': 'invalid', '11a': '', '11c': 888, iso1: 777 } },
   );
-  assert.deepEqual([...plan.data.present], [100, 200, '', 888, 500],
+  assert.deepEqual([...plan.data.present], [100, 200, '', 888, 500, '', '', '', ''],
     'zero, invalid and blank finals and a feeder with no final reading keep manual Present; a positive final overwrites it');
-  assert.deepEqual([...plan.data.months['2027-01'].previous], [100, 200, 33, 888, 500],
+  assert.deepEqual([...plan.data.months['2027-01'].previous], [100, 200, 33, 888, 500, '', '', '', ''],
     'existing Present-to-Previous carry still applies after the transfer');
 });
 
@@ -1067,12 +1085,12 @@ test('late multi-month rollover fills each month Present before carrying to the 
     [...plan.presentMonths].map(({ monthKey }) => monthKey),
     ['2026-12', '2027-01'],
   );
-  assert.deepEqual([...plan.data.months['2026-12'].present], [1000, 500, 300, '', '']);
-  assert.deepEqual([...plan.data.months['2027-01'].previous], [1000, 500, 300, '', ''],
+  assert.deepEqual([...plan.data.months['2026-12'].present], [1000, 500, 300, '', '', '', '', '', '']);
+  assert.deepEqual([...plan.data.months['2027-01'].previous], [1000, 500, 300, '', '', '', '', '', ''],
     'January Previous comes from the filled December Present');
-  assert.deepEqual([...plan.data.months['2027-01'].present], [1100, 550, 260, '', ''],
+  assert.deepEqual([...plan.data.months['2027-01'].present], [1100, 550, 260, '', '', '', '', '', ''],
     'January Present is filled from 31 January; the feeder with no final reading keeps manual Present');
-  assert.deepEqual([...plan.data.previous], [1100, 550, 260, '', ''],
+  assert.deepEqual([...plan.data.previous], [1100, 550, 260, '', '', '', '', '', ''],
     'selected February Previous comes from January Present in the same rollover');
   assert.equal(plan.data.monthKey, '2027-02', 'selected month does not change');
 
@@ -1089,9 +1107,9 @@ test('late multi-month rollover fills each month Present before carrying to the 
     ['33'],
     { '2027-02-28': { '33': 42 } },
   );
-  assert.deepEqual([...februaryPlan.data.present], [42, '', '', '', ''],
+  assert.deepEqual([...februaryPlan.data.present], [42, '', '', '', '', '', '', '', ''],
     '28 February is treated as month end in a non-leap year');
-  assert.deepEqual([...februaryPlan.data.months['2027-03'].previous], [42, '', '', '', '']);
+  assert.deepEqual([...februaryPlan.data.months['2027-03'].previous], [42, '', '', '', '', '', '', '', '']);
 });
 
 test('daily report uses the selected date for availability and readings', () => {
@@ -1252,22 +1270,23 @@ test('daily report Nil load lines and required Energy readings', async () => {
   assert.match(invalidLatest.buildDailyReport(dateKey), /Energy = 100MWh/);
   assert.match(invalidLatest.buildDailyReport(dateKey), /Incomer Energy = 209MWh/);
 
-  // Isolator feeder and its incomer are exempt and remain availability only.
+  // Separately configured Isolator feeder is exempt and remains availability only.
   const isolator = makeApp(
     { incomer: 209, fedEnergy: 90, orhoEnergy: 101 },
     {
       topology: {
-        incomerCount: 2,
+        incomerCount: 1,
         incomers: [
           { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
-          { id: 'inc2', name: 'Isolator', outgoingCount: 1 },
+          { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
         ],
+        isolators: { count: 1 },
       },
       feederNames: {
         '33': 'Abraka 33kV Feeder',
         '11a': 'Orhoerha/Emonu Feeder',
         '11b': 'Fed. Polytechnic Feeder',
-        '11c': 'Orogun Main Town Isolator',
+        iso1: 'Orogun Main Town Isolator',
       },
     },
   );
@@ -1426,43 +1445,44 @@ test('pre-report quality check warns only with exact-time and estimate exclusion
   assert.match(indexHtml, /Warnings only\. The report was still generated; nothing was filled, corrected or blocked\./);
 });
 
-test('Isolator pair disables Load entry and reports availability only', () => {
+test('separate Isolator configuration removes Load columns and reports availability only', () => {
   const dateKey = '2026-12-17';
   const start = new Date(2026, 11, 17).getTime();
   const at = (hour, minute = 0) => new Date(2026, 11, 17, hour, minute).getTime();
   const topology = {
-    incomerCount: 2,
+    incomerCount: 1,
     incomers: [
       { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
-      { id: 'inc2', name: ' Isolator ', outgoingCount: 1 },
+      { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
     ],
+    isolators: { count: 1 },
   };
   const feederNames = {
     '33': 'Abraka 33kV Feeder',
     '11a': 'Orhoerha/Emonu Feeder',
     '11b': 'Fed. Polytechnic Feeder',
-    '11c': 'Orogun Main Town Isolator',
+    iso1: 'Orogun Main Town Isolator',
   };
   const stored = {
     '00': {
       incomer: '200', fedR: '3', fedY: '3', fedB: '3', fedEnergy: '100',
       orhoR: '12', orhoY: '12', orhoB: '12', orhoEnergy: '108',
-      incomer2: '999', out2aR: '44', out2aEnergy: '888',
+      legacyIsolatorIncomer2Energy: '999', iso1R: '44', iso1Energy: '888',
     },
     '01': {
       incomer: '209', fedR: '3.9', fedY: '3', fedB: '3', fedEnergy: '101',
       orhoR: '12.2', orhoY: '12', orhoB: '12', orhoEnergy: '109',
-      incomer2: '900', out2aEnergy: '800',
+      legacyIsolatorIncomer2Energy: '900', iso1Energy: '800',
     },
-    '02': { incomer2: '901', out2aR: '45', out2aY: '45', out2aB: '45', out2aEnergy: '801' },
+    '02': { legacyIsolatorIncomer2Energy: '901', iso1R: '45', iso1Y: '45', iso1B: '45', iso1Energy: '801' },
   };
   const consumptionData = {
     monthKey: '2026-12', months: {},
-    durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
-    previous: [178, 86, 93, 500, ''], present: [180, 90, 100, 400, ''],
+    durations: Array.from({ length: 31 }, () => Array(9).fill('')),
+    previous: [178, 86, 93, '', '', 500, '', '', ''], present: [180, 90, 100, '', '', 400, '', '', ''],
   };
-  consumptionData.durations[0] = ['24:00', '24:00', '24:00', '24:00', ''];
-  consumptionData.durations[1] = ['24:00', '24:00', '4:08', '3:30', ''];
+  consumptionData.durations[0] = ['24:00', '24:00', '24:00', '', '', '24:00', '', '', ''];
+  consumptionData.durations[1] = ['24:00', '24:00', '4:08', '', '', '3:30', '', '', ''];
   const app = loadAppFunctions(stored, {
     selectedLoadDate: dateKey,
     topology,
@@ -1474,9 +1494,9 @@ test('Isolator pair disables Load entry and reports availability only', () => {
         { id: 'on33', feeder: '33', action: 'ON', time: start, order: 1 },
         { id: 'onfed', feeder: '11b', action: 'ON', time: start, order: 2 },
         { id: 'onorho', feeder: '11a', action: 'ON', time: start, order: 3 },
-        { id: 'oniso', feeder: '11c', action: 'ON', time: start, order: 4 },
+        { id: 'oniso', feeder: 'iso1', action: 'ON', time: start, order: 4 },
         { id: 'offorho', feeder: '11a', action: 'OFF', time: at(3, 33), order: 5 },
-        { id: 'offiso', feeder: '11c', action: 'OFF', time: at(3, 18), order: 6 },
+        { id: 'offiso', feeder: 'iso1', action: 'OFF', time: at(3, 18), order: 6 },
         { id: 'offfed', feeder: '11b', action: 'OFF', time: at(12, 31), order: 7 },
         { id: 'off33', feeder: '33', action: 'OFF', time: at(12, 32), order: 8 },
       ],
@@ -1490,16 +1510,17 @@ test('Isolator pair disables Load entry and reports availability only', () => {
   assert.equal(app.isIsolatorNamePair('Isolator', 'Orogun Isolator Feeder'), false);
   assert.equal(app.isIsolatorNamePair('Isolator', 'Orogun MainIsolator'), false);
   assert.equal(app.isIsolatorNamePair('11kV Incomer 2', 'Orogun Main Town Isolator'), false);
-  assert.deepEqual(plain(app.isolatorOutgoingFeeders().map((f) => f.id)), ['11c']);
+  assert.deepEqual(plain(app.isolatorOutgoingFeeders().map((f) => f.id)), ['iso1']);
   assert.equal(app.isIsolatorIncomer(0), false);
-  assert.equal(app.isIsolatorIncomer(1), true);
+  assert.equal(app.isIsolatorIncomer(1), false);
   assert.deepEqual(
-    plain(app.activeLoadColumns().filter((c) => c.isolator).map((c) => c.field)),
-    ['incomer2', 'out2aR', 'out2aY', 'out2aB', 'out2aEnergy'],
+    plain(app.activeLoadColumns().map((c) => c.field)),
+    ['incomer', 'fedR', 'fedY', 'fedB', 'fedEnergy', 'orhoR', 'orhoY', 'orhoB', 'orhoEnergy'],
+    'Isolator columns are removed entirely from the Load table',
   );
 
-  // Load rendering: isolator cells blank/disabled even with stored values and
-  // even where Trip/Open would otherwise apply; normal cells stay editable.
+  // Load rendering: no Isolator cells at all, even with stored hidden values;
+  // normal cells stay editable.
   const elements = { loadHead: { innerHTML: '' }, loadRows: { innerHTML: '' } };
   app.$ = (id) => elements[id];
   app.document = { querySelectorAll: () => [] };
@@ -1512,12 +1533,10 @@ test('Isolator pair disables Load entry and reports availability only', () => {
     assert.ok(match, `missing ${field} at ${timeKey}`);
     return match[0];
   };
-  for (const field of ['incomer2', 'out2aR', 'out2aY', 'out2aB', 'out2aEnergy']) {
-    assert.match(input('00', field), / disabled /);
-    assert.match(input('00', field), / value=""/);
-    assert.match(input('00', field), /isolator entry unavailable/);
+  for (const field of ['incomer2', 'legacyIsolatorIncomer2Energy', 'iso1R', 'iso1Y', 'iso1B', 'iso1Energy']) {
+    assert.doesNotMatch(elements.loadRows.innerHTML, new RegExp(`data-load-field="${field}"`));
+    assert.doesNotMatch(elements.loadHead.innerHTML, /Orogun Main Town Isolator/);
   }
-  assert.match(input('00', 'out2aR'), /stored reading hidden/);
   assert.doesNotMatch(input('00', 'fedR'), / disabled /);
   assert.match(input('00', 'fedR'), / value="3"/);
   assert.deepEqual(plain(app.loadData.days[dateKey]), stored, 'stored isolator readings are preserved');
@@ -1561,7 +1580,7 @@ test('Isolator pair disables Load entry and reports availability only', () => {
 
   // Monthly warnings suppress isolator energy warnings but keep invalid
   // availability-duration warnings; other feeders still warn.
-  app.consumptionData.durations[2][3] = '25:00';
+  app.consumptionData.durations[2][5] = '25:00';
   app.consumptionData.present[1] = 80;
   const monthlyWarnings = app.reportQualityWarnings('monthly', {
     monthKey: '2026-12', operationalDate: '2026-12-18',
@@ -1572,7 +1591,7 @@ test('Isolator pair disables Load entry and reports availability only', () => {
   assert.match(monthlyMessages, /Orogun Main Town Isolator: invalid duration entries excluded: day 3 \(25:00\)/);
   assert.doesNotMatch(monthlyMessages, /Orogun Main Town Isolator:.*(Present energy|invalid energy)/);
   assert.match(monthlyMessages, /Fed\. Polytechnic Feeder: Present energy \(80 MWh\) is below Previous energy \(86 MWh\)/);
-  app.consumptionData.present[3] = 'bad';
+  app.consumptionData.present[5] = 'bad';
   const invalidEnergyWarnings = app.reportQualityWarnings('monthly', {
     monthKey: '2026-12', operationalDate: '2026-12-18',
     nowMs: new Date(2026, 11, 18, 8).getTime(),
@@ -1580,7 +1599,7 @@ test('Isolator pair disables Load entry and reports availability only', () => {
   });
   assert.doesNotMatch(invalidEnergyWarnings.map((w) => w.message).join('\n'), /invalid energy entries excluded: Present \(bad\)/);
 
-  // No pair, no special behaviour.
+  // No configured Isolator, no special behaviour.
   const normal = loadAppFunctions({}, {
     topology: {
       incomerCount: 2,
@@ -1588,6 +1607,7 @@ test('Isolator pair disables Load entry and reports availability only', () => {
         { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
         { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 1 },
       ],
+      isolators: { count: 0 },
     },
     feederNames,
   });
@@ -1600,12 +1620,12 @@ test('monthly report labels only the 33kV section Incomer Energy', () => {
     '33': 'Abraka 33kV Feeder',
     '11a': 'Orhoerha/Emonu Feeder',
     '11b': 'Fed. Polytechnic Feeder',
-    '11c': 'Orogun Main Town Isolator',
+    iso1: 'Orogun Main Town Isolator',
   };
   const consumptionData = {
     monthKey: '2026-12', months: {},
-    durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
-    previous: [178, 86, 93, 500, ''], present: [180, 90, 100, 400, ''],
+    durations: Array.from({ length: 31 }, () => Array(9).fill('')),
+    previous: [178, 86, 93, '', '', 500, '', '', ''], present: [180, 90, 100, '', '', 400, '', '', ''],
   };
   // Column order is 33kV, Fed. Polytechnic, Orhoerha/Emonu, Isolator.
   for (let day = 0; day < 10; day += 1) consumptionData.durations[day][0] = '24:00';
@@ -1614,15 +1634,16 @@ test('monthly report labels only the 33kV section Incomer Energy', () => {
   consumptionData.durations[5][1] = '5:55';
   consumptionData.durations[0][2] = '24:00';
   consumptionData.durations[1][2] = '4:08';
-  consumptionData.durations[0][3] = '24:00';
-  consumptionData.durations[1][3] = '3:30';
+  consumptionData.durations[0][5] = '24:00';
+  consumptionData.durations[1][5] = '3:30';
   const app = loadAppFunctions({}, {
     topology: {
-      incomerCount: 2,
+      incomerCount: 1,
       incomers: [
         { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
-        { id: 'inc2', name: 'Isolator', outgoingCount: 1 },
+        { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
       ],
+      isolators: { count: 1 },
     },
     feederNames,
     consumptionData,
@@ -2096,7 +2117,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -2149,7 +2170,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive', 'saveReportToArchive',
-    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'normalizeOffDutyData', 'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'normalizeGreetingName', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'defaultTopology', 'normalizeTopology', 'activeIsolators', 'isIsolatorFeeder', 'legacyIsolatorPairs', 'migrateLegacyIsolatorRecords', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'normalizeOffDutyData', 'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'normalizeGreetingName', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -2170,7 +2191,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     "const SCHEDULE_BAND_RANGES={A:[20,24],B:[16,20],C:[12,16],D:[8,12],E:[4,8]};",
     "const SCHEDULE_DEFAULTS={'fed. polytechnic':{band:'B',hours:[1,1,1,1,1,1,0,0,0,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1]},'orhoerha/emonu':{band:'E',hours:[1,1,1,0,0,0,0,1,1,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0]}};",
     'let feederSchedules=null; let scheduleAutomationReady=false;',
-    "const LOAD_FIELD_POOL=['incomer','incomer2','orhoR','orhoY','orhoB','orhoEnergy','fedR','fedY','fedB','fedEnergy','out2aR','out2aY','out2aB','out2aEnergy','out2bR','out2bY','out2bB','out2bEnergy'];",
+    "const LOAD_FIELD_POOL=['incomer','incomer2','orhoR','orhoY','orhoB','orhoEnergy','fedR','fedY','fedB','fedEnergy','out2aR','out2aY','out2aB','out2aEnergy','out2bR','out2bY','out2bB','out2bEnergy','iso1R','iso1Y','iso1B','iso1Energy','iso2R','iso2Y','iso2B','iso2Energy','iso3R','iso3Y','iso3B','iso3Energy','iso4R','iso4Y','iso4B','iso4Energy','legacyIsolatorIncomer1Energy','legacyIsolatorIncomer2Energy'];",
     'let restoreWriteLock=false;',
     'let backupRestoreReloadPending=false;',
     'const BACKUP_VERSION=3;',
@@ -2181,7 +2202,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'let __uidCounter=0; const uid=()=>\'restored-event-\'+(++__uidCounter);',
     'let data={start:1,events:[]}; let storageAvailable=true; const KEY=\'bedc_injection_logbook_v1\'; const loadData={version:2,days:{},undated:{}}; const faultRecords=[]; const equipmentRecords=[];',
     "const alertSettings={lowAllowanceMinutes:60,phaseImbalancePercent:20}; const substationName='Example Substation'; const feederNames={};",
-    'const LEGACY_ALLOWANCES={\'11a\':5,\'11b\':16}; const SLOT_DEFS=[{id:\'11a\',incomer:1,slot:1,defaultName:\'Orhoerha/Emonu feeder\',defaultAllowance:5},{id:\'11b\',incomer:1,slot:2,defaultName:\'Fed. Polytechnic feeder\',defaultAllowance:16},{id:\'11c\',incomer:2,slot:1,defaultName:\'11kV Feeder 3\',defaultAllowance:5},{id:\'11d\',incomer:2,slot:2,defaultName:\'11kV Feeder 4\',defaultAllowance:5}]; const feederAllowances={}; let feederAllowanceHistory=[]; const topology={incomerCount:1,incomers:[{id:\'inc1\',name:\'11kV Incomer 1\',outgoingCount:2}]};',
+    'const LEGACY_ALLOWANCES={\'11a\':5,\'11b\':16}; const SLOT_DEFS=[{id:\'11a\',incomer:1,slot:1,defaultName:\'Orhoerha/Emonu feeder\',defaultAllowance:5},{id:\'11b\',incomer:1,slot:2,defaultName:\'Fed. Polytechnic feeder\',defaultAllowance:16},{id:\'11c\',incomer:2,slot:1,defaultName:\'11kV Feeder 3\',defaultAllowance:5},{id:\'11d\',incomer:2,slot:2,defaultName:\'11kV Feeder 4\',defaultAllowance:5}]; const feederAllowances={}; let feederAllowanceHistory=[]; const topology={incomerCount:1,incomers:[{id:\'inc1\',name:\'11kV Incomer 1\',outgoingCount:2},{id:\'inc2\',name:\'11kV Incomer 2\',outgoingCount:2}],isolators:{count:0}}; const ISOLATOR_DEFS=[{id:\'iso1\',slot:1,defaultName:\'Isolator Feeder 1\',defaultAllowance:24},{id:\'iso2\',slot:2,defaultName:\'Isolator Feeder 2\',defaultAllowance:24},{id:\'iso3\',slot:3,defaultName:\'Isolator Feeder 3\',defaultAllowance:24},{id:\'iso4\',slot:4,defaultName:\'Isolator Feeder 4\',defaultAllowance:24}]; const ISOLATOR_LOAD_MAP={iso1:{R:\'iso1R\',Y:\'iso1Y\',B:\'iso1B\',energy:\'iso1Energy\'},iso2:{R:\'iso2R\',Y:\'iso2Y\',B:\'iso2B\',energy:\'iso2Energy\'},iso3:{R:\'iso3R\',Y:\'iso3Y\',B:\'iso3B\',energy:\'iso3Energy\'},iso4:{R:\'iso4R\',Y:\'iso4Y\',B:\'iso4B\',energy:\'iso4Energy\'}}; const LEGACY_LOAD_MAP={\'11a\':{R:\'orhoR\',Y:\'orhoY\',B:\'orhoB\',energy:\'orhoEnergy\'},\'11b\':{R:\'fedR\',Y:\'fedY\',B:\'fedB\',energy:\'fedEnergy\'},\'11c\':{R:\'out2aR\',Y:\'out2aY\',B:\'out2aB\',energy:\'out2aEnergy\'},\'11d\':{R:\'out2bR\',Y:\'out2bY\',B:\'out2bB\',energy:\'out2bEnergy\'}}; const OPERATIONAL_FEEDER_IDS=[\'11a\',\'11b\',\'11c\',\'11d\',\'iso1\',\'iso2\',\'iso3\',\'iso4\']; const ALL_FEEDER_IDS=[\'33\',...OPERATIONAL_FEEDER_IDS]; const DEFAULT_FEEDER_NAMES={\'33\':\'Abraka 33kV feeder\',\'11a\':\'Orhoerha/Emonu feeder\',\'11b\':\'Fed. Polytechnic feeder\'}; const CONS_COL_IDS=[\'33\',\'11b\',\'11a\',\'11c\',\'11d\',\'iso1\',\'iso2\',\'iso3\',\'iso4\'];',
     'const storageBlocked=new Map();',
     'const storageKnownRaw=new Map();',
     'const storageStale=new Map();',
@@ -2288,9 +2309,9 @@ test('clearing blocks after a restore allows saving again', () => {
 const CONSUMPTION_KEY = 'bedc_injection_consumption_records_v1';
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const blankSheetShape = {
-  durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
-  previous: ['', '', '', '', ''],
-  present: ['', '', '', '', ''],
+  durations: Array.from({ length: 31 }, () => Array(9).fill('')),
+  previous: Array(9).fill(''),
+  present: Array(9).fill(''),
 };
 const blankShapeFor = (sandbox) => ({
   monthKey: sandbox.previousMonthKey(),
@@ -2323,9 +2344,9 @@ test('existing stored consumption values are preserved exactly', () => {
   const raw = JSON.stringify(existing);
   const { sandbox, store } = loadStorageFunctions({ [CONSUMPTION_KEY]: raw });
   const loaded = plain(sandbox.loadConsumption());
-  assert.deepEqual(loaded.durations[0], ['11:00:00', '0:00:00', '0:00:00', '', '']);
-  assert.deepEqual(loaded.previous, [96, 54, 42, '', '']);
-  assert.deepEqual(loaded.present, [130, 68, 63, '', '']);
+  assert.deepEqual(loaded.durations[0], ['11:00:00', '0:00:00', '0:00:00', '', '', '', '', '', '']);
+  assert.deepEqual(loaded.previous, [96, 54, 42, '', '', '', '', '', '']);
+  assert.deepEqual(loaded.present, [130, 68, 63, '', '', '', '', '', '']);
   assert.equal(store.get(CONSUMPTION_KEY), raw, 'loading must not rewrite stored values');
 });
 
@@ -2705,6 +2726,7 @@ test('monthly report totals above 24 hours and dynamic bottom rows stay aligned'
     reportQualityWarnings: () => [],
     renderReportQuality: () => {},
     isIsolatorOutgoing: () => false,
+    isIsolatorFeeder: () => false,
   };
   vm.createContext(sandbox);
   vm.runInContext([
@@ -3306,7 +3328,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 });
 
 
@@ -3404,7 +3426,7 @@ test('service worker opens instantly from cache and refreshes the page in backgr
   let releaseFetch;
   const delayed = loadServiceWorker({
     fetchImpl: () => new Promise((resolve) => { releaseFetch = () => resolve(delayed.makeResponse('new page')); }),
-    initialCaches: { 'bedc-substation-logbook-pwa-v101': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v102': { [indexUrl]: 'cached page' } },
   });
   const { responsePromise, waits } = delayed.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
   const instant = await Promise.race([
@@ -3415,14 +3437,14 @@ test('service worker opens instantly from cache and refreshes the page in backgr
   releaseFetch();
   await Promise.all(waits);
   assert.equal(
-    delayed.cacheStore.get('bedc-substation-logbook-pwa-v101').get(indexUrl).body,
+    delayed.cacheStore.get('bedc-substation-logbook-pwa-v102').get(indexUrl).body,
     'new page',
     'background refresh updates the cached shell for the next open',
   );
 
   const failing = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v101': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v102': { [indexUrl]: 'cached page' } },
   });
   const fallback = await failing.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -3439,7 +3461,7 @@ test('service worker first install without cache waits for network and then cach
   const response = await fresh.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(response.body, 'first page');
   assert.equal(
-    fresh.cacheStore.get('bedc-substation-logbook-pwa-v101').get(indexUrl).body,
+    fresh.cacheStore.get('bedc-substation-logbook-pwa-v102').get(indexUrl).body,
     'first page',
     'awaited first-install response populates the shell cache',
   );
@@ -3463,7 +3485,7 @@ test('service worker background refresh cannot overwrite a newer shell or recrea
       const body = releases.length === 0 ? 'slow older page' : 'fast newer page';
       releases.push(() => resolve(sw.makeResponse(body)));
     }),
-    initialCaches: { 'bedc-substation-logbook-pwa-v101': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v102': { [indexUrl]: 'cached page' } },
   });
   const first = sw.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
   const second = sw.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
@@ -3471,11 +3493,11 @@ test('service worker background refresh cannot overwrite a newer shell or recrea
   assert.equal((await second.responsePromise).body, 'cached page');
   releases[1]();
   await Promise.all(second.waits);
-  assert.equal(sw.cacheStore.get('bedc-substation-logbook-pwa-v101').get(indexUrl).body, 'fast newer page');
+  assert.equal(sw.cacheStore.get('bedc-substation-logbook-pwa-v102').get(indexUrl).body, 'fast newer page');
   releases[0]();
   await Promise.all(first.waits);
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v101').get(indexUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v102').get(indexUrl).body,
     'fast newer page',
     'slow earlier refresh does not overwrite the newer shell',
   );
@@ -3483,16 +3505,16 @@ test('service worker background refresh cannot overwrite a newer shell or recrea
   let releaseDeleted;
   const deleted = loadServiceWorker({
     fetchImpl: () => new Promise((resolve) => { releaseDeleted = () => resolve(deleted.makeResponse('late page')); }),
-    initialCaches: { 'bedc-substation-logbook-pwa-v101': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v102': { [indexUrl]: 'cached page' } },
   });
   const pending = deleted.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal((await pending.responsePromise).body, 'cached page');
   // A newer worker activated and deleted this cache while the refresh ran.
-  deleted.cacheStore.delete('bedc-substation-logbook-pwa-v101');
+  deleted.cacheStore.delete('bedc-substation-logbook-pwa-v102');
   releaseDeleted();
   await Promise.all(pending.waits);
   assert.equal(
-    deleted.cacheStore.has('bedc-substation-logbook-pwa-v101'),
+    deleted.cacheStore.has('bedc-substation-logbook-pwa-v102'),
     false,
     'background refresh does not recreate a cache deleted by a newer worker',
   );
@@ -3502,12 +3524,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v101': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v102': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v101').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v102').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -3531,18 +3553,18 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v101').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v102').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v101',
+    'bedc-substation-logbook-pwa-v102',
   ]);
   assert.equal(sw.self.claimed, true);
 
   const versionReplies = [];
   await sw.dispatchLifecycle('message', { data: { type: 'GET_VERSION' }, ports: [{ postMessage: (data) => versionReplies.push(data) }] });
-  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v101' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v102' }]);
   await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
   assert.equal(sw.self.skipWaitingCalls, 1);
 });
@@ -3670,7 +3692,7 @@ function loadPwaFunctions({ capacitor = null } = {}) {
 test('PWA update notice activates waiting worker and reloads only once', async () => {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v101' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v102' }); } };
   let updateCalls = 0;
   const registrationListeners = {};
   const registration = {
@@ -3695,7 +3717,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 
   const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
   assert.ok(banner, 'waiting worker shows an update notice');
-  assert.match(banner.children[0].textContent, /newer version.*update v101/);
+  assert.match(banner.children[0].textContent, /newer version.*update v102/);
   assert.equal(updateCalls, 1, 'checks for updates on load');
   assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
   pwa.documentListeners.visibilitychange();
@@ -3724,7 +3746,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 async function setupPwaUpdate() {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v101' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v102' }); } };
   const registration = {
     waiting: waitingWorker,
     installing: null,
@@ -3792,7 +3814,7 @@ test('PWA update confirm coalesces a successor worker into one consent', async (
     addEventListener(type, handler) { this.listeners[type] = handler; },
     postMessage(message, ports) {
       successorMessages.push(message);
-      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v101' });
+      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v102' });
     },
   };
   registration.installing = successor;
@@ -4336,6 +4358,7 @@ test('zero allowance produces only exhausted alert and Trends wording is current
     loadData: { version: 2, days: {}, undated: {} },
     countLoadReadings: () => ({ undated: 0 }),
     activeOutgoing: () => [{ id: '11a', name: 'Distinct Feeder' }],
+    activeIsolators: () => [],
     allowanceAt: () => 5,
     now: () => 1000,
     fmtDuration: (ms) => `${Math.round(ms / 60000)} mins`,
@@ -4528,7 +4551,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -4583,7 +4606,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v101/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v102/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -4705,7 +4728,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -4986,6 +5009,7 @@ test('rollover succeeds when the post-save Trends refresh fails', async () => {
     saveReportToArchive: () => store.set(ARCHIVE_KEY, 'archived-report'),
     downloadBackup: () => {},
     outgoingTableOrder: () => [{ id: '11b' }, { id: '11a' }],
+    activeIsolators: () => [],
     consumptionAvailabilityTotals: () => ({}),
     monthEndEnergyReadings: () => ({}),
     planConsumptionAvailabilityFill: (current) => ({ data: structuredClone(current), filledDates: [] }),
@@ -5126,6 +5150,7 @@ test('rollover consumption fill is transactional and guarded', async () => {
       saveReportToArchive: () => store.set(ARCHIVE_KEY, 'archived-report'),
       downloadBackup: () => { downloadCalls += 1; },
       outgoingTableOrder: () => [{ id: '11b' }, { id: '11a' }],
+      activeIsolators: () => [],
       consumptionAvailabilityTotals: () => ({}),
       monthEndEnergyReadings: () => ({}),
       planConsumptionAvailabilityFill: (current) => {
@@ -5292,7 +5317,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 
   const elements = {};
   const makeElement = () => ({
@@ -5721,7 +5746,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 });
 
 
@@ -5773,7 +5798,7 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 });
 
 const scheduleTime = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
@@ -6257,12 +6282,13 @@ test('schedule settings render editable controls and exclude Isolators', () => {
   const isolatorTopology = {
     incomerCount: 1,
     incomers: [
-      { id: 'inc1', name: 'Isolator', outgoingCount: 2 },
+      { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
       { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
     ],
+    isolators: { count: 1 },
   };
   const isolatorApp = scheduleApp({
-    names: { '11b': 'Orogun Main Town Isolator' },
+    names: { iso1: 'Orogun Main Town Isolator' },
     topology: isolatorTopology,
   });
   const isolatorElements = new Map();
@@ -6280,7 +6306,8 @@ test('schedule settings render editable controls and exclude Isolators', () => {
   isolatorApp.renderScheduleSettings();
   const isolatorHtml = isolatorElementFor('scheduleSettingsHost').innerHTML;
   assert.match(isolatorHtml, /data-schedule-feeder="11a"/);
-  assert.doesNotMatch(isolatorHtml, /data-schedule-feeder="11b"/);
+  assert.match(isolatorHtml, /data-schedule-feeder="11b"/);
+  assert.doesNotMatch(isolatorHtml, /data-schedule-feeder="iso1"|Orogun Main Town Isolator/);
 });
 
 test('schedule backup validation, restore plan and older backup compatibility', () => {
@@ -6462,7 +6489,7 @@ test('Off Duty resume override reasons and backup history are validated', () => 
   assert.match(indexHtml, /id="dashboardOffDutyBanner"/);
   assert.match(indexHtml, /id="logOffDutyBanner"/);
   assert.match(indexHtml, /id="offDutyResumeModal"/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 });
 
 
@@ -6506,7 +6533,7 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.match(html, /@media\(max-width:560px\)\{header\{padding:15px 12px\}[\s\S]*?\.header-clock\{width:112px;height:112px\}/);
   assert.match(html, /@media\(max-width:380px\)\{header\{padding:14px 10px\}\.header-inner\{gap:8px\}\.header-clock\{width:112px;height:112px\}/);
   assert.match(html, /headerClockTimer=setInterval\(\(\)=>renderHeaderClock\(\),1000\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 
   const elements = new Map();
   const element = (id) => {
@@ -6623,7 +6650,7 @@ test('dashboard hero embeds switchgear background with gradient shade and fallba
   assert.match(html, /id="dashboardOpenLoad">View Load Readings<\/button>/);
   assert.match(html, /id="dashboardDailyReport">Daily Report<\/button>/);
   assert.doesNotMatch(html, /controlsoft\.ca|arc-it\.com|engicont\.com/, 'preview website photos are not used');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 });
 
 
@@ -6633,15 +6660,16 @@ test('dashboard single line diagram topology, states and settings', () => {
   assert.match(html, /id="dashboardSingleLineDiagram"/);
   assert.match(html, /Substation Single Line Diagram/);
   assert.doesNotMatch(html, /33kV VT|33kV CT|T-off Isolator|stroke-dasharray="4 4"/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 
   const sandbox = { console };
   vm.createContext(sandbox);
   const slotDefs = indexHtml.match(/const SLOT_DEFS=(\[[\s\S]*?\n\]);/)[1];
   vm.runInContext(`
     const SLOT_DEFS=${slotDefs};
-    let topology={incomerCount:2,incomers:[{id:'inc1',name:'11kV Incomer 1',outgoingCount:2},{id:'inc2',name:'Isolator',outgoingCount:1}]};
-    let feederNames={'33':'Abraka 33kV feeder','11a':'Orhoerha/Emonu feeder','11b':'Fed. Polytechnic feeder','11c':'Orogun Main Town Isolator','11d':'11kV Feeder 4'};
+    const ISOLATOR_DEFS=[{id:'iso1',slot:1,defaultName:'Isolator Feeder 1',defaultAllowance:24},{id:'iso2',slot:2,defaultName:'Isolator Feeder 2',defaultAllowance:24},{id:'iso3',slot:3,defaultName:'Isolator Feeder 3',defaultAllowance:24},{id:'iso4',slot:4,defaultName:'Isolator Feeder 4',defaultAllowance:24}];
+    let topology={incomerCount:1,incomers:[{id:'inc1',name:'11kV Incomer 1',outgoingCount:2},{id:'inc2',name:'11kV Incomer 2',outgoingCount:2}],isolators:{count:1}};
+    let feederNames={'33':'Abraka 33kV feeder','11a':'Orhoerha/Emonu feeder','11b':'Fed. Polytechnic feeder','11c':'11kV Feeder 3','11d':'11kV Feeder 4',iso1:'Orogun Main Town Isolator'};
     function isPlainObject(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
     function feederEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
     function feederName(id){return feederNames[id]||id;}
@@ -6650,7 +6678,7 @@ test('dashboard single line diagram topology, states and settings', () => {
   `, sandbox);
   vm.runInContext([
     'defaultDiagramSettings','validTransformerMva','normalizeDiagramSettings',
-    'isDiagramIsolatorFeederName','diagramTopology','diagramEnergisation',
+    'isDiagramIsolatorFeederName','defaultTopology','normalizeTopology','isIsolatorNamePair','legacyIsolatorPairs','diagramTopology','diagramEnergisation',
     'diagramLabelLines','diagramText','diagramStateChanged','diagramBreaker','diagramConductorClass','fmtAvailability','diagramAvailabilityText','buildSingleLineDiagramSvg'
   ].map((name) => extractFunction(indexHtml, name)).join('\n'), sandbox);
   sandbox.diagramSettings = sandbox.defaultDiagramSettings();
@@ -6660,18 +6688,18 @@ test('dashboard single line diagram topology, states and settings', () => {
   const current = sandbox.diagramTopology();
   assert.equal(current.actual.length, 1);
   assert.deepEqual([...current.actual[0].feeders.map((f) => f.id)], ['11a', '11b']);
-  assert.deepEqual([...current.isolators.map((f) => f.id)], ['11c']);
+  assert.deepEqual([...current.isolators.map((f) => f.id)], ['iso1']);
 
   const currentSvg = sandbox.buildSingleLineDiagramSvg({
     supplyOn: true,
-    states: { '11a': true, '11b': false, '11c': true },
+    states: { '11a': true, '11b': false, iso1: true },
     settings: sandbox.defaultDiagramSettings(),
   });
   assert.equal((currentSvg.match(/33\/11kV/g) || []).length, 1, 'one transformer in current setup');
   assert.doesNotMatch(currentSvg, /Sectionalizing|Bus Section 2|Transformer 2/);
   assert.match(currentSvg, /Orogun/);
   assert.match(currentSvg, /data-diagram-breaker="incomer1"/);
-  assert.doesNotMatch(currentSvg, /data-diagram-breaker="(?:11a|11b|11c|sectionalizer)"/);
+  assert.doesNotMatch(currentSvg, /data-diagram-breaker="(?:11a|11b|iso1|sectionalizer)"/);
   assert.match(currentSvg, /fill="#d92d20"/, 'closed breakers and isolator blade are red');
   assert.match(currentSvg, /LOG: ON/);
   assert.match(currentSvg, /LOG: OFF/);
@@ -6679,14 +6707,14 @@ test('dashboard single line diagram topology, states and settings', () => {
   const twoTopology = { incomerCount: 2, incomers: [
     { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
     { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
-  ] };
-  const twoNames = { '33': 'Abraka 33kV feeder', '11a': 'Feeder One', '11b': 'Town Isolator', '11c': 'Feeder Three', '11d': 'Feeder Four' };
+  ], isolators: { count: 1 } };
+  const twoNames = { '33': 'Abraka 33kV feeder', '11a': 'Feeder One', '11b': 'Feeder Two', '11c': 'Feeder Three', '11d': 'Feeder Four', iso1: 'Town Isolator' };
   const two = sandbox.diagramTopology(twoTopology, twoNames);
   assert.equal(two.actual.length, 2);
-  assert.deepEqual([...two.isolators.map((f) => f.id)], ['11b']);
+  assert.deepEqual([...two.isolators.map((f) => f.id)], ['iso1']);
   const twoSvg = sandbox.buildSingleLineDiagramSvg({
     supplyOn: true,
-    states: { '11a': true, '11b': true, '11c': true, '11d': false },
+    states: { '11a': true, '11b': true, '11c': true, '11d': false, iso1: true },
     settings: sandbox.defaultDiagramSettings(),
     topologyValue: twoTopology,
     names: twoNames,
@@ -6743,7 +6771,7 @@ test('diagram availability totals match Calculate availability for the operation
   const events = [
     { id: 's1', feeder: '33', action: 'ON', time: at(29, 23), order: 1 },
     { id: 'a1', feeder: '11a', action: 'ON', time: at(29, 23, 30), order: 2 },
-    { id: 'c1', feeder: '11c', action: 'ON', time: at(30, 1, 5), order: 3 },
+    { id: 'c1', feeder: 'iso1', action: 'ON', time: at(30, 1, 5), order: 3 },
     { id: 'b1', feeder: '11b', action: 'ON', time: at(30, 0), order: 4 },
     { id: 'a2', feeder: '11a', action: 'OFF', time: at(30, 5), order: 5 },
     { id: 'a3', feeder: '11a', action: 'ON', time: at(30, 7), order: 6 },
@@ -6754,23 +6782,23 @@ test('diagram availability totals match Calculate availability for the operation
     { id: 'd2', feeder: '11d', action: 'OFF', time: at(30, 10, 45), order: 10 },
     { id: 's3', feeder: '33', action: 'ON', time: at(30, 11), order: 11 },
     { id: 'b3', feeder: '11b', action: 'ON', time: at(30, 11), order: 12 },
-    { id: 'c2', feeder: '11c', action: 'OFF', time: at(30, 11, 10), order: 13 },
+    { id: 'c2', feeder: 'iso1', action: 'OFF', time: at(30, 11, 10), order: 13 },
   ];
   const app = loadAppFunctions({}, {
     data: { start: at(29, 20), operationalDate: '2026-12-30', events },
     now: () => at(30, 18, 53),
     offDutyData: { version: 1, periods: [{ startedAt: at(30, 12), endedAt: at(30, 13) }] },
-    topology: { incomerCount: 2, incomers: [
+    topology: { incomerCount: 1, incomers: [
       { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
-      { id: 'inc2', name: 'Isolator', outgoingCount: 1 },
-    ] },
-    feederNames: { '33': 'Abraka 33kV feeder', '11a': 'Orhoerha/Emonu feeder', '11b': 'Fed. Polytechnic feeder', '11c': 'Orogun Main Town Isolator', '11d': '11kV Feeder 4' },
+      { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+    ], isolators: { count: 1 } },
+    feederNames: { '33': 'Abraka 33kV feeder', '11a': 'Orhoerha/Emonu feeder', '11b': 'Fed. Polytechnic feeder', '11c': '11kV Feeder 3', '11d': '11kV Feeder 4', iso1: 'Orogun Main Town Isolator' },
   });
 
   // Same totals Calculate availability (renderReport) reads for the operational day.
   const calculated = app.replayOperationalDay(app.operationalDateForData(), at(30, 18, 53)).totals;
   const availability = app.diagramAvailabilityTotals();
-  for (const id of ['33', '11a', '11b', '11c', '11d']) {
+  for (const id of ['33', '11a', '11b', '11c', '11d', 'iso1']) {
     assert.equal(availability[id], calculated[id].on, `diagram total matches Calculate availability for ${id}`);
   }
   // Midnight carry (11a 00:00-05:00) plus a second ON period, retained while OFF.
@@ -6778,7 +6806,7 @@ test('diagram availability totals match Calculate availability for the operation
   // Supply and Fed. Polytechnic lose the 10:00-11:00 trip and the 12:00-13:00 Off Duty hour.
   assert.equal(app.fmtAvailability(availability['33']), '16hrs 53mins');
   assert.equal(app.fmtAvailability(availability['11b']), '16hrs 53mins');
-  assert.equal(app.fmtAvailability(availability['11c']), '10hrs 05mins');
+  assert.equal(app.fmtAvailability(availability.iso1), '10hrs 05mins');
   // Override ON with no supply still accumulates availability, as in Calculate availability.
   assert.equal(app.fmtAvailability(availability['11d']), '0hrs 15mins');
   assert.equal(app.fmtAvailability(0), '0hrs 00mins');
@@ -6786,14 +6814,14 @@ test('diagram availability totals match Calculate availability for the operation
 
   const svg = app.buildSingleLineDiagramSvg({
     supplyOn: true,
-    states: { '11a': false, '11b': true, '11c': false },
+    states: { '11a': false, '11b': true, iso1: false },
     settings: app.defaultDiagramSettings(),
     availability,
   });
   assert.match(svg, /data-diagram-availability="33"[^>]*>16hrs 53mins</);
   assert.match(svg, /data-diagram-availability="11a"[^>]*>7hrs 30mins</, 'OFF feeder keeps accumulated availability');
   assert.match(svg, /data-diagram-availability="11b"[^>]*>16hrs 53mins</);
-  assert.match(svg, /data-diagram-availability="11c"[^>]*>10hrs 05mins</, 'Isolator availability shown');
+  assert.match(svg, /data-diagram-availability="iso1"[^>]*>10hrs 05mins</, 'Isolator availability shown');
   assert.equal((svg.match(/>Availability</g) || []).length, 4);
   // B More clearance: supply status/availability stack higher, clear of the 33kV line (y=62) and junction dots.
   assert.match(svg, /class="sld-state" x="330" y="24"[^>]*>LOG: SUPPLY ON</);
@@ -6815,16 +6843,16 @@ test('diagram availability totals match Calculate availability for the operation
 
   const twoSvg = app.buildSingleLineDiagramSvg({
     supplyOn: true,
-    states: { '11a': true, '11b': true, '11c': true, '11d': false },
+    states: { '11a': true, '11b': true, '11c': true, '11d': false, iso1: true },
     settings: app.defaultDiagramSettings(),
-    availability,
+    availability: { ...availability, '11c': 3600000, '11d': 900000 },
     topologyValue: { incomerCount: 2, incomers: [
       { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
       { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
-    ] },
-    names: { '33': 'Abraka 33kV feeder', '11a': 'Feeder One', '11b': 'Town Isolator', '11c': 'Feeder Three', '11d': 'Feeder Four' },
+    ], isolators: { count: 1 } },
+    names: { '33': 'Abraka 33kV feeder', '11a': 'Feeder One', '11b': 'Feeder Two', '11c': 'Feeder Three', '11d': 'Feeder Four', iso1: 'Town Isolator' },
   });
-  assert.equal((twoSvg.match(/data-diagram-availability=/g) || []).length, 5, 'supply plus four branches in two-incomer layout');
+  assert.equal((twoSvg.match(/data-diagram-availability=/g) || []).length, 6, 'supply plus four 11kV feeders and one Isolator in two-incomer layout');
 
   // Size B availability text: 10.5px labels with roomier line spacing.
   const htmlForSize = read('index.html');
@@ -6839,7 +6867,7 @@ test('diagram availability totals match Calculate availability for the operation
   assert.match(twoSvg, /viewBox="0 0 360 682"/, 'two-incomer diagram grows taller for staggered labels');
   const availYs = [...twoSvg.matchAll(/<text class="sld-availability" x="([\d.]+)" y="([\d.]+)"[^>]*>Availability<\/text>/g)]
     .map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
-  assert.equal(availYs.length, 5);
+  assert.equal(availYs.length, 6);
   for (let i = 0; i < availYs.length; i++) {
     for (let j = i + 1; j < availYs.length; j++) {
       if (Math.abs(availYs[i].x - availYs[j].x) < 72) {
@@ -6853,7 +6881,7 @@ test('diagram availability totals match Calculate availability for the operation
   assert.match(html, /availability=diagramAvailabilityTotals\(\)/);
   assert.match(html, /querySelectorAll\('\[data-diagram-availability\]'\)/);
   assert.match(html, /Math\.floor\(Date\.now\(\)\/60000\)/, 'diagram availability refreshes each minute');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 });
 
 test('scrollable tab menu arrows stay outside the fading tab viewport', () => {
@@ -6901,7 +6929,7 @@ test('scrollable tab menu arrows stay outside the fading tab viewport', () => {
   assert.match(html, /ensureMenuTabVisible\(\$\(which\+'Tab'\)\)/, 'active tab is kept visible');
   assert.match(html, /\.menu-tabs\{[^}]*padding:3px 2px/, 'tab strip has vertical padding so the lifted active tab is not clipped');
   assert.match(html, /\.menu-tab\.active\{transform:translateY\(-1px\)\}/, 'active tab lift is preserved');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
 });
 
 
@@ -6973,7 +7001,7 @@ test('full animation package: setting, flow, breaker, toast and transitions', ()
   assert.match(html, /body\.animations-paused \*/);
   assert.match(html, /@media\(prefers-reduced-motion:reduce\)/);
   assert.match(html, /if\(!animationsEnabled\(\)\)return;\s*\n\s*if\(window\.matchMedia&&window\.matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\)return;/, 'confetti respects switch and reduced motion');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v101/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v102/);
   assert.match(read('README.md'), /## Full animation package/);
 
   const withAnimationsOff = structuredClone(sampleBackup);
@@ -7007,10 +7035,22 @@ test('full animation package: setting, flow, breaker, toast and transitions', ()
 test('soft 3D Log feeder cards stay scoped to the Log tab', () => {
   const html = read('index.html');
   assert.match(html, /#feederCards > \.card\{position:relative;--panel:#7fb2ec;background:linear-gradient\(145deg,#7fb2ec,#3f7fc4\);border:1px solid rgba\(255,255,255,\.65\);border-radius:22px;color:#10243a;box-shadow:0 26px 46px rgba\(16,36,58,\.52\),0 10px 18px rgba\(16,36,58,\.38\),inset 0 2px 0 rgba\(255,255,255,\.85\),inset 0 -4px 0 rgba\(16,36,58,\.22\)\}/, 'strongest lift darker shadow behind Log feeder cards');
-  assert.match(html, /#feederCards > \.card:nth-child\(2\)\{--panel:#72d6b5;background:linear-gradient\(145deg,#72d6b5,#2da87c\)\}/, 'darker pastel green second card');
-  assert.match(html, /#feederCards > \.card:nth-child\(3\)\{--panel:#b49ae8;background:linear-gradient\(145deg,#b49ae8,#7d5cc0\)\}/, 'darker pastel purple third card');
-  assert.match(html, /#feederCards > \.card:nth-child\(4\)\{--panel:#ffb877;background:linear-gradient\(145deg,#ffb877,#e67e2e\)\}/, 'darker pastel amber fourth card');
-  assert.match(html, /#feederCards > \.card:nth-child\(5\)\{--panel:#a9bdd6;background:linear-gradient\(145deg,#a9bdd6,#7189a8\)\}/, 'darker pastel slate fifth card');
+  assert.doesNotMatch(html, /#feederCards > \.card:nth-child/, 'card colours are explicit by feeder type and slot, never card position');
+  const colourClasses = {
+    supply: ['#7fb2ec', '#3f7fc4'], '11a': ['#72d6b5', '#2da87c'], '11b': ['#b49ae8', '#7d5cc0'],
+    '11c': ['#a9bdd6', '#7189a8'], '11d': ['#c9d97a', '#718c2a'], iso1: ['#ffb877', '#e67e2e'],
+    iso2: ['#f9a8d4', '#c2417a'], iso3: ['#67e8f9', '#0e7490'], iso4: ['#e7c39a', '#9a3412'],
+  };
+  for (const [slot, [from, to]] of Object.entries(colourClasses)) {
+    assert.match(html, new RegExp(`#feederCards > \\.card\\.feeder-colour-${slot}\\{--panel:${from};background:linear-gradient\\(145deg,${from},${to}\\)\\}`),
+      `explicit approved colour for ${slot}`);
+  }
+  const elevenKvColours = ['11a', '11b', '11c', '11d'].flatMap((slot) => colourClasses[slot]);
+  for (const slot of ['iso1', 'iso2', 'iso3', 'iso4']) {
+    for (const colour of colourClasses[slot]) {
+      assert.ok(!elevenKvColours.includes(colour), `Isolator colour ${colour} is not repeated from an 11kV feeder`);
+    }
+  }
   assert.match(html, /#feederCards > \.card::before\{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;background:linear-gradient\(115deg,transparent 18%,rgba\(255,255,255,\.42\) 38%,rgba\(255,255,255,\.10\) 52%,transparent 68%\);pointer-events:none\}/, 'diagonal shine is a background layer behind content, never blocking touches');
   assert.match(html, /#feederCards > \.card > \*\{position:relative;z-index:1\}/, 'card text, pill, donut and schedule stay above the gloss');
   assert.match(html, /#feederCards > \.card \.control button\{position:relative;overflow:hidden;/, 'button sheen is clipped to the button');
@@ -7036,4 +7076,343 @@ test('soft 3D Log feeder cards stay scoped to the Log tab', () => {
   assert.match(html, /#feederCards > \.card \.donut\{background:conic-gradient\(#d92d20 var\(--progress,100%\),rgba\(255,255,255,\.65\) 0\)/, 'allowance donut countdown arc is red on Log feeder cards');
   assert.doesNotMatch(html, /#feederCards > \.card \.donut\{background:conic-gradient\(var\(--green\)/, 'allowance donut arc is no longer green');
   assert.match(html, /^\.donut\{[^}]*background:conic-gradient\(var\(--green\)/m, 'global/dashboard donut style untouched');
+});
+
+test('separate Isolator migration transfers the current Orogun configuration exactly', () => {
+  const app = loadAppFunctions();
+  const start = new Date(2026, 11, 14).getTime();
+  const sheet = () => ({
+    durations: Array.from({ length: 31 }, () => ['', '', '', '', '']),
+    previous: [178, 86, 93, 500, ''], present: [180, 90, 100, 400, ''],
+  });
+  const consumption = { monthKey: '2026-12', months: { '2026-11': sheet() }, ...sheet() };
+  consumption.durations[0] = ['24:00', '5:00', '4:00', '3:30', ''];
+  consumption.months['2026-11'].durations[0] = ['24:00', '5:00', '4:00', '2:15', ''];
+  const input = {
+    topology: { incomerCount: 2, incomers: [
+      { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+      { id: 'inc2', name: 'Isolator', outgoingCount: 1 },
+    ] },
+    feederNames: { '33': 'Abraka 33kV feeder', '11a': 'Orhoerha/Emonu feeder', '11b': 'Fed. Polytechnic feeder', '11c': 'Orogun Main Town Isolator', '11d': '11kV Feeder 4' },
+    feederAllowances: { version: 2, current: { '11a': 5, '11b': 16, '11c': 7.5, '11d': 5 }, history: [
+      { id: 'h1', feeder: '11c', allowance: 7.5, effectiveAt: start, order: 1 },
+      { id: 'h2', feeder: '11a', allowance: 5, effectiveAt: start, order: 2 },
+    ] },
+    operations: { start, operationalDate: '2026-12-14', events: [
+      { id: 'e1', feeder: '33', action: 'ON', time: start, order: 1 },
+      { id: 'e2', feeder: '11a', action: 'ON', time: start, order: 2 },
+      { id: 'e3', feeder: '11c', action: 'ON', time: start, order: 3 },
+    ] },
+    load: { version: 2, days: { '2026-12-14': { '00': { incomer: 100, incomer2: 55, orhoR: 10, fedR: 20, out2aR: 7, out2aEnergy: 44, _estimated: { out2aR: true } } } }, undated: {} },
+    consumption,
+    outages: [{ id: 'f1', feeder: '11c', equipment: 'Isolator switch' }],
+    archive: [{ id: 'a1', snapshot: { feederNames: { '11a': 'Orhoerha/Emonu feeder', '11c': 'Orogun Main Town Isolator' } } }],
+    feederSchedules: { version: 1, activatedAt: start, feeders: {
+      '11a': { history: [{ id: 's1' }], deletedPeriods: { '11a:2026-12-14:3': true } },
+      '11c': { history: [{ id: 's2' }], deletedPeriods: {} },
+    } },
+    diagramSettings: { version: 1, transformers: [{ name: 'Main Transformer', mva: 7.5 }, { name: 'Transformer 2', mva: 15 }], breakers: { incomer1: false, incomer2: true, sectionalizer: true } },
+  };
+  const result = app.migrateLegacyIsolatorRecords(structuredClone(input));
+  assert.equal(result.changed, true);
+  assert.deepEqual(plain(result.migrated.map((m) => [m.from, m.to, m.name])), [['11c', 'iso1', 'Orogun Main Town Isolator']]);
+  const r = result.records;
+  assert.equal(r.topology.incomerCount, 1);
+  assert.equal(r.topology.incomers[0].name, '11kV Incomer 1');
+  assert.equal(r.topology.incomers[0].outgoingCount, 2);
+  assert.deepEqual(plain(r.topology.isolators), { count: 1 });
+  assert.equal(r.feederNames.iso1, 'Orogun Main Town Isolator');
+  assert.equal(r.feederNames['11a'], 'Orhoerha/Emonu feeder');
+  assert.equal(r.feederNames['11b'], 'Fed. Polytechnic feeder');
+  assert.equal(r.feederNames['11c'], '11kV Feeder 3');
+  assert.equal(r.feederAllowances.current.iso1, 7.5);
+  assert.equal(r.feederAllowances.history.find((h) => h.id === 'h1').feeder, 'iso1');
+  assert.deepEqual(plain(r.operations.events.map((e) => [e.id, e.feeder])), [['e1', '33'], ['e2', '11a'], ['e3', 'iso1']]);
+  const row = r.load.days['2026-12-14']['00'];
+  assert.equal(row.incomer, 100);
+  assert.equal(row.legacyIsolatorIncomer2Energy, 55);
+  assert.equal(row.iso1R, 7);
+  assert.equal(row.iso1Energy, 44);
+  assert.deepEqual(plain(row._estimated), { iso1R: true });
+  assert.equal(row.out2aR, undefined);
+  assert.equal(r.consumption.durations[0][5], '3:30');
+  assert.equal(r.consumption.durations[0][3], '');
+  assert.equal(r.consumption.previous[5], 500);
+  assert.equal(r.consumption.present[5], 400);
+  assert.equal(r.consumption.months['2026-11'].durations[0][5], '2:15');
+  assert.equal(r.outages[0].feeder, 'iso1');
+  assert.equal(r.archive[0].snapshot.feederNames.iso1, 'Orogun Main Town Isolator');
+  assert.equal(r.archive[0].snapshot.feederNames['11c'], undefined);
+  assert.equal(r.feederSchedules.feeders.iso1, undefined);
+  assert.deepEqual(plain(r.feederSchedules.feeders['11c']), { history: [], deletedPeriods: {} });
+  assert.equal(r.diagramSettings.transformers[0].name, 'Main Transformer');
+  assert.equal(r.diagramSettings.breakers.incomer1, false);
+  assert.equal(r.diagramSettings.breakers.sectionalizer, false);
+
+  const again = app.migrateLegacyIsolatorRecords(structuredClone(r));
+  assert.equal(again.changed, false, 'migration is idempotent');
+  assert.deepEqual(plain(again.records.operations.events), plain(r.operations.events));
+  assert.deepEqual(plain(again.records.topology), plain(r.topology));
+});
+
+test('Isolator migration handles mixed pairs, two Isolators and capacity without deleting actual feeders', () => {
+  const app = loadAppFunctions();
+  const mixed = app.migrateLegacyIsolatorRecords({
+    topology: { incomerCount: 2, incomers: [
+      { id: 'inc1', name: 'Isolator', outgoingCount: 2 },
+      { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+    ] },
+    feederNames: { '11a': 'Town Isolator', '11b': 'Actual B feeder', '11c': 'Actual C feeder', '11d': 'Actual D feeder' },
+    feederAllowances: { version: 2, current: { '11a': 9, '11b': 6, '11c': 7, '11d': 8 }, history: [] },
+    operations: { start: 1, events: [
+      { id: 'e1', feeder: '11a', action: 'ON', time: 1, order: 1 },
+      { id: 'e2', feeder: '11b', action: 'ON', time: 1, order: 2 },
+      { id: 'e3', feeder: '11d', action: 'ON', time: 1, order: 3 },
+    ] },
+    load: { version: 2, days: { '2026-12-14': { '00': { incomer: 11, incomer2: 22, fedR: 3, out2bR: 4 } } }, undated: {} },
+    consumption: { monthKey: '2026-12', months: {}, durations: [['1:00', '2:00', '3:00', '4:00', '5:00']], previous: [1, 2, 3, 4, 5], present: [6, 7, 8, 9, 10] },
+  });
+  assert.equal(mixed.changed, true);
+  assert.equal(mixed.records.topology.incomerCount, 2);
+  assert.deepEqual(plain(mixed.records.topology.isolators), { count: 1 });
+  assert.equal(mixed.records.feederNames.iso1, 'Town Isolator');
+  assert.equal(mixed.records.feederNames['11a'], 'Actual B feeder');
+  assert.equal(mixed.records.feederNames['11b'], 'Actual C feeder');
+  assert.equal(mixed.records.feederNames['11c'], 'Actual D feeder');
+  assert.equal(mixed.records.feederAllowances.current.iso1, 9);
+  assert.equal(mixed.records.feederAllowances.current['11a'], 6);
+  assert.deepEqual(plain(mixed.records.operations.events.map((e) => e.feeder)), ['iso1', '11a', '11c']);
+  const mixedRow = mixed.records.load.days['2026-12-14']['00'];
+  assert.equal(mixedRow.orhoR, 3, 'actual feeder readings follow the canonical slot');
+  assert.equal(mixedRow.out2aR, 4);
+  assert.equal(mixed.records.consumption.durations[0][5], '3:00', 'old 11a availability moves to iso1 column');
+  assert.equal(mixed.records.consumption.durations[0][2], '2:00', 'actual B availability moves to 11a column');
+
+  const two = app.migrateLegacyIsolatorRecords({
+    topology: { incomerCount: 2, incomers: [
+      { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+      { id: 'inc2', name: 'Isolator', outgoingCount: 2 },
+    ] },
+    feederNames: { '11c': 'First Town Isolator', '11d': 'Second Town Isolator' },
+  });
+  assert.deepEqual(plain(two.records.topology.isolators), { count: 2 });
+  assert.equal(two.records.feederNames.iso1, 'First Town Isolator');
+  assert.equal(two.records.feederNames.iso2, 'Second Town Isolator');
+  assert.equal(two.records.topology.incomerCount, 1);
+
+  const blocked = app.migrateLegacyIsolatorRecords({
+    topology: { incomerCount: 2, incomers: [
+      { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+      { id: 'inc2', name: 'Isolator', outgoingCount: 1 },
+    ], isolators: { count: 4 } },
+    feederNames: { '11c': 'Extra Town Isolator' },
+    operations: { start: 1, events: [{ id: 'e1', feeder: '11c', action: 'ON', time: 1, order: 1 }] },
+  });
+  assert.equal(blocked.changed, false);
+  assert.equal(blocked.blockedCapacity, true);
+  assert.equal(blocked.records.operations.events[0].feeder, '11c', 'capacity block deletes nothing');
+});
+
+test('old backups restore migrated and new Isolator backups round-trip', () => {
+  const { sandbox } = loadStorageFunctions();
+  sandbox.__setConsumption(sandbox.blankConsumption());
+  const reseal = (backup) => {
+    backup.counts = sandbox.backupRecordCounts(backup.records);
+    backup.checksum = sandbox.backupChecksumText(sandbox.canonicalBackupText(sandbox.backupChecksumPayload(backup)));
+    return backup;
+  };
+
+  const old = plain(sandbox.buildBackup());
+  old.records.topology = { incomerCount: 2, incomers: [
+    { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+    { id: 'inc2', name: 'Isolator', outgoingCount: 1 },
+  ] };
+  old.records.feederNames = { '33': 'Abraka 33kV feeder', '11a': 'Orhoerha/Emonu feeder', '11b': 'Fed. Polytechnic feeder', '11c': 'Orogun Main Town Isolator' };
+  old.records.operations = { start: 1, operationalDate: '2026-12-14', events: [
+    { id: 'e1', feeder: '11c', action: 'ON', time: 1, order: 1 },
+  ] };
+  reseal(old);
+  assert.equal(sandbox.validateBackup(structuredClone(old)), true);
+  const oldPlan = sandbox.restoreDatasetPlan(structuredClone(old));
+  const oldTopology = JSON.parse(oldPlan.find((item) => item.id === 'topology').raw);
+  assert.equal(oldTopology.incomerCount, 1);
+  assert.deepEqual(oldTopology.isolators, { count: 1 });
+  const oldNames = JSON.parse(oldPlan.find((item) => item.id === 'feederNames').raw);
+  assert.equal(oldNames.iso1, 'Orogun Main Town Isolator');
+  const oldOps = JSON.parse(oldPlan.find((item) => item.id === 'operations').raw);
+  assert.equal(oldOps.events[0].feeder, 'iso1');
+  assert.match(sandbox.restorePreviewText(structuredClone(old), oldPlan, sandbox.restoreStoragePreflight(oldPlan, new Map(), null)), /Isolator/i);
+
+  const fresh = plain(sandbox.buildBackup());
+  fresh.records.topology = { incomerCount: 2, incomers: [
+    { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+    { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+  ], isolators: { count: 2 } };
+  fresh.records.feederNames = { iso1: 'Orogun Main Town', iso2: 'Second Spur' };
+  fresh.records.feederAllowances = { version: 2, current: { '11a': 5, '11b': 16, '11c': 5, '11d': 5, iso1: 7.5, iso2: 24, iso3: 24, iso4: 24 }, history: [
+    { id: 'h1', feeder: 'iso1', allowance: 7.5, effectiveAt: 1, order: 1 },
+  ] };
+  fresh.records.operations = { start: 1, operationalDate: '2026-12-14', events: [
+    { id: 'e1', feeder: 'iso2', action: 'ON', time: 1, order: 1 },
+  ] };
+  fresh.records.load = { version: 2, days: { '2026-12-14': { '00': { iso1R: 7, iso1Energy: 44, legacyIsolatorIncomer2Energy: 55 } } }, undated: {} };
+  fresh.records.consumption.durations[0][5] = '3:30';
+  reseal(fresh);
+  assert.equal(sandbox.validateBackup(structuredClone(fresh)), true);
+  const freshPlan = sandbox.restoreDatasetPlan(structuredClone(fresh));
+  assert.deepEqual(JSON.parse(freshPlan.find((item) => item.id === 'topology').raw).isolators, { count: 2 });
+  assert.equal(JSON.parse(freshPlan.find((item) => item.id === 'feederNames').raw).iso2, 'Second Spur');
+  assert.equal(JSON.parse(freshPlan.find((item) => item.id === 'operations').raw).events[0].feeder, 'iso2');
+});
+
+test('Isolator behaviour transfers: trip OFF, allowance OFF, overrides, alerts and filter', () => {
+  const start = new Date(2026, 11, 14).getTime();
+  const at = (hour) => new Date(2026, 11, 14, hour).getTime();
+  const topology = { incomerCount: 1, incomers: [
+    { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+    { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+  ], isolators: { count: 2 } };
+  const names = { iso1: 'Orogun Main Town', iso2: 'Second Spur' };
+  const app = loadAppFunctions({}, {
+    topology, feederNames: names,
+    feederAllowances: { '11a': 5, '11b': 16, '11c': 5, '11d': 5, iso1: 2, iso2: 24, iso3: 24, iso4: 24 },
+    data: { start, operationalDate: '2026-12-14', events: [
+      { id: 's1', feeder: '33', action: 'ON', time: start, order: 1 },
+      { id: 'i1', feeder: 'iso1', action: 'ON', time: start, order: 2 },
+      { id: 'i2', feeder: 'iso2', action: 'ON', time: start, order: 3 },
+      { id: 's2', feeder: '33', action: 'OFF', time: at(5), order: 4 },
+    ] },
+    now: () => at(6),
+  });
+  assert.deepEqual([...app.allOperationalFeeders().map((f) => f.id)], ['33', '11a', '11b', 'iso1', 'iso2']);
+  assert.deepEqual([...app.activeIsolators().map((f) => f.name)], ['Orogun Main Town', 'Second Spur']);
+  app.normalizeTimeline();
+  const trips = app.data.events.filter((e) => e.source === 'automatic-33kv-trip');
+  assert.deepEqual([...trips.map((e) => e.feeder)], ['iso2'], 'supply OFF switches ON Isolator OFF');
+  const exhausted = app.data.events.filter((e) => e.feeder === 'iso1' && e.action === 'OFF');
+  assert.equal(exhausted.length, 1, 'allowance exhaustion switches Isolator OFF once');
+  assert.equal(exhausted[0].time, at(2));
+
+  const noSupply = app.validateSwitchEvent(
+    { feeder: 'iso1', action: 'ON', time: at(5) + 60000, source: 'manual' }, app.data.events);
+  assert.equal(noSupply.ok, false);
+  assert.ok([...noSupply.overrideReasons].includes('33kv-off'));
+  assert.ok(![...noSupply.overrideReasons].includes('scheduled-off'), 'no regimented schedule reason for Isolators');
+
+  const alertApp = loadAppFunctions({}, {
+    topology, feederNames: names,
+    feederAllowances: { '11a': 5, '11b': 16, '11c': 5, '11d': 5, iso1: 2, iso2: 24, iso3: 24, iso4: 24 },
+    data: { start, operationalDate: '2026-12-14', events: [
+      { id: 's1', feeder: '33', action: 'ON', time: start, order: 1 },
+      { id: 'i1', feeder: 'iso1', action: 'ON', time: start, order: 2 },
+    ] },
+    now: () => at(1) + 30 * 60000,
+  });
+  const alerts = alertApp.collectOperationalAlerts();
+  assert.ok(alerts.some((a) => /Orogun Main Town/.test(a.title) && /low supply allowance/.test(a.title)),
+    'low allowance alert names the Isolator');
+  const plans = alertApp.plannedNotifications(at(1) + 30 * 60000);
+  assert.ok(plans.some((plan) => /iso1|Orogun Main Town/.test(JSON.stringify(plan))),
+    'planned notification covers the Isolator');
+
+  const card = app.feederCard(
+    { id: 'iso1', name: 'Orogun Main Town', type: 'isolator', budget: 2 * 3600000 },
+    { states: { '33': true, iso1: true }, used: { iso1: 3600000 }, totals: { iso1: { on: 3600000, off: 0 } } },
+  );
+  assert.match(card, /feeder-colour-iso1/);
+  assert.match(card, /33kV Isolator feeder/);
+  assert.match(card, /data-switch="iso1:ON"/);
+  assert.match(card, /data-switch="iso1:OFF"/);
+  assert.match(card, /No regimented schedule/);
+});
+
+test('Isolator settings render 0 to 4 slots, default allowance 24 and validate saves', async () => {
+  const topology = { incomerCount: 1, incomers: [
+    { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+    { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+  ], isolators: { count: 1 } };
+  const app = loadAppFunctions({}, { topology, feederNames: { iso1: 'Orogun Main Town' } });
+  const elements = new Map();
+  const elementFor = (id) => {
+    if (!elements.has(id)) elements.set(id, { id, innerHTML: '', textContent: '', value: '', hidden: false });
+    return elements.get(id);
+  };
+  app.$ = elementFor;
+  app.renderIsolatorSettings();
+  const html = elementFor('isolatorSettingsHost').innerHTML;
+  assert.match(html, /Number of 33kV Isolator feeders/);
+  assert.match(html, /value="0"[\s\S]*value="4"/);
+  assert.match(html, /no incomer, transformer, band or regimented schedule/);
+  assert.match(html, /settingIsolatorName_iso4/);
+  assert.match(html, /settingIsolatorAllowance_iso2[^>]*value="24"/, 'new Isolator defaults to 24 hours');
+  assert.doesNotMatch(html, /settingIsolator(?:Incomer|Transformer|Band)/);
+
+  const writes = [];
+  app.writeStored = (key, value) => { writes.push([key, value]); return true; };
+  app.checkStoredCurrent = () => true;
+  app.refreshFeederModel = () => {};
+  app.applyFeederNames = () => {};
+  app.syncFeederSelects = () => {};
+  app.renderTopologySettings = () => {};
+  app.renderScheduleSettings = () => {};
+  app.renderConsumption = () => {};
+  app.renderLoadRows = () => {};
+  app.render = () => {};
+  app.save = () => true;
+  elementFor('dailyReportContent').textContent = '';
+  elementFor('monthlyReportContent').textContent = '';
+
+  elementFor('settingIsolatorCount').value = '5';
+  await app.saveIsolatorSettings();
+  assert.match(elementFor('isolatorStatus').textContent, /between zero and four/);
+  assert.equal(writes.length, 0);
+
+  elementFor('settingIsolatorCount').value = '2';
+  elementFor('settingIsolatorName_iso1').value = '  ';
+  elementFor('settingIsolatorAllowance_iso1').value = '7.5';
+  await app.saveIsolatorSettings();
+  assert.match(elementFor('isolatorStatus').textContent, /valid name/);
+  assert.equal(writes.length, 0);
+
+  elementFor('settingIsolatorName_iso1').value = 'Orogun Main Town';
+  elementFor('settingIsolatorName_iso2').value = 'Second Spur';
+  elementFor('settingIsolatorAllowance_iso2').value = '0.1';
+  await app.saveIsolatorSettings();
+  assert.match(elementFor('isolatorStatus').textContent, /between 0\.25 and 744/);
+  assert.equal(writes.length, 0);
+
+  elementFor('settingIsolatorAllowance_iso2').value = '24';
+  await app.saveIsolatorSettings();
+  assert.match(elementFor('isolatorStatus').textContent, /Saved: 2 33kV Isolator feeder/);
+  assert.equal(app.topology.isolators.count, 2);
+  assert.equal(app.feederNames.iso2, 'Second Spur');
+});
+
+test('maximum diagram configuration keeps four Isolators clear of four 11kV feeders', () => {
+  const app = loadAppFunctions();
+  const topologyValue = { incomerCount: 2, incomers: [
+    { id: 'inc1', name: '11kV Incomer 1', outgoingCount: 2 },
+    { id: 'inc2', name: '11kV Incomer 2', outgoingCount: 2 },
+  ], isolators: { count: 4 } };
+  const names = { '33': 'Abraka 33kV feeder', '11a': 'Orhoerha/Emonu feeder', '11b': 'Fed. Polytechnic feeder', '11c': 'Feeder Three', '11d': 'Feeder Four', iso1: 'Orogun Main Town Isolator', iso2: 'Second Spur Isolator', iso3: 'Third Spur Isolator', iso4: 'Fourth Spur Isolator' };
+  const availability = { '33': 6 * 3600000, '11a': 3600000, '11b': 2 * 3600000, '11c': 3 * 3600000, '11d': 4 * 3600000, iso1: 5 * 3600000, iso2: 6 * 3600000, iso3: 7 * 3600000, iso4: 8 * 3600000 };
+  const svg = app.buildSingleLineDiagramSvg({
+    supplyOn: true,
+    states: { '11a': true, '11b': true, '11c': false, '11d': true, iso1: true, iso2: false, iso3: true, iso4: false },
+    settings: app.defaultDiagramSettings(), availability, topologyValue, names,
+  });
+  assert.equal((svg.match(/>33kV</g) || []).length, 2, 'two transformers in maximum layout');
+  assert.match(svg, /Sectionalizing/);
+  for (const id of Object.keys(availability)) {
+    assert.match(svg, new RegExp(`data-diagram-availability="${id}"[^>]*>\\d+hrs \\d{2}mins<`), `one-line availability for ${id}`);
+  }
+  for (const word of ['Orogun', 'Second', 'Third', 'Fourth']) assert.match(svg, new RegExp(word));
+  assert.ok(svg.lastIndexOf('sld-conductor') < svg.indexOf('sld-isolator'), 'conductors behind Isolator symbols');
+  const viewBox = svg.match(/viewBox="0 0 360 ([\d.]+)"/);
+  assert.ok(viewBox && Number(viewBox[1]) > 682, 'dense diagram grows taller instead of clipping');
+  const texts = [...svg.matchAll(/<text[^>]* x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]+)<\/text>/g)]
+    .map((m) => ({ x: Number(m[1]), y: Number(m[2]), text: m[3] }));
+  for (const t of texts) {
+    assert.ok(t.x >= 0 && t.x <= 360 && t.y >= 0 && t.y <= Number(viewBox[1]), `text inside viewBox: ${t.text}`);
+  }
 });
