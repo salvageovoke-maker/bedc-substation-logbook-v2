@@ -296,7 +296,7 @@ function loadAppFunctions(loadData = {}, options = {}) {
     'nextEventOrder', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'addEvent', 'overrideReasonLabel', 'overrideReasonLabels',
     'eventSourceLabel', 'replayRange', 'replay', 'operationalDayRange', 'replayOperationalDay',
     'simulateTimeline', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry',
-    'normalizeFeederSchedules', 'defaultScheduleDataset', 'loadFeederSchedules', 'saveFeederSchedules',
+    'normalizeDeletedSchedulePeriods', 'defaultScheduleRecord', 'normalizeFeederSchedules', 'repairFeederSchedules', 'defaultScheduleDataset', 'loadFeederSchedules', 'saveFeederSchedules',
     'scheduleHistory', 'scheduleVersionAt', 'schedulePendingVersion', 'scheduleStateAt', 'nextScheduleHourBoundary',
     'scheduleHourLabel', 'scheduleSummaryText', 'renderScheduleSettings', 'saveScheduleSettings', 'suspendIneligibleSchedules', 'normalizeOffDutyData', 'loadOffDutyData', 'saveOffDutyData', 'currentOffDutyPeriod', 'isOffDutyPaused', 'isOffDutyAt', 'offDutyIntervals', 'offDutyOverlapMs', 'activeDurationMs', 'offDutyBannerText', 'renderOffDutyControls', 'resumeOverrideReasons', 'scheduleSegmentsForDate', 'scheduleSegments',
     'isScheduleIntervention', 'scheduleCandidateForSegment', 'animationsEnabled', 'applyAnimationSettings', 'showToast', 'normalizeGreetingName', 'greetingName', 'timeOfDayGreeting', 'diagramStateChanged', 'diagramConductorClass', 'breakerSoundsEnabled', 'playBreakerSound', 'queueAutomaticBreakerSound', 'flushPendingAutomaticBreakerSounds', 'reconcileScheduleAutomation', 'normalizeTimeline',
@@ -2117,7 +2117,7 @@ test('restored markup-like text is escaped in rendering paths', () => {
   assert.doesNotMatch(indexHtml, /data-(?:edit|delete)="\$\{e\.id\}"/);
   assert.doesNotMatch(indexHtml, /value="\$\{displayValue\}"/);
   assert.doesNotMatch(indexHtml, /<title>\$\{s\.label\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 });
 
 // Storage protection harness: run the storage guard functions against a
@@ -2170,7 +2170,7 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     'handleStorageEvent', 'reloadLatestStorage', 'renderStorageWarning', 'preserveDamagedStorage',
     'readStoredJson', 'rejectStoredShape', 'isPlainObject', 'writeStored', 'removeStored', 'save',
     'clearStorageBlocks', 'discardDamagedStorage', 'archiveSignature', 'readReportArchive', 'writeReportArchive', 'saveReportToArchive',
-    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'defaultTopology', 'normalizeTopology', 'activeIsolators', 'isIsolatorFeeder', 'legacyIsolatorPairs', 'migrateLegacyIsolatorRecords', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeFeederSchedules', 'defaultScheduleDataset', 'normalizeOffDutyData', 'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'normalizeGreetingName', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
+    'localDateKey', 'isValidDateKey', 'timestampForDateKey', 'addDaysToDateKey', 'formatDateKey', 'operationalDateForData', 'blankLoadData', 'isLoadRowMap', 'normalizeLoadData', 'countLoadReadings', 'isValidMonthKey', 'previousMonthKey', 'daysInMonth', 'monthKeyLabel', 'blankConsumptionSheet', 'normalizeConsumptionSheet', 'blankConsumption', 'loadConsumption', 'switchConsumptionMonth', 'durationSeconds', 'durationText', 'readingValueError', 'formatReadingNumber', 'consumptionInvalidEntries', 'monthlyReportDurationSeconds', 'monthlyReportEnergy', 'monthlyReportValues', 'defaultFeederAllowances', 'normalizeFeederAllowances', 'allowanceAt', 'feederAllowanceDataset', 'isIsolatorNamePair', 'defaultTopology', 'normalizeTopology', 'activeIsolators', 'isIsolatorFeeder', 'legacyIsolatorPairs', 'migrateLegacyIsolatorRecords', 'scheduleBandRange', 'scheduleHoursTotal', 'normalizeScheduleHours', 'normalizeScheduleEntry', 'normalizeDeletedSchedulePeriods', 'defaultScheduleRecord', 'normalizeFeederSchedules', 'repairFeederSchedules', 'defaultScheduleDataset', 'loadFeederSchedules', 'saveFeederSchedules', 'normalizeOffDutyData', 'defaultDiagramSettings', 'validTransformerMva', 'normalizeDiagramSettings', 'canonicalBackupText', 'backupChecksumText', 'backupRecordCounts', 'backupChecksumPayload', 'buildBackup', 'bytesToBase64', 'base64ToBytes', 'backupCrypto', 'deriveBackupKey', 'encryptBackup', 'isEncryptedBackup', 'decryptBackup', 'backupReminderText', 'formatStorageBytes', 'storageProtectionSummary', 'isGeneratedEvent', 'isUsableEventId', 'uniqueEventId', 'repairEventIds', 'normalizeGreetingName', 'validateBackup', 'restoreDatasetPlan', 'restoreByteLength', 'restoreStoragePreflight', 'restoreStorageEstimate', 'restorePreviewText', 'performRestore',
   ];
   const code = [
     `const STORAGE_LABELS=${labelsMatch[1]};`,
@@ -2210,14 +2210,14 @@ function loadStorageFunctions(initial = {}, { failSetFor = null, confirmResult =
     ...names.map((name) => extractFunction(indexHtml, name)),
     'snapshotKnownStorage();',
     "if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',handleStorageEvent);",
-    'globalThis.__storageState=()=>({blocked:[...storageBlocked.keys()],stale:[...storageStale.keys()],saveError:storageSaveError,restoreLocked:restoreWriteLock,reloadPending:backupRestoreReloadPending});',
+    'globalThis.__storageState=()=>({blocked:[...storageBlocked.keys()],stale:[...storageStale.keys()],saveError:storageSaveError,restoreLocked:restoreWriteLock,reloadPending:backupRestoreReloadPending,scheduleReady:scheduleAutomationReady,feederSchedules});',
     'globalThis.__setConsumption=(value)=>{consumptionData=value;};',
     'globalThis.__setOffDuty=(value)=>{offDutyData=value;};',
   ].join('\n');
   vm.runInContext(code, sandbox, { filename: 'extracted-storage-functions.js' });
   return {
     sandbox, store, main, listeners, reloads: () => reloadCount,
-    state: () => { const st = sandbox.__storageState(); return { blocked: [...st.blocked], stale: [...st.stale], saveError: st.saveError, restoreLocked: st.restoreLocked, reloadPending: st.reloadPending }; },
+    state: () => { const st = sandbox.__storageState(); return { blocked: [...st.blocked], stale: [...st.stale], saveError: st.saveError, restoreLocked: st.restoreLocked, reloadPending: st.reloadPending, scheduleReady: st.scheduleReady, feederSchedules: st.feederSchedules }; },
   };
 }
 
@@ -3328,7 +3328,7 @@ test('backup export wording says download started, not saved', () => {
   assert.doesNotMatch(indexHtml, /session backup was downloaded/);
   assert.match(indexHtml, /backupStatus'\)\.textContent=backupDownloadMessage\(result\.filename\)/);
   assert.match(indexHtml, /backupDownloadMessage\(safetyBackup\.filename,'Safety backup'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 });
 
 
@@ -3426,7 +3426,7 @@ test('service worker opens instantly from cache and refreshes the page in backgr
   let releaseFetch;
   const delayed = loadServiceWorker({
     fetchImpl: () => new Promise((resolve) => { releaseFetch = () => resolve(delayed.makeResponse('new page')); }),
-    initialCaches: { 'bedc-substation-logbook-pwa-v103': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v104': { [indexUrl]: 'cached page' } },
   });
   const { responsePromise, waits } = delayed.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
   const instant = await Promise.race([
@@ -3437,14 +3437,14 @@ test('service worker opens instantly from cache and refreshes the page in backgr
   releaseFetch();
   await Promise.all(waits);
   assert.equal(
-    delayed.cacheStore.get('bedc-substation-logbook-pwa-v103').get(indexUrl).body,
+    delayed.cacheStore.get('bedc-substation-logbook-pwa-v104').get(indexUrl).body,
     'new page',
     'background refresh updates the cached shell for the next open',
   );
 
   const failing = loadServiceWorker({
     fetchImpl: async () => { throw new Error('offline'); },
-    initialCaches: { 'bedc-substation-logbook-pwa-v103': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v104': { [indexUrl]: 'cached page' } },
   });
   const fallback = await failing.dispatchFetch({
     url: 'https://example.test/app/?from=home', method: 'GET', mode: 'navigate',
@@ -3461,7 +3461,7 @@ test('service worker first install without cache waits for network and then cach
   const response = await fresh.dispatchFetch({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal(response.body, 'first page');
   assert.equal(
-    fresh.cacheStore.get('bedc-substation-logbook-pwa-v103').get(indexUrl).body,
+    fresh.cacheStore.get('bedc-substation-logbook-pwa-v104').get(indexUrl).body,
     'first page',
     'awaited first-install response populates the shell cache',
   );
@@ -3485,7 +3485,7 @@ test('service worker background refresh cannot overwrite a newer shell or recrea
       const body = releases.length === 0 ? 'slow older page' : 'fast newer page';
       releases.push(() => resolve(sw.makeResponse(body)));
     }),
-    initialCaches: { 'bedc-substation-logbook-pwa-v103': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v104': { [indexUrl]: 'cached page' } },
   });
   const first = sw.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
   const second = sw.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
@@ -3493,11 +3493,11 @@ test('service worker background refresh cannot overwrite a newer shell or recrea
   assert.equal((await second.responsePromise).body, 'cached page');
   releases[1]();
   await Promise.all(second.waits);
-  assert.equal(sw.cacheStore.get('bedc-substation-logbook-pwa-v103').get(indexUrl).body, 'fast newer page');
+  assert.equal(sw.cacheStore.get('bedc-substation-logbook-pwa-v104').get(indexUrl).body, 'fast newer page');
   releases[0]();
   await Promise.all(first.waits);
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v103').get(indexUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v104').get(indexUrl).body,
     'fast newer page',
     'slow earlier refresh does not overwrite the newer shell',
   );
@@ -3505,16 +3505,16 @@ test('service worker background refresh cannot overwrite a newer shell or recrea
   let releaseDeleted;
   const deleted = loadServiceWorker({
     fetchImpl: () => new Promise((resolve) => { releaseDeleted = () => resolve(deleted.makeResponse('late page')); }),
-    initialCaches: { 'bedc-substation-logbook-pwa-v103': { [indexUrl]: 'cached page' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v104': { [indexUrl]: 'cached page' } },
   });
   const pending = deleted.dispatchFetchRaw({ url: indexUrl, method: 'GET', mode: 'navigate' });
   assert.equal((await pending.responsePromise).body, 'cached page');
   // A newer worker activated and deleted this cache while the refresh ran.
-  deleted.cacheStore.delete('bedc-substation-logbook-pwa-v103');
+  deleted.cacheStore.delete('bedc-substation-logbook-pwa-v104');
   releaseDeleted();
   await Promise.all(pending.waits);
   assert.equal(
-    deleted.cacheStore.has('bedc-substation-logbook-pwa-v103'),
+    deleted.cacheStore.has('bedc-substation-logbook-pwa-v104'),
     false,
     'background refresh does not recreate a cache deleted by a newer worker',
   );
@@ -3524,12 +3524,12 @@ test('service worker refreshes static assets in background and guards requests',
   const iconUrl = 'https://example.test/app/icon-192.png';
   const sw = loadServiceWorker({
     fetchImpl: async () => sw.makeResponse('new icon'),
-    initialCaches: { 'bedc-substation-logbook-pwa-v103': { [iconUrl]: 'old icon' } },
+    initialCaches: { 'bedc-substation-logbook-pwa-v104': { [iconUrl]: 'old icon' } },
   });
   const response = await sw.dispatchFetch({ url: iconUrl, method: 'GET', mode: 'cors' });
   assert.equal(response.body, 'old icon', 'cached asset is served immediately');
   assert.equal(
-    sw.cacheStore.get('bedc-substation-logbook-pwa-v103').get(iconUrl).body,
+    sw.cacheStore.get('bedc-substation-logbook-pwa-v104').get(iconUrl).body,
     'new icon',
     'background refresh updates the cache',
   );
@@ -3553,18 +3553,18 @@ test('service worker waits for user update and deletes only old app caches', asy
   });
   await sw.dispatchLifecycle('install');
   assert.equal(sw.self.skipWaitingCalls, 0, 'updated worker waits for the update notice');
-  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v103').size >= 6);
+  assert.ok(sw.cacheStore.get('bedc-substation-logbook-pwa-v104').size >= 6);
 
   await sw.dispatchLifecycle('activate');
   assert.deepEqual([...sw.cacheStore.keys()].sort(), [
     'another-app-cache',
-    'bedc-substation-logbook-pwa-v103',
+    'bedc-substation-logbook-pwa-v104',
   ]);
   assert.equal(sw.self.claimed, true);
 
   const versionReplies = [];
   await sw.dispatchLifecycle('message', { data: { type: 'GET_VERSION' }, ports: [{ postMessage: (data) => versionReplies.push(data) }] });
-  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v103' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(versionReplies)), [{ type: 'VERSION', cacheName: 'bedc-substation-logbook-pwa-v104' }]);
   await sw.dispatchLifecycle('message', { data: { type: 'SKIP_WAITING' } });
   assert.equal(sw.self.skipWaitingCalls, 1);
 });
@@ -3692,7 +3692,7 @@ function loadPwaFunctions({ capacitor = null } = {}) {
 test('PWA update notice activates waiting worker and reloads only once', async () => {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v103' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v104' }); } };
   let updateCalls = 0;
   const registrationListeners = {};
   const registration = {
@@ -3717,7 +3717,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 
   const banner = pwa.main.children.find((child) => child.id === 'pwaUpdateBanner');
   assert.ok(banner, 'waiting worker shows an update notice');
-  assert.match(banner.children[0].textContent, /newer version.*update v103/);
+  assert.match(banner.children[0].textContent, /newer version.*update v104/);
   assert.equal(updateCalls, 1, 'checks for updates on load');
   assert.equal(pwa.intervals[0].delay, 60 * 60 * 1000, 'checks hourly');
   pwa.documentListeners.visibilitychange();
@@ -3746,7 +3746,7 @@ test('PWA update notice activates waiting worker and reloads only once', async (
 async function setupPwaUpdate() {
   const pwa = loadPwaFunctions();
   const messages = [];
-  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v103' }); } };
+  const waitingWorker = { state: 'installed', postMessage(message, ports) { messages.push(message); if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v104' }); } };
   const registration = {
     waiting: waitingWorker,
     installing: null,
@@ -3814,7 +3814,7 @@ test('PWA update confirm coalesces a successor worker into one consent', async (
     addEventListener(type, handler) { this.listeners[type] = handler; },
     postMessage(message, ports) {
       successorMessages.push(message);
-      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v103' });
+      if (message.type === 'GET_VERSION' && ports?.[0]) ports[0].postMessage({ cacheName: 'bedc-substation-logbook-pwa-v104' });
     },
   };
   registration.installing = successor;
@@ -4551,7 +4551,7 @@ test('phase 7 manifest includes a padded maskable icon in the app shell', () => 
   assert.equal(maskable.src, './icon-maskable-512.svg');
   assert.equal(existsSync(join(root, 'icon-maskable-512.svg')), true);
   assert.match(read('service-worker.js'), /icon-maskable-512\.svg/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
   assert.match(indexHtml, /apple-touch-icon\.png" sizes="180x180"/);
 });
 
@@ -4606,7 +4606,7 @@ test('approved transformer icon assets have expected dimensions and references',
   assert.match(indexHtml, /rel="apple-touch-icon" href="\.\/apple-touch-icon\.png" sizes="180x180"/);
   assert.match(read('capacitor.config.ts'), /backgroundColor: '#141549'/);
   const serviceWorker = read('service-worker.js');
-  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v103/);
+  assert.match(serviceWorker, /bedc-substation-logbook-pwa-v104/);
   for (const path of ['./icon-192.svg', './icon-512.svg', './icon-maskable-512.svg', './apple-touch-icon.svg']) {
     assert.ok(serviceWorker.includes(`"${path}"`), `service worker caches ${path}`);
   }
@@ -4728,7 +4728,7 @@ test('Load rows show Trip or Open instead of retained phase currents', () => {
 test('Load row activates automatically and Refresh preserves focused typed entry', () => {
   assert.match(indexHtml, /id="refreshLoadBtn"[^>]*>Refresh<\/button>/);
   assert.match(indexHtml, /\$\('refreshLoadBtn'\)\.onclick=\(\)=>refreshLoadRowsManually\(\);/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 
   const dateKey = '2026-12-16';
   const start = new Date(2026, 11, 16).getTime();
@@ -5317,7 +5317,7 @@ test('Load and Consumption tables have separate persistent zoom controls', () =>
   assert.match(indexHtml, /aria-label="Zoom in Consumption table"/);
   assert.match(indexHtml, /\.table-zoom-controls button\{[^}]*min-width:44px;min-height:44px/);
   assert.match(indexHtml, /\.load-table,\.consumption-table\{zoom:1\}/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 
   const elements = {};
   const makeElement = () => ({
@@ -5746,7 +5746,7 @@ test('backups with repeated candidate-event IDs restore with repaired IDs', () =
     backup.records.operations.events.map(({ id, ...rest }) => rest),
     'restore repair preserves every event field except the repeated ID',
   );
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 });
 
 
@@ -5798,7 +5798,7 @@ test('live-test defects: outage edit time, Trends energy and visible validation'
   assert.doesNotMatch(indexHtml, /alert\('Future event times are not allowed\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Outage start time cannot be in the future\.'\)/);
   assert.doesNotMatch(indexHtml, /alert\('Inspection date and time cannot be in the future\.'\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 });
 
 const scheduleTime = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
@@ -6336,7 +6336,7 @@ test('schedule backup validation, restore plan and older backup compatibility', 
   assert.ok(JSON.parse(olderSchedulePlan.raw).activatedAt > 0);
 
   const invalidSchedule = structuredClone(sampleBackup);
-  invalidSchedule.records.feederSchedules = { version: 1, activatedAt: 1, feeders: { '11a': { history: [] } } };
+  invalidSchedule.records.feederSchedules = { version: 1, activatedAt: 1, feeders: { '11a': { history: [{ id: 'bad', effectiveAt: 1, order: 1, enabled: true, band: 'Z', hours: Array(24).fill(0) }], deletedPeriods: {} } } };
   assert.throws(() => sandbox.validateBackup(invalidSchedule), /feeder schedule setting is invalid/);
 
   const invalidEvent = structuredClone(sampleBackup);
@@ -6489,7 +6489,7 @@ test('Off Duty resume override reasons and backup history are validated', () => 
   assert.match(indexHtml, /id="dashboardOffDutyBanner"/);
   assert.match(indexHtml, /id="logOffDutyBanner"/);
   assert.match(indexHtml, /id="offDutyResumeModal"/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 });
 
 
@@ -6533,7 +6533,7 @@ test('shared header shows bold present date, digital clock and one-hand 24-hour 
   assert.match(html, /@media\(max-width:560px\)\{header\{padding:15px 12px\}[\s\S]*?\.header-clock\{width:112px;height:112px\}/);
   assert.match(html, /@media\(max-width:380px\)\{header\{padding:14px 10px\}\.header-inner\{gap:8px\}\.header-clock\{width:112px;height:112px\}/);
   assert.match(html, /headerClockTimer=setInterval\(\(\)=>renderHeaderClock\(\),1000\)/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 
   const elements = new Map();
   const element = (id) => {
@@ -6650,7 +6650,7 @@ test('dashboard hero embeds switchgear background with gradient shade and fallba
   assert.match(html, /id="dashboardOpenLoad">View Load Readings<\/button>/);
   assert.match(html, /id="dashboardDailyReport">Daily Report<\/button>/);
   assert.doesNotMatch(html, /controlsoft\.ca|arc-it\.com|engicont\.com/, 'preview website photos are not used');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 });
 
 
@@ -6660,7 +6660,7 @@ test('dashboard single line diagram topology, states and settings', () => {
   assert.match(html, /id="dashboardSingleLineDiagram"/);
   assert.match(html, /Substation Single Line Diagram/);
   assert.doesNotMatch(html, /33kV VT|33kV CT|T-off Isolator|stroke-dasharray="4 4"/);
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 
   const sandbox = { console };
   vm.createContext(sandbox);
@@ -6881,7 +6881,7 @@ test('diagram availability totals match Calculate availability for the operation
   assert.match(html, /availability=diagramAvailabilityTotals\(\)/);
   assert.match(html, /querySelectorAll\('\[data-diagram-availability\]'\)/);
   assert.match(html, /Math\.floor\(Date\.now\(\)\/60000\)/, 'diagram availability refreshes each minute');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 });
 
 test('scrollable tab menu arrows stay outside the fading tab viewport', () => {
@@ -6929,7 +6929,7 @@ test('scrollable tab menu arrows stay outside the fading tab viewport', () => {
   assert.match(html, /ensureMenuTabVisible\(\$\(which\+'Tab'\)\)/, 'active tab is kept visible');
   assert.match(html, /\.menu-tabs\{[^}]*padding:3px 2px/, 'tab strip has vertical padding so the lifted active tab is not clipped');
   assert.match(html, /\.menu-tab\.active\{transform:translateY\(-1px\)\}/, 'active tab lift is preserved');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
 });
 
 
@@ -7001,7 +7001,7 @@ test('full animation package: setting, flow, breaker, toast and transitions', ()
   assert.match(html, /body\.animations-paused \*/);
   assert.match(html, /@media\(prefers-reduced-motion:reduce\)/);
   assert.match(html, /if\(!animationsEnabled\(\)\)return;\s*\n\s*if\(window\.matchMedia&&window\.matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\)return;/, 'confetti respects switch and reduced motion');
-  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v103/);
+  assert.match(read('service-worker.js'), /bedc-substation-logbook-pwa-v104/);
   assert.match(read('README.md'), /## Full animation package/);
 
   const withAnimationsOff = structuredClone(sampleBackup);
@@ -7108,8 +7108,19 @@ test('separate Isolator migration transfers the current Orogun configuration exa
     outages: [{ id: 'f1', feeder: '11c', equipment: 'Isolator switch' }],
     archive: [{ id: 'a1', snapshot: { feederNames: { '11a': 'Orhoerha/Emonu feeder', '11c': 'Orogun Main Town Isolator' } } }],
     feederSchedules: { version: 1, activatedAt: start, feeders: {
-      '11a': { history: [{ id: 's1' }], deletedPeriods: { '11a:2026-12-14:3': true } },
-      '11c': { history: [{ id: 's2' }], deletedPeriods: {} },
+      '11a': { history: [
+        { id: 's1', effectiveAt: start, order: 1, enabled: true, band: 'E', hours: [1,1,1,0,0,0,0,1,1,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0] },
+        { id: 's1-edit', effectiveAt: start + 3600000, order: 2, enabled: false, band: 'E', hours: Array(24).fill(0), suspended: true },
+      ], deletedPeriods: { '11a:2026-12-14:3': { deletedAt: start + 7200000, eventId: 'deleted-a' } } },
+      '11b': { history: [
+        { id: 's2', effectiveAt: start, order: 1, enabled: true, band: 'B', hours: [1,1,1,1,1,1,0,0,0,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1] },
+      ], deletedPeriods: { '11b:2026-12-14:13': { deletedAt: start + 7200000 } } },
+      '11c': { history: [
+        { id: 's3', effectiveAt: start, order: 1, enabled: false, band: 'E', hours: Array(24).fill(0) },
+      ], deletedPeriods: { '11c:2026-12-14:3': { deletedAt: start + 7200000 } } },
+      '11d': { history: [
+        { id: 's4', effectiveAt: start, order: 1, enabled: false, band: 'D', hours: Array(24).fill(0) },
+      ], deletedPeriods: {} },
     } },
     diagramSettings: { version: 1, transformers: [{ name: 'Main Transformer', mva: 7.5 }, { name: 'Transformer 2', mva: 15 }], breakers: { incomer1: false, incomer2: true, sectionalizer: true } },
   };
@@ -7144,7 +7155,14 @@ test('separate Isolator migration transfers the current Orogun configuration exa
   assert.equal(r.archive[0].snapshot.feederNames.iso1, 'Orogun Main Town Isolator');
   assert.equal(r.archive[0].snapshot.feederNames['11c'], undefined);
   assert.equal(r.feederSchedules.feeders.iso1, undefined);
-  assert.deepEqual(plain(r.feederSchedules.feeders['11c']), { history: [], deletedPeriods: {} });
+  assert.ok(app.normalizeFeederSchedules(r.feederSchedules), 'migrated schedules must pass the normal validator on reload');
+  assert.deepEqual(plain(r.feederSchedules.feeders['11a'].history.map((entry) => entry.id)), ['s1', 's1-edit']);
+  assert.deepEqual(plain(r.feederSchedules.feeders['11a'].deletedPeriods), { '11a:2026-12-14:3': { deletedAt: start + 7200000, eventId: 'deleted-a' } });
+  assert.deepEqual(plain(r.feederSchedules.feeders['11b'].history.map((entry) => entry.id)), ['s2']);
+  assert.equal(r.feederSchedules.feeders['11c'].history.length, 1);
+  assert.equal(r.feederSchedules.feeders['11c'].history[0].enabled, false);
+  assert.deepEqual(plain(r.feederSchedules.feeders['11c'].deletedPeriods), {}, 'obsolete Isolator schedule tombstones are dropped');
+  assert.equal(r.feederSchedules.feeders['11d'].history[0].id, 's4', 'inactive actual slot schedule is retained');
   assert.equal(r.diagramSettings.transformers[0].name, 'Main Transformer');
   assert.equal(r.diagramSettings.breakers.incomer1, false);
   assert.equal(r.diagramSettings.breakers.sectionalizer, false);
@@ -7263,6 +7281,82 @@ test('old backups restore migrated and new Isolator backups round-trip', () => {
   assert.deepEqual(JSON.parse(freshPlan.find((item) => item.id === 'topology').raw).isolators, { count: 2 });
   assert.equal(JSON.parse(freshPlan.find((item) => item.id === 'feederNames').raw).iso2, 'Second Spur');
   assert.equal(JSON.parse(freshPlan.find((item) => item.id === 'operations').raw).events[0].feeder, 'iso2');
+});
+
+test('v102/v103 damaged feeder schedules recover without discarding actual schedules', () => {
+  const start = new Date(2026, 11, 22).getTime();
+  const damaged = {
+    version: 1, activatedAt: start, feeders: {
+      '11a': { history: [
+        { id: 'orho-1', effectiveAt: start, order: 1, enabled: true, band: 'E', hours: [1,1,1,0,0,0,0,1,1,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0] },
+        { id: 'orho-edit', effectiveAt: start + 3600000, order: 2, enabled: false, band: 'E', hours: Array(24).fill(0), suspended: true },
+      ], deletedPeriods: { '11a:2026-12-22:3': { deletedAt: start + 7200000, eventId: 'gone-a' } } },
+      '11b': { history: [
+        { id: 'fed-1', effectiveAt: start, order: 1, enabled: true, band: 'B', hours: [1,1,1,1,1,1,0,0,0,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1] },
+      ], deletedPeriods: { '11b:2026-12-22:13': { deletedAt: start + 7200000 } } },
+      // Exact migration shape behind the phone screenshot.
+      '11c': { history: [], deletedPeriods: {} },
+      '11d': { history: [], deletedPeriods: {} },
+      iso1: { history: [
+        { id: 'iso-obsolete', effectiveAt: start, order: 1, enabled: false, band: 'E', hours: Array(24).fill(0) },
+      ], deletedPeriods: { 'iso1:2026-12-22:3': { deletedAt: start + 7200000 } } },
+    },
+  };
+  const key = 'bedc_substation_feeder_schedules_v1';
+  const raw = JSON.stringify(damaged);
+  const { sandbox, store, main, state } = loadStorageFunctions({
+    [key]: raw,
+    [`${key}__recovery`]: raw,
+  });
+  const loaded = sandbox.loadFeederSchedules();
+  assert.deepEqual(state().blocked, [], 'migration-shaped schedules must not show the damaged-data screen');
+  assert.equal(state().scheduleReady, true);
+  assert.equal(main.children.length, 0, 'no damaged-data banner is rendered');
+  assert.deepEqual(plain(loaded.feeders['11a'].history.map((entry) => entry.id)), ['orho-1', 'orho-edit']);
+  assert.deepEqual(plain(loaded.feeders['11a'].deletedPeriods), damaged.feeders['11a'].deletedPeriods);
+  assert.deepEqual(plain(loaded.feeders['11b'].history.map((entry) => entry.id)), ['fed-1']);
+  assert.deepEqual(plain(loaded.feeders['11b'].deletedPeriods), damaged.feeders['11b'].deletedPeriods);
+  assert.equal(loaded.feeders.iso1, undefined, 'obsolete Isolator schedule is dropped');
+  for (const id of ['11c', '11d']) {
+    assert.equal(loaded.feeders[id].history.length, 1);
+    assert.equal(loaded.feeders[id].history[0].enabled, false);
+  }
+  assert.ok(sandbox.normalizeFeederSchedules(loaded));
+  assert.deepEqual(JSON.parse(store.get(key)), plain(loaded), 'cleanup is persisted for reload');
+  assert.equal(store.get(`${key}__recovery`), raw, 'existing recovery copy is kept untouched');
+
+  // Reload from the cleaned stored value: still ready, no warning, idempotent.
+  const reloaded = loadStorageFunctions(Object.fromEntries(store.entries()));
+  assert.deepEqual(plain(reloaded.sandbox.loadFeederSchedules()), plain(loaded));
+  assert.deepEqual(reloaded.state().blocked, []);
+  assert.equal(reloaded.state().scheduleReady, true);
+  assert.equal(reloaded.main.children.length, 0);
+
+  // A backup exported from the damaged state restores with the same cleanup.
+  sandbox.__setConsumption(sandbox.blankConsumption());
+  const backup = plain(sandbox.buildBackup());
+  backup.records.feederSchedules = structuredClone(damaged);
+  backup.counts = sandbox.backupRecordCounts(backup.records);
+  backup.checksum = sandbox.backupChecksumText(sandbox.canonicalBackupText(sandbox.backupChecksumPayload(backup)));
+  assert.equal(sandbox.validateBackup(structuredClone(backup)), true);
+  const plan = sandbox.restoreDatasetPlan(structuredClone(backup));
+  const restored = JSON.parse(plan.find((item) => item.id === 'feederSchedules').raw);
+  assert.deepEqual(restored, plain(loaded));
+
+  // Genuine corruption is not cleaned away.
+  const corruptActual = structuredClone(damaged);
+  corruptActual.feeders['11a'].history[0].hours = [1, 2, 3];
+  assert.equal(sandbox.repairFeederSchedules(corruptActual), null);
+  const unknown = structuredClone(damaged);
+  unknown.feeders.mystery = { history: [], deletedPeriods: {} };
+  assert.equal(sandbox.repairFeederSchedules(unknown), null);
+  const malformedIso = structuredClone(damaged);
+  malformedIso.feeders.iso1.history[0].band = 'Z';
+  assert.equal(sandbox.repairFeederSchedules(malformedIso), null);
+  const corruptLoad = loadStorageFunctions({ [key]: JSON.stringify(corruptActual) });
+  corruptLoad.sandbox.loadFeederSchedules();
+  assert.deepEqual(corruptLoad.state().blocked, [key], 'genuine schedule corruption stays blocked');
+  assert.equal(corruptLoad.state().scheduleReady, false);
 });
 
 test('Isolator behaviour transfers: trip OFF, allowance OFF, overrides, alerts and filter', () => {
