@@ -1742,8 +1742,8 @@ function buildSingleLineDiagramSvg(options){
  if(actual.length)svg+=`<rect x="8" y="292" width="344" height="${actual.length===2?368:322}" rx="15" fill="#f4f7fa" stroke="#d7e3eb" stroke-dasharray="5 5"/><text class="sld-zone" x="18" y="311">CONTROL ROOM · 11kV</text>`;
  conductors+=`<line ${diagramConductorClass(supplyOn)} x1="26" y1="62" x2="334" y2="62" stroke="${lineColour(supplyOn)}" stroke-width="5" stroke-linecap="round"/>`;
  labels+=diagramText(26,44,diagramLabelLines(supplyName,24,1),'sld-label',13,'start');
- labels+=`<text class="sld-state" x="334" y="42" text-anchor="end" fill="${supplyOn?'#087a4b':'#c2413a'}">LOG: SUPPLY ${supplyOn?'ON':'OFF'}</text>`;
- if(availability&&Object.prototype.hasOwnProperty.call(availability,'33'))labels+=`<text class="sld-availability" x="334" y="56" text-anchor="end">Availability: <tspan data-diagram-availability="33">${fmtAvailability(availability['33'])}</tspan></text>`;
+ labels+=`<text class="sld-state" x="330" y="24" text-anchor="end" fill="${supplyOn?'#087a4b':'#c2413a'}">LOG: SUPPLY ${supplyOn?'ON':'OFF'}</text>`;
+ if(availability&&Object.prototype.hasOwnProperty.call(availability,'33'))labels+=`<text class="sld-availability" x="330" y="38" text-anchor="end">Availability</text><text class="sld-availability" data-diagram-availability="33" x="330" y="52" text-anchor="end">${fmtAvailability(availability['33'])}</text>`;
  for(const entity of entities){
   const x=entity.x;
   symbols+=`<circle cx="${x}" cy="62" r="5" fill="#173b53"/>`;
@@ -1753,8 +1753,8 @@ function buildSingleLineDiagramSvg(options){
    symbols+=`<circle cx="${x}" cy="108" r="4" fill="#173b53"/><circle cx="${x}" cy="142" r="4" fill="#173b53"/>`;
    const isolatorChanged=diagramStateChanged('isolator-'+feeder.id,closed);
    symbols+=`<g class="sld-isolator ${closed?'closed':'open'}${isolatorChanged?' sld-isolator-changed':''}"><line class="sld-isolator-blade" x1="${x}" y1="142" x2="${x}" y2="108" stroke="${closed?'#d92d20':'#8296a4'}" stroke-width="4" stroke-linecap="round" style="transform-origin:${x}px 142px;transform:rotate(${closed?0:33}deg)"/></g>`;
-   conductors+=`<line ${diagramConductorClass(live)} x1="${x}" y1="140" x2="${x}" y2="202" stroke="${lineColour(live)}" stroke-width="4"/>`;
-   symbols+=`<path d="M${x-7} 190l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
+   conductors+=`<line ${diagramConductorClass(live)} x1="${x}" y1="140" x2="${x}" y2="186" stroke="${lineColour(live)}" stroke-width="4"/>`;
+   symbols+=`<path d="M${x-7} 173l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
    const lines=diagramLabelLines(feeder.name,11,3);
    labels+=diagramText(x,208,lines,'sld-label',12);
    const isolatorStateY=208+lines.length*12+1;
@@ -1794,8 +1794,8 @@ function buildSingleLineDiagramSvg(options){
     const fx=feederXs[i],closedFeeder=!!states[feeder.id],live=busOn&&closedFeeder;
     conductors+=`<line ${diagramConductorClass(busOn)} x1="${fx}" y1="400" x2="${fx}" y2="438" stroke="${lineColour(busOn)}" stroke-width="4"/>`;symbols+=`<circle cx="${fx}" cy="${busY}" r="4" fill="#173b53"/>`;
     symbols+=diagramBreaker(fx,448,closedFeeder,'','',paused,'feeder-'+feeder.id);
-    conductors+=`<line ${diagramConductorClass(live)} x1="${fx}" y1="458" x2="${fx}" y2="506" stroke="${lineColour(live)}" stroke-width="4"/>`;
-    symbols+=`<path d="M${fx-7} 494l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
+    conductors+=`<line ${diagramConductorClass(live)} x1="${fx}" y1="458" x2="${fx}" y2="494" stroke="${lineColour(live)}" stroke-width="4"/>`;
+    symbols+=`<path d="M${fx-7} 481l7 13 7-13" fill="none" stroke="${live?'#b77900':'#8296a4'}" stroke-width="2.5"/>`;
     const lines=diagramLabelLines(feeder.name,actual.length===2?9:11,actual.length===2?4:3);
     labels+=diagramText(fx,516,lines,'sld-label',11);
     const stateY=516+lines.length*11+3;
