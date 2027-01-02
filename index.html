@@ -3512,7 +3512,7 @@ function feederCard(f,r,animateEntrance=false){
  const lock=f.budget!==null&&rem<=0;
  const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);
  const paused=isOffDutyPaused();
- const scheduleText=paused?'Off Duty paused':schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):isIsolatorFeeder(f.id)?'33kV Isolator feeder · No regimented schedule':'';
+ const scheduleText=isIsolatorFeeder(f.id)?'':paused?'Off Duty paused':schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):'';
  return `<article class="card feeder-colour-${f.id==='33'?'supply':f.id}${animateEntrance?' card-enter':''}" data-feeder-card="${f.id}">
  <h2>${feederEscape(f.name)}</h2><div class="sub">${f.id==='33'?'33kV incomer':isIsolatorFeeder(f.id)?'33kV Isolator feeder':'11kV outgoing feeder'}</div>
  <div class="status"><span class="lamp ${on?'on':''}" data-live-lamp aria-hidden="true"></span><b data-live-status>${on?'ON · Supply available':'OFF · No supply'}</b><span class="tag off" data-live-lock ${lock?'':'hidden'}>Allowance exhausted</span></div>
@@ -3607,7 +3607,7 @@ function renderLive(){
   const lockEl=card.querySelector('[data-live-lock]');if(lockEl&&lockEl.hidden===lock)lockEl.hidden=!lock;
   const onBtn=card.querySelector('[data-switch="'+f.id+':ON"]'),offBtn=card.querySelector('[data-switch="'+f.id+':OFF"]');
   const paused=isOffDutyPaused();
-  const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);const scheduleEl=card.querySelector('[data-live-schedule]');const scheduleText=paused?'Off Duty paused':schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):isIsolatorFeeder(f.id)?'33kV Isolator feeder · No regimented schedule':'';if(scheduleEl){scheduleEl.hidden=!scheduleText;setLiveText(scheduleEl,scheduleText);}
+  const schedule=f.id==='33'||isIsolatorOutgoing(f.id)?null:scheduleStateAt(f.id);const scheduleEl=card.querySelector('[data-live-schedule]');const scheduleText=isIsolatorFeeder(f.id)?'':paused?'Off Duty paused':schedule?(schedule.enabled?'Band '+schedule.band+' · Scheduled '+schedule.desired:'Automatic schedule off'):'';if(scheduleEl){scheduleEl.hidden=!scheduleText;setLiveText(scheduleEl,scheduleText);}
   if(onBtn){const disabled=!!on||paused;if(onBtn.disabled!==disabled)onBtn.disabled=disabled;setLiveText(onBtn,!on&&f.id!=='33'&&(lock||!r.states['33']||schedule?.desired==='OFF')?'ON (override)':'ON');}
   if(offBtn){const disabled=!on||paused;if(offBtn.disabled!==disabled)offBtn.disabled=disabled;}
   setLiveText(card.querySelector('[data-live-on]'),fmtDuration(r.totals[f.id].on));
