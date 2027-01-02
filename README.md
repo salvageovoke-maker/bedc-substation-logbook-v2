@@ -1,10 +1,16 @@
 # BEDC Substation Logbook PWA
 
+## Soft 3D Log feeder cards
+
+The feeder cards on the Log tab now have a soft raised 3D look: light gradient cards with layered shadows, a raised state pill, and thick rounded ON (green) and OFF (red) buttons with a bottom edge. A subtle gloss adds a soft diagonal shine across each card and a light sheen on the top half of the buttons; it sits under the card text and never blocks touches, and disabled buttons keep a muted gloss. When an ON or OFF button is touched, it depresses by about 5px while the bottom-edge shadow shrinks, then returns when released; disabled buttons stay flat and do not depress. With animations off or reduced motion, the depression still happens, just instantly without a transition. The style is scoped to the Log tab feeder cards, so other tabs and buttons are unchanged. Records, calculations, storage and backup format are unchanged.
+
+This web update uses PWA cache v93 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the centred OFF breaker diagonal and conductors behind symbols, the bigger diagram availability text and tab clipping fix, the full animation package and greeting, the scrollable tab menu arrows, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+
 ## Diagram polish
 
 The diagonal inside an OFF breaker is now centred in the breaker square, and connecting lines and busbars are drawn behind transformers, junction points, breakers and Isolator contacts where they meet, so lines no longer appear on top of those symbols. The animated energy flow, diagram topology, labels, records, calculations, storage and backup format are unchanged.
 
-This web update uses PWA cache v92 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the bigger diagram availability text and tab clipping fix, the full animation package and greeting, the scrollable tab menu arrows, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+This web update used PWA cache v92 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the bigger diagram availability text and tab clipping fix, the full animation package and greeting, the scrollable tab menu arrows, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
 
 ## Bigger diagram availability text
 

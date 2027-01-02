@@ -36,17 +36,37 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 .card:nth-child(1){--panel:#173b5e;background:#173b5e}
 .card:nth-child(2){--panel:#174d49;background:#174d49}
  .card:nth-child(3){--panel:#44345f;background:#44345f}
-/* Match log-screen feeder cards to the five dashboard card colour themes. */
-#feederCards > .card{background:linear-gradient(135deg,#183d61,#23658b);border:0;color:#f5f8fb}
-#feederCards > .card:nth-child(2){background:linear-gradient(135deg,#14534f,#218c7b)}
-#feederCards > .card:nth-child(3){background:linear-gradient(135deg,#40365f,#69538d)}
-#feederCards > .card:nth-child(4){background:linear-gradient(135deg,#714326,#b66b35)}
-#feederCards > .card:nth-child(5){background:linear-gradient(135deg,#34465f,#526f91)}
-/* Match the countdown donut centre to each card background. */
-#feederCards > .card:nth-child(4){--panel:#714326}
-#feederCards > .card:nth-child(5){--panel:#34465f}
-#feederCards > .card .sub,#feederCards > .card .timer-info p{color:#d5e1e8}
-#feederCards > .card .timer-info strong{color:#fff}
+/* Soft 3D Log feeder cards (cache v93): raised light cards scoped to the
+   Log tab only. Other tabs and buttons keep their existing styles. */
+#feederCards{padding:4px 2px 10px}
+#feederCards > .card{position:relative;--panel:#f4f9ff;background:linear-gradient(180deg,#ffffff,#e8f3fe);border:1px solid #ffffff;border-radius:22px;color:#10243a;box-shadow:0 12px 24px rgba(11,61,145,.20),0 3px 7px rgba(11,61,145,.14),inset 0 1px 0 #ffffff,inset 0 -4px 0 #c9def4}
+/* Subtle gloss: soft diagonal shine across the card, under all content. */
+#feederCards > .card::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 18%,rgba(255,255,255,.72) 38%,rgba(255,255,255,.18) 52%,transparent 68%);pointer-events:none}
+#feederCards > .card > *{position:relative;z-index:1}
+#feederCards > .card:nth-child(2){--panel:#f2fbf8;background:linear-gradient(180deg,#ffffff,#e6f6f0)}
+#feederCards > .card:nth-child(3){--panel:#f7f4ff;background:linear-gradient(180deg,#ffffff,#efeafd)}
+#feederCards > .card:nth-child(4){--panel:#fff8f1;background:linear-gradient(180deg,#ffffff,#fdf0e2)}
+#feederCards > .card:nth-child(5){--panel:#f3f7fc;background:linear-gradient(180deg,#ffffff,#e9eff7)}
+#feederCards > .card .sub,#feederCards > .card .timer-info p{color:#4d657c}
+#feederCards > .card .timer-info strong{color:#10243a}
+#feederCards > .card .status{display:inline-flex;flex-wrap:wrap;background:linear-gradient(180deg,#ffffff,#eef5fd);color:#10243a;border-radius:999px;padding:7px 12px;box-shadow:0 4px 9px rgba(11,61,145,.16),inset 0 1px 0 #ffffff,inset 0 -2px 0 #cfdff2}
+#feederCards > .card .metrics{border-top-color:#c9def4}
+#feederCards > .card .metric small{color:#4d657c}
+#feederCards > .card .donut{background:conic-gradient(var(--green) var(--progress,100%),#d7e6f5 0);box-shadow:0 6px 14px rgba(11,61,145,.18),inset 0 2px 4px rgba(11,61,145,.18)}
+#feederCards > .card .donut small{color:#4d657c}
+#feederCards > .card .schedule-card-text{margin-top:15px;border-color:#c9def4;background:linear-gradient(180deg,#ffffff,#eef5fd);color:#17456e;box-shadow:0 3px 7px rgba(11,61,145,.14),inset 0 1px 0 #ffffff}
+#feederCards > .card .control{gap:12px}
+#feederCards > .card .control button{position:relative;overflow:hidden;border-radius:18px;padding:15px 10px;font-size:16px;font-weight:900;letter-spacing:.02em}
+/* Subtle gloss: light sheen on the top half of each ON/OFF button. */
+#feederCards > .card .control button::before{content:"";position:absolute;left:4%;right:4%;top:3px;height:46%;border-radius:13px 13px 50% 50%;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.06));pointer-events:none}
+#feederCards > .card .control button:disabled::before{opacity:.3}
+#feederCards > .card .btn-on{background:linear-gradient(145deg,#2ec98a,#0f9d63);color:#ffffff;box-shadow:0 6px 0 #0a6e45,0 13px 20px rgba(15,157,99,.38),inset 0 2px 2px rgba(255,255,255,.55)}
+#feederCards > .card .btn-off{background:linear-gradient(145deg,#ff8a7a,#e5483d);color:#ffffff;box-shadow:0 6px 0 #a92c24,0 13px 20px rgba(229,72,61,.34),inset 0 2px 2px rgba(255,255,255,.55)}
+#feederCards > .card .control button:not(:disabled):active{transform:translateY(5px)}
+#feederCards > .card .btn-on:not(:disabled):active{box-shadow:0 1px 0 #0a6e45,0 5px 10px rgba(15,157,99,.34),inset 0 2px 2px rgba(255,255,255,.45)}
+#feederCards > .card .btn-off:not(:disabled):active{box-shadow:0 1px 0 #a92c24,0 5px 10px rgba(229,72,61,.30),inset 0 2px 2px rgba(255,255,255,.45)}
+#feederCards > .card .control button:disabled{opacity:.42;filter:saturate(.35);cursor:not-allowed;box-shadow:0 2px 0 rgba(16,36,58,.28),inset 0 1px 0 rgba(255,255,255,.5)}
+body.animations-off #feederCards > .card .control button{transition:none!important}
 .card h2{font-size:16px;margin:0 0 4px}.sub{font-size:12px;color:#b7c7d3}
 .status{display:flex;align-items:center;gap:8px;margin:16px 0 12px;font-size:13px;color:#d7e2e9}
 .lamp{width:12px;height:12px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px #37c98720}.lamp.on{background:var(--red);box-shadow:0 0 0 4px #ef535020}
