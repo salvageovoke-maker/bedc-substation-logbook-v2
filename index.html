@@ -1780,8 +1780,17 @@ function migrateLegacyIsolatorRecords(input){
  let feederSchedules=records.feederSchedules;
  if(isPlainObject(feederSchedules)&&isPlainObject(feederSchedules.feeders)){
   feederSchedules=JSON.parse(JSON.stringify(feederSchedules));
+  const activatedAt=Number.isFinite(feederSchedules.activatedAt)&&feederSchedules.activatedAt>=0?feederSchedules.activatedAt:0;
   const nextFeeders={};
-  for(const def of SLOT_DEFS)nextFeeders[def.id]={history:[],deletedPeriods:{}};
+  for(const def of SLOT_DEFS){
+   // A migrated Isolator has no regimented schedule. Give its old slot a
+   // valid disabled record instead of an empty history, which the schedule
+   // validator rightly rejects on the next load. Inactive actual slots keep
+   // their stored schedule in case they are configured again later.
+   nextFeeders[def.id]=remap.has(def.id)||!isPlainObject(feederSchedules.feeders[def.id])
+    ?defaultScheduleRecord(def.id,activatedAt)
+    :JSON.parse(JSON.stringify(feederSchedules.feeders[def.id]));
+  }
   for(const def of actualSlots){
    const record=feederSchedules.feeders[def.id];
    if(isPlainObject(record)){
@@ -1793,7 +1802,7 @@ function migrateLegacyIsolatorRecords(input){
     nextFeeders[target]={history:Array.isArray(record.history)?record.history:[],deletedPeriods};
    }
   }
-  feederSchedules={...feederSchedules,feeders:nextFeeders};
+  feederSchedules=repairFeederSchedules({...feederSchedules,feeders:nextFeeders})||{...feederSchedules,feeders:nextFeeders};
  }
  let diagramSettings=records.diagramSettings;
  if(isPlainObject(diagramSettings)){
@@ -2155,30 +2164,78 @@ function normalizeScheduleEntry(entry,index=0){
   ...(entry.suspended===true?{suspended:true}:{})
  };
 }
+function normalizeDeletedSchedulePeriods(raw){
+ if(raw===undefined)return {};
+ if(!isPlainObject(raw))return null;
+ const deletedPeriods={};
+ for(const [key,record] of Object.entries(raw)){
+  if(!key||key.length>160||!isPlainObject(record)||!Number.isFinite(record.deletedAt)||record.deletedAt<0||(record.eventId!==undefined&&(typeof record.eventId!=='string'||record.eventId.length>128)))return null;
+  deletedPeriods[key]={deletedAt:record.deletedAt,...(record.eventId?{eventId:record.eventId}:{})};
+ }
+ return deletedPeriods;
+}
+function defaultScheduleRecord(id,activatedAt){
+ return {history:[{id:'schedule-default-'+id,effectiveAt:activatedAt,order:0,enabled:false,band:'E',hours:Array(24).fill(0)}],deletedPeriods:{}};
+}
 function normalizeFeederSchedules(value){
  if(!isPlainObject(value)||value.version!==1||!Number.isFinite(value.activatedAt)||value.activatedAt<0||!isPlainObject(value.feeders))return null;
  const feeders={};
  for(const slot of SLOT_DEFS){
   const raw=value.feeders[slot.id];
   if(raw===undefined){
-   feeders[slot.id]={history:[{id:'schedule-default-'+slot.id,effectiveAt:value.activatedAt,order:0,enabled:false,band:'E',hours:Array(24).fill(0)}],deletedPeriods:{}};
+   feeders[slot.id]=defaultScheduleRecord(slot.id,value.activatedAt);
    continue;
   }
-  if(!isPlainObject(raw)||!Array.isArray(raw.history)||!raw.history.length||!isPlainObject(raw.deletedPeriods||{}))return null;
+  if(!isPlainObject(raw)||!Array.isArray(raw.history)||!raw.history.length)return null;
   const history=raw.history.map(normalizeScheduleEntry);
   if(history.some(entry=>!entry))return null;
   const ids=new Set();
   for(const entry of history){if(ids.has(entry.id))return null;ids.add(entry.id);}
   history.sort((a,b)=>a.effectiveAt-b.effectiveAt||a.order-b.order||a.id.localeCompare(b.id));
-  const deletedPeriods={};
-  for(const [key,record] of Object.entries(raw.deletedPeriods||{})){
-   if(!key||key.length>160||!isPlainObject(record)||!Number.isFinite(record.deletedAt)||record.deletedAt<0||(record.eventId!==undefined&&(typeof record.eventId!=='string'||record.eventId.length>128)))return null;
-   deletedPeriods[key]={deletedAt:record.deletedAt,...(record.eventId?{eventId:record.eventId}:{})};
-  }
+  const deletedPeriods=normalizeDeletedSchedulePeriods(raw.deletedPeriods);
+  if(!deletedPeriods)return null;
   feeders[slot.id]={history,deletedPeriods};
  }
  if(Object.keys(value.feeders).some(id=>!SLOT_DEFS.some(slot=>slot.id===id)))return null;
  return {version:1,activatedAt:value.activatedAt,feeders};
+}
+function repairFeederSchedules(value){
+ const normalized=normalizeFeederSchedules(value);
+ if(normalized)return normalized;
+ if(!isPlainObject(value)||value.version!==1||!Number.isFinite(value.activatedAt)||value.activatedAt<0||!isPlainObject(value.feeders))return null;
+ // Narrow recovery for the v102/v103 Isolator migration: it could write an
+ // empty history for the removed Isolator slot (and other inactive slots),
+ // and an obsolete schedule record could be keyed by an Isolator id. Clean
+ // only those known shapes. Every actual 11kV history entry and tombstone
+ // must still pass the normal validator, and unknown keys or malformed
+ // entries remain damaged data.
+ const knownIds=new Set([...SLOT_DEFS.map(slot=>slot.id),...ISOLATOR_DEFS.map(def=>def.id)]);
+ if(Object.keys(value.feeders).some(id=>!knownIds.has(id)))return null;
+ const feeders={};
+ for(const slot of SLOT_DEFS){
+  const raw=value.feeders[slot.id];
+  if(raw===undefined){feeders[slot.id]=defaultScheduleRecord(slot.id,value.activatedAt);continue;}
+  if(isPlainObject(raw)&&Array.isArray(raw.history)&&raw.history.length===0){
+   const deletedPeriods=normalizeDeletedSchedulePeriods(raw.deletedPeriods);
+   if(!deletedPeriods)return null;
+   feeders[slot.id]={...defaultScheduleRecord(slot.id,value.activatedAt),deletedPeriods};
+   continue;
+  }
+  const candidate=normalizeFeederSchedules({version:1,activatedAt:value.activatedAt,feeders:{[slot.id]:raw}});
+  if(!candidate)return null;
+  feeders[slot.id]=candidate.feeders[slot.id];
+ }
+ for(const def of ISOLATOR_DEFS){
+  const raw=value.feeders[def.id];
+  if(raw===undefined)continue;
+  if(!isPlainObject(raw)||!Array.isArray(raw.history)||!normalizeDeletedSchedulePeriods(raw.deletedPeriods))return null;
+  const history=raw.history.map(normalizeScheduleEntry);
+  if(history.some(entry=>!entry))return null;
+  const ids=new Set();
+  for(const entry of history){if(ids.has(entry.id))return null;ids.add(entry.id);}
+  // Obsolete Isolator schedule: validated above, then dropped.
+ }
+ return normalizeFeederSchedules({version:1,activatedAt:value.activatedAt,feeders});
 }
 function defaultScheduleDataset(activatedAt=Date.now(),names=feederNames,topologyValue=topology){
  const dayStart=new Date(activatedAt);dayStart.setHours(0,0,0,0);
@@ -2216,7 +2273,7 @@ function loadFeederSchedules(){
   scheduleAutomationReady=false;
   return feederSchedules;
  }
- const normalized=normalizeFeederSchedules(stored.value);
+ const normalized=repairFeederSchedules(stored.value);
  if(!normalized){
   rejectStoredShape(SCHEDULE_KEY,stored.raw);
   feederSchedules=defaultScheduleDataset(Date.now());
@@ -2225,10 +2282,17 @@ function loadFeederSchedules(){
  }
  feederSchedules=normalized;
  scheduleAutomationReady=true;
+ if(JSON.stringify(normalized)!==stored.raw){
+  // Persist the narrow migration cleanup so the damaged-data warning does
+  // not return on reload. If another view changed the data or storage is
+  // full, keep automation paused and let the existing warning explain why.
+  if(storageBlocked.delete(SCHEDULE_KEY))renderStorageWarning();
+  if(!writeStored(SCHEDULE_KEY,normalized))scheduleAutomationReady=false;
+ }
  return feederSchedules;
 }
 function saveFeederSchedules(next){
- const normalized=normalizeFeederSchedules(next);
+ const normalized=repairFeederSchedules(next);
  if(!normalized||!writeStored(SCHEDULE_KEY,normalized))return false;
  feederSchedules=normalized;
  scheduleAutomationReady=true;
@@ -5223,7 +5287,7 @@ function backupChecksumPayload(backup){
 }
 function buildBackup(){
  const operations=JSON.parse(JSON.stringify(data));operations.events=repairEventIds(operations.events);
- const records={operations,load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology)),feederSchedules:JSON.parse(JSON.stringify(typeof feederSchedules!=='undefined'&&feederSchedules?feederSchedules:defaultScheduleDataset(Date.now()))),offDuty:JSON.parse(JSON.stringify(typeof offDutyData!=='undefined'&&offDutyData?offDutyData:{version:1,periods:[]})),diagramSettings:JSON.parse(JSON.stringify(typeof diagramSettings!=='undefined'&&diagramSettings?diagramSettings:defaultDiagramSettings()))};
+ const records={operations,load:JSON.parse(JSON.stringify(loadData)),consumption:JSON.parse(JSON.stringify(consumptionData)),archive:readReportArchive(),outages:JSON.parse(JSON.stringify(faultRecords)),equipment:JSON.parse(JSON.stringify(equipmentRecords)),alertSettings:JSON.parse(JSON.stringify(alertSettings)),substationName,feederNames:JSON.parse(JSON.stringify(feederNames)),feederAllowances:JSON.parse(JSON.stringify(feederAllowanceDataset())),topology:JSON.parse(JSON.stringify(topology)),feederSchedules:JSON.parse(JSON.stringify((typeof feederSchedules!=='undefined'&&feederSchedules&&repairFeederSchedules(feederSchedules))||defaultScheduleDataset(Date.now()))),offDuty:JSON.parse(JSON.stringify(typeof offDutyData!=='undefined'&&offDutyData?offDutyData:{version:1,periods:[]})),diagramSettings:JSON.parse(JSON.stringify(typeof diagramSettings!=='undefined'&&diagramSettings?diagramSettings:defaultDiagramSettings()))};
  const backup={format:'BEDC_SUBSTATION_LOGBOOK_BACKUP',version:BACKUP_VERSION,createdAt:new Date().toISOString(),appVersion:APP_VERSION,counts:backupRecordCounts(records),records};
  backup.checksum=backupChecksumText(canonicalBackupText(backupChecksumPayload(backup)));
  return backup;
@@ -5404,7 +5468,7 @@ function validateBackup(b){
   const topology=b.records.topology;
   if(!isRecord(topology)||![1,2].includes(Number(topology.incomerCount))||!Array.isArray(topology.incomers)||topology.incomers.length<1||topology.incomers.length>2||topology.incomers.some(x=>!isRecord(x)||!optionalText(x.id,32)||(x.name!==undefined&&!validText(x.name,100,true))||(x.outgoingCount!==undefined&&![1,2].includes(Number(x.outgoingCount))))||(topology.isolators!==undefined&&(!isRecord(topology.isolators)||!Number.isInteger(Number(topology.isolators.count))||Number(topology.isolators.count)<0||Number(topology.isolators.count)>4)))throw new Error('The feeder configuration setting is invalid.');
  }
- if(b.records.feederSchedules!==undefined&&!normalizeFeederSchedules(b.records.feederSchedules))throw new Error('The feeder schedule setting is invalid.');
+ if(b.records.feederSchedules!==undefined&&!repairFeederSchedules(b.records.feederSchedules))throw new Error('The feeder schedule setting is invalid.');
  if(b.records.offDuty!==undefined&&!normalizeOffDutyData(b.records.offDuty))throw new Error('The off duty pause history is invalid.');
  if(b.records.diagramSettings!==undefined&&!normalizeDiagramSettings(b.records.diagramSettings))throw new Error('The single line diagram settings section is invalid.');
  const validArchiveSnapshot=x=>x.snapshot===undefined||(isRecord(x.snapshot)&&optionalText(x.snapshot.substationName,100)&&(x.snapshot.feederNames===undefined||(isRecord(x.snapshot.feederNames)&&Object.entries(x.snapshot.feederNames).every(([id,name])=>ALL_FEEDER_IDS.includes(id)&&validText(name,100,true))))&&optionalText(x.snapshot.appVersion,32));
@@ -5470,6 +5534,7 @@ function restoreDatasetPlan(parsed){
  const original=parsed.records;
  const migration=migrateLegacyIsolatorRecords(original);
  const r={...original,...migration.records};
+ if(r.feederSchedules!==undefined)r.feederSchedules=repairFeederSchedules(r.feederSchedules)||r.feederSchedules;
  const operations=r.operations&&Array.isArray(r.operations.events)?{...r.operations,events:repairEventIds(r.operations.events)}:r.operations;
  const present=id=>Object.prototype.hasOwnProperty.call(original,id)&&original[id]!==undefined;
  const filledConsumption=present('consumption')?[r.consumption,...Object.values(r.consumption.months||{})].reduce((sum,sheet)=>sum+sheet.durations.flat().filter(v=>String(v).trim()!=='').length+sheet.previous.filter(v=>String(v).trim()!=='').length+sheet.present.filter(v=>String(v).trim()!=='').length,0):0;

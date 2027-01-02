@@ -1,10 +1,16 @@
 # BEDC Substation Logbook PWA
 
+## Feeder schedule recovery after Isolator migration
+
+The separate Isolator migration could leave an empty schedule history for the removed Isolator slot, which made the next load report damaged feeder schedules. This update repairs that exact migration shape automatically on load, preserving every actual 11kV schedule history entry and deleted-period tombstone and dropping only obsolete Isolator schedule entries. Genuinely malformed schedule data is still protected as damaged data. Older and newer backups with the same migration shape restore with the cleanup applied.
+
+This web update uses PWA cache v104 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update until a later release and signed build are approved.
+
 ## Isolator cards without the schedule pill
 
 The "No regimented schedule" pill has been removed completely from every 33kV Isolator feeder Log card, with no empty pill or spare space left behind. Each Isolator card still shows its name, "33kV Isolator feeder", live status, allowance donut and remaining allowance, and the depressing red ON and green OFF buttons in its approved distinct colour. Schedule pills on 11kV feeder cards are unchanged. Records, calculations, storage and backup format are unchanged.
 
-This web update uses PWA cache v103 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the separate 33kV Isolator feeder configuration, the menu arrows without white shapes, the diagram text clearance, the chronological operations log feeder filter, the lightest close top button shadow, the whitish Soft 3D feeder cards, the centred OFF breaker diagonal and conductors behind symbols, the bigger diagram availability text and tab clipping fix, the full animation package and greeting, the scrollable tab menu arrows, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
+This web update used PWA cache v103 while app version remains 1.4.6. The signed Android APK remains 1.4.6 without this update, the separate 33kV Isolator feeder configuration, the menu arrows without white shapes, the diagram text clearance, the chronological operations log feeder filter, the lightest close top button shadow, the whitish Soft 3D feeder cards, the centred OFF breaker diagonal and conductors behind symbols, the bigger diagram availability text and tab clipping fix, the full animation package and greeting, the scrollable tab menu arrows, the single line diagram availability totals, the instant-open fix, the header subtitle removal, the header digital clock, the Dashboard single line diagram, the dashboard switchgear hero, the larger phone header clock, the header date and analog clock, the month-end Present energy transfer or the Start New Day confetti until a later release and signed build are approved.
 
 ## Separate 33kV Isolator feeder configuration
 
