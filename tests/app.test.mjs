@@ -6862,7 +6862,13 @@ test('full animation package: setting, flow, breaker, toast and transitions', ()
 
 test('soft 3D Log feeder cards stay scoped to the Log tab', () => {
   const html = read('index.html');
-  assert.match(html, /#feederCards > \.card\{--panel:#f4f9ff;background:linear-gradient\(180deg,#ffffff,#e8f3fe\);border:1px solid #ffffff;border-radius:22px;color:#10243a;box-shadow:0 12px 24px/, 'raised light card with layered shadow');
+  assert.match(html, /#feederCards > \.card\{position:relative;--panel:#f4f9ff;background:linear-gradient\(180deg,#ffffff,#e8f3fe\);border:1px solid #ffffff;border-radius:22px;color:#10243a;box-shadow:0 12px 24px/, 'raised light card with layered shadow');
+  assert.match(html, /#feederCards > \.card::before\{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient\(115deg,transparent 18%,rgba\(255,255,255,\.72\) 38%,rgba\(255,255,255,\.18\) 52%,transparent 68%\);pointer-events:none\}/, 'subtle diagonal gloss shine across the card, never blocking touches');
+  assert.match(html, /#feederCards > \.card > \*\{position:relative;z-index:1\}/, 'card text, pill, donut and schedule stay above the gloss');
+  assert.match(html, /#feederCards > \.card \.control button\{position:relative;overflow:hidden;/, 'button sheen is clipped to the button');
+  assert.match(html, /#feederCards > \.card \.control button::before\{content:"";position:absolute;left:4%;right:4%;top:3px;height:46%;border-radius:13px 13px 50% 50%;background:linear-gradient\(rgba\(255,255,255,\.55\),rgba\(255,255,255,\.06\)\);pointer-events:none\}/, 'light sheen on the top half of ON/OFF buttons, never blocking clicks');
+  assert.match(html, /#feederCards > \.card \.control button:disabled::before\{opacity:\.3\}/, 'disabled button gloss is muted');
+  assert.doesNotMatch(html, /(?<!#feederCards > )\.card::before\{[^}]*115deg/, 'card gloss is not applied globally');
   assert.match(html, /inset 0 1px 0 #ffffff,inset 0 -4px 0 #c9def4/, 'card top highlight and bottom edge');
   assert.match(html, /#feederCards > \.card \.status\{display:inline-flex[^}]*border-radius:999px[^}]*box-shadow:0 4px 9px/, 'raised state pill');
   assert.match(html, /#feederCards > \.card \.btn-on\{background:linear-gradient\(145deg,#2ec98a,#0f9d63\)[^}]*box-shadow:0 6px 0 #0a6e45/, 'green 3D ON button');

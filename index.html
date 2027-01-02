@@ -39,7 +39,10 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 /* Soft 3D Log feeder cards (cache v93): raised light cards scoped to the
    Log tab only. Other tabs and buttons keep their existing styles. */
 #feederCards{padding:4px 2px 10px}
-#feederCards > .card{--panel:#f4f9ff;background:linear-gradient(180deg,#ffffff,#e8f3fe);border:1px solid #ffffff;border-radius:22px;color:#10243a;box-shadow:0 12px 24px rgba(11,61,145,.20),0 3px 7px rgba(11,61,145,.14),inset 0 1px 0 #ffffff,inset 0 -4px 0 #c9def4}
+#feederCards > .card{position:relative;--panel:#f4f9ff;background:linear-gradient(180deg,#ffffff,#e8f3fe);border:1px solid #ffffff;border-radius:22px;color:#10243a;box-shadow:0 12px 24px rgba(11,61,145,.20),0 3px 7px rgba(11,61,145,.14),inset 0 1px 0 #ffffff,inset 0 -4px 0 #c9def4}
+/* Subtle gloss: soft diagonal shine across the card, under all content. */
+#feederCards > .card::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 18%,rgba(255,255,255,.72) 38%,rgba(255,255,255,.18) 52%,transparent 68%);pointer-events:none}
+#feederCards > .card > *{position:relative;z-index:1}
 #feederCards > .card:nth-child(2){--panel:#f2fbf8;background:linear-gradient(180deg,#ffffff,#e6f6f0)}
 #feederCards > .card:nth-child(3){--panel:#f7f4ff;background:linear-gradient(180deg,#ffffff,#efeafd)}
 #feederCards > .card:nth-child(4){--panel:#fff8f1;background:linear-gradient(180deg,#ffffff,#fdf0e2)}
@@ -53,7 +56,10 @@ button:disabled{opacity:.4;cursor:not-allowed}.btn-light{background:#fff;color:#
 #feederCards > .card .donut small{color:#4d657c}
 #feederCards > .card .schedule-card-text{margin-top:15px;border-color:#c9def4;background:linear-gradient(180deg,#ffffff,#eef5fd);color:#17456e;box-shadow:0 3px 7px rgba(11,61,145,.14),inset 0 1px 0 #ffffff}
 #feederCards > .card .control{gap:12px}
-#feederCards > .card .control button{border-radius:18px;padding:15px 10px;font-size:16px;font-weight:900;letter-spacing:.02em}
+#feederCards > .card .control button{position:relative;overflow:hidden;border-radius:18px;padding:15px 10px;font-size:16px;font-weight:900;letter-spacing:.02em}
+/* Subtle gloss: light sheen on the top half of each ON/OFF button. */
+#feederCards > .card .control button::before{content:"";position:absolute;left:4%;right:4%;top:3px;height:46%;border-radius:13px 13px 50% 50%;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.06));pointer-events:none}
+#feederCards > .card .control button:disabled::before{opacity:.3}
 #feederCards > .card .btn-on{background:linear-gradient(145deg,#2ec98a,#0f9d63);color:#ffffff;box-shadow:0 6px 0 #0a6e45,0 13px 20px rgba(15,157,99,.38),inset 0 2px 2px rgba(255,255,255,.55)}
 #feederCards > .card .btn-off{background:linear-gradient(145deg,#ff8a7a,#e5483d);color:#ffffff;box-shadow:0 6px 0 #a92c24,0 13px 20px rgba(229,72,61,.34),inset 0 2px 2px rgba(255,255,255,.55)}
 #feederCards > .card .control button:not(:disabled):active{transform:translateY(5px)}
